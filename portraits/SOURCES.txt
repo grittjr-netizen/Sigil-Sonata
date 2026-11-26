@@ -1,0 +1,31 @@
+Creature art: Pixabay, Pixabay Content License (free to use and modify, no attribution required).
+
+px_glob.jpg  <-  https://pixabay.com/illustrations/ai-generated-monster-mucus-horror-8892975/
+px_puffcap.jpg  <-  https://pixabay.com/illustrations/ai-generated-aiige-gtnm-8892255/
+px_scuttler.jpg  <-  https://pixabay.com/illustrations/ai-generated-crab-claws-threat-8615353/
+px_batling.jpg  <-  https://pixabay.com/illustrations/ai-generated-ugly-scary-creature-9011815/
+px_pebblet.jpg  <-  https://pixabay.com/illustrations/ai-generated-fantasy-golem-giant-8502369/
+px_wisp.jpg  <-  https://pixabay.com/illustrations/ai-generated-monster-flame-fire-8743437/
+px_owlet.jpg  <-  https://pixabay.com/illustrations/owl-bird-nature-animal-wildlife-8955313/
+px_shellback.jpg  <-  https://pixabay.com/illustrations/turtle-underwater-sea-house-9210392/
+px_hopper.jpg  <-  https://pixabay.com/illustrations/ai-generated-frog-magician-warrior-9437944/
+px_beetle.jpg  <-  https://pixabay.com/illustrations/ai-generated-viking-warrior-battle-8409304/
+px_goblin.jpg  <-  https://pixabay.com/illustrations/ai-generated-goblin-mystical-9000134/
+px_snaketail.jpg  <-  https://pixabay.com/illustrations/ai-generated-snake-quetzalcoatl-8743469/
+px_sproutling.jpg  <-  https://pixabay.com/illustrations/ai-generated-woman-nature-spirit-8652805/
+px_grizzlord.jpg  <-  https://pixabay.com/illustrations/ai-generated-polar-bear-armor-8690273/
+px_harpy.jpg  <-  https://pixabay.com/illustrations/ai-generated-harpy-mythology-greek-8579157/
+px_golemite.jpg  <-  https://pixabay.com/illustrations/golem-construct-moss-monster-giant-8036511/
+px_tusker.jpg  <-  https://pixabay.com/illustrations/spring-spring-pictures-nature-10132508/
+px_wrapped.jpg  <-  https://pixabay.com/illustrations/fantasy-people-mysticism-composing-8530382/
+px_lampbound.jpg  <-  https://pixabay.com/illustrations/ai-generated-man-genie-lamp-magic-8605972/
+px_unicorn.jpg  <-  https://pixabay.com/illustrations/unicorn-fantasy-nature-horse-8790171/
+px_octomancer.jpg  <-  https://pixabay.com/illustrations/ai-generated-lovecraft-monster-8608385/
+px_scorpion.jpg  <-  https://pixabay.com/illustrations/warrior-scorpion-sting-tweezers-8695199/
+px_manticore.jpg  <-  https://pixabay.com/illustrations/monster-creature-devil-forest-9369518/
+px_sunplume.jpg  <-  https://pixabay.com/illustrations/ai-generated-bird-beak-feathers-8512815/
+px_kraken.jpg  <-  https://pixabay.com/illustrations/ai-generated-octopus-kraken-glowing-8925263/
+px_treant.jpg  <-  https://pixabay.com/illustrations/ai-generated-horror-fear-scary-9315103/
+px_skywhale.jpg  <-  https://pixabay.com/illustrations/illuminating-illuminated-light-9197330/
+
+Character portraits: Gritty RPG Journey portrait library (see that folder's README for sources).

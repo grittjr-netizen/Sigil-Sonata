@@ -585,6 +585,7 @@ table.t th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppe
 .hero{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:center;padding-block:8px}
 .altar.mini{max-width:120px}
 .altar.mini .core b{font-size:34px}
+.htsub{display:block;font-size:.48em;letter-spacing:.34em;margin-top:2px;background:linear-gradient(180deg,#fff3cf,var(--gold) 55%,var(--gold-deep));-webkit-background-clip:text;background-clip:text;color:transparent}
 .htitle{font-size:clamp(30px,6vw,46px);font-weight:800;letter-spacing:.06em;background:linear-gradient(180deg,#fff3cf,var(--gold) 55%,var(--gold-deep));-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:4px}
 .home h3{font-size:18px;margin-bottom:10px}
 .prof{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
@@ -2125,7 +2126,7 @@ function viewHome(){
      <div class="pact"><button class="btn gold" onclick="openProfile('${p.id}')">Continue</button><button class="btn sm" onclick="ui.renaming='${p.id}';render()">Rename</button><button class="btn sm danger" onclick="deleteProfile('${p.id}',this)">Delete</button></div></div>`}).join('');
   return `<div class="home">
    <div class="hero"><div class="altar mini"><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="core"><b>✦</b></div></div>
-    <div><h1 class="htitle">Sigilbound</h1><p class="muted">Summon monsters, forge gear, raid dungeons. Pick a save file to continue, or start a new one.</p></div></div>
+    <div><h1 class="htitle">Sigilbound<span class="htsub">Sonata</span></h1><p class="muted">Summon monsters, forge gear, raid dungeons. Pick a save file to continue, or start a new one.</p></div></div>
    <section class="card"><h3>Continue</h3>${rows||'<p class="muted">No save files yet. Create one below to start summoning.</p>'}</section>
    <div class="two">
     <section class="card"><h3>New save file</h3><p class="muted small">Each save file has its own monsters, gear and progress. ${NATIVE?'Save files are stored on this computer.':'Save files are stored in this browser.'}</p>
