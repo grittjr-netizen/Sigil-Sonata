@@ -2104,7 +2104,7 @@ function renderTop(){
   const res=document.getElementById('res');if(!S){res.innerHTML='';return}
   tickEnergy();
   const where=synced()?'Saved to this file and your Claude account':NATIVE?'Saved on this computer':'Saved in this browser';
-  res.innerHTML=`<button class="pill" onclick="goHome()" title="Switch save file">📁 ${esc(profName(cur))}</button><span class="pill" title="Gold">🪙 ${fmt(S.gold)}</span><span class="pill" title="${S.infGems?'Infinite Gems':'Gems'}">💎 ${S.infGems?'∞':fmt(S.gems)}</span><button class="pill epill" onclick="openEnergy()" title="Energy refills 1 every 2 minutes. Tap to buy more.">⚡ ${fmt(S.energy)}/${fmt(EMAX)} <small>${energyTimer()}</small> <b class="eplus">+</b></button><button class="pill" onclick="openSaveInfo()" title="${where}" aria-label="Saving: ${where}">${synced()?'☁️':'💾'}</button>`;
+  res.innerHTML=`<button class="pill" onclick="goHome()" title="Switch save file">📁 ${esc(profName(cur))}</button><span class="pill" title="Gold">🪙 ${fmt(S.gold)}</span><span class="pill" title="${S.infGems?'Infinite Gems':'Gems'}">💎 ${S.infGems?'∞':fmt(S.gems)}</span><button class="pill epill" onclick="openEnergy()" title="Energy refills 1 every 2 minutes. Tap to buy more.">⚡ ${fmt(S.energy)}/${fmt(EMAX)} <small>${energyTimer()}</small> <b class="eplus">+</b></button><button class="pill savest" onclick="openSaveInfo()" title="${where}" aria-label="Saved automatically. ${where}">${typeof saveBadge==='function'?saveBadge():(synced()?'☁️':'💾')}</button>`;
 }
 function render(){VIEW_DIRTY=false;
   const home=!S||ui.tab==='home';
@@ -6407,6 +6407,33 @@ setInterval(()=>{try{MUSIC.sync()}catch(e){}},1200);
 {const base=closeModal;closeModal=function(){if(MUS_PREVIEW){MUS_PREVIEW=null;try{MUSIC.sync()}catch(e){}}return base.apply(this,arguments)}}
 {const base=closeAll;closeAll=function(){if(MUS_PREVIEW){MUS_PREVIEW=null;try{MUSIC.sync()}catch(e){}}return base.apply(this,arguments)}}
 {const st=document.createElement('style');st.textContent=`.musroom{margin-top:10px}.musroom .mrow{margin-top:8px}.musroom .row{gap:6px;flex-wrap:wrap;margin-top:4px}`;document.head.appendChild(st)}
+/* ---- 55_savestatus.js ---- */
+/* ============ The save button is a status, not a chore ============
+   The game saves after every action and when it closes, so the top bar shows that it's saved (☁️ when it also syncs
+   to the Claude account). Tapping it explains where the save lives and, where the save lives on this device only,
+   leads with a one-tap backup code. */
+const saveBadge=()=>synced()?'☁️ Saved':'✓ Saved';
+function backupCode(){return btoa(unescape(encodeURIComponent(JSON.stringify(S))))}
+function copyBackup(btn){const code=backupCode();
+  const done=()=>{if(btn)btn.textContent='✓ Copied';toast('Backup code copied. Paste it somewhere safe, like the Notes app.')};
+  const fallback=()=>{const ta=document.getElementById('bkOut');if(ta){ta.hidden=false;ta.value=code;ta.select();toast('Select all and copy the code shown.')}};
+  try{navigator.clipboard.writeText(code).then(done,fallback)}catch(e){fallback()}}
+{const base=openSaveInfo;openSaveInfo=function(){openModal(()=>{const when=S&&S.ts?new Date(S.ts).toLocaleTimeString():'not yet',sy=synced(),local=!sy&&!NATIVE;
+  const backup=`<div class="sect"><h4>${local?'Back up your save':'Backup code'}</h4>
+    <p class="small" style="margin:0 0 8px">${local?'This save lives only on this device. If the game is deleted, so is the save. Now and then, copy a backup code and keep it somewhere safe, like the Notes app.':'An extra copy you can keep anywhere, or use to move this save to another device.'}</p>
+    <div class="row"><button class="btn ${local?'gold':''}" onclick="copyBackup(this)">📋 Copy backup code</button></div>
+    <textarea id="bkOut" readonly hidden style="margin-top:8px;width:100%;min-height:70px"></textarea>
+    <p class="muted small" style="margin:8px 0 0">To restore it: on the start screen, paste the code into <b>Import a save</b>.</p></div>`;
+  return `<h3>${sy?'☁️':'✓'} Your progress is saved</h3><p>${saveWhere()}</p>
+   <p class="muted small">The game saves by itself after every action and when you close it, so there's nothing to press. Last saved: ${when}${sy&&cloud.lastAt?` · last sent to your account ${new Date(cloud.lastAt).toLocaleTimeString()}`:''}.</p>
+   ${backup}
+   <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn sm" id="saveNowBtn" onclick="saveNow()">Save now</button></div>`})}}
+{const st=document.createElement('style');st.textContent=`.pill.savest{color:#9fe3b4;font-weight:700;white-space:nowrap}`;document.head.appendChild(st)}
+/* where the save lives, in words that fit each version: the Claude account, the Mac app, the home-screen phone app, or a browser */
+{const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||!!navigator.standalone}catch(e){return false}};
+ saveWhere=function(){return synced()?'This save file is kept on this device and in your Claude account, so it follows you between devices.':
+  NATIVE?'This save file is kept on this computer, inside the app.':standalone()?'This save file is kept on this phone, inside the Sigil Sonata app.':
+  'This save file is kept in this browser only. Some browsers, including the Claude phone app, can clear that storage when the app closes.'}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -6421,7 +6448,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='219c29ea75',OFF_N=114;
+const OFF_VER='ebc3256a0a',OFF_N=114;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
