@@ -5523,6 +5523,11 @@ STORY.push({id:'a1',n:'Act I: Pride in a Golden Age',short:'Act I',age:'The Age 
     [SK.GUY,"You’re the Outsider. Funny. I feel like I should know you."],
     [SK.GUY,"Here’s a thing I’ve noticed about arenas. The last opponent is never the strongest one. It’s the one who looks back at you."],
     [N,"Before you can ask what he means, the girls finish their song, the crowd roars, and the family is gone."],
+    [N,"Except that when you reach the arena gate, Guy is leaning against it with a small travel pack, humming."],
+    [SK.GUY,"Robin says I should go with you for a while. She says I hum less when I’m busy, and that you look like you’ll keep me busy."],
+    [SK.ROBIN,"He does hum less. Bring him back in one piece, Outsider."],
+    [Y,"Hey, bitch. Welcome aboard."],
+    [SK.GUY,"…I’m told that’s affectionate. I’ll take it."],
     [SK.TORVA,"Ten champions, {name}. And past the last gate, they say, an eleventh: the Mirror. No one who has faced it will say what they saw."]],
    reward:{gems:100}},
   {id:'frag',t:'The Fragment of Disrespect',frag:'mirror',bg:'px_mirror',
@@ -5988,9 +5993,9 @@ const BOND_BONUS=1.1;
   try{return base(m)}finally{statsFor=sf}}}
 
 /* Song-kin and the story's children join at the end of their chapters */
-const JOINS={'a1.chi':['colossus|nature'],'a1.storm':['mothseer|nature'],'a1.rurik':['lycan|light'],'a2.wells':['archon|nature'],'a2.ledger':['magus|light'],
+const JOINS={'a1.arena':['chronos|light'],'a1.chi':['colossus|nature'],'a1.storm':['mothseer|nature'],'a1.rurik':['lycan|light'],'a2.wells':['archon|nature'],'a2.ledger':['magus|light'],
  'a3.terrace':['spellblade|shadow','archon|fire'],'a4.floor61':['veilwarden|shadow'],'a4.wall':['veilwarden|fire','veilwarden|water'],'a4.table':['reaper|light'],
- 'a5.window':['chronos|light','colossus|water'],'a5.gardens':['spellblade|nature']};
+ 'a5.window':['colossus|water'],'a5.gardens':['spellblade|nature']};
 const JOIN_AT={};
 STORY.forEach(a=>a.chapters.forEach(c=>{const j=JOINS[a.id+'.'+c.id];if(j){c.reward={...(c.reward||{}),join:j};j.forEach(k=>JOIN_AT[k]=`${a.short||a.n}: ${c.t}`)}}));
 {const base=givePrize;givePrize=function(z,lines){base(z,lines);if(z&&z.join)z.join.forEach(k=>bondJoin(k,isKin(k)?'kin':'story',lines))}}
@@ -6531,7 +6536,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='53ec183a68',OFF_N=118;
+const OFF_VER='3710578104',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
