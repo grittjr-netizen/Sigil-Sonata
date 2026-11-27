@@ -6582,7 +6582,7 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
   if(row.classList.contains('row')&&!row.children.length&&!row.textContent.trim())row.remove()};
  const base=drawModal;drawModal=function(){const r=base.apply(this,arguments);try{pin()}catch(e){}return r};
  const st=document.createElement('style');st.textContent=`
- html body .modal>.fightbar{position:sticky;bottom:0;z-index:4;display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:nowrap;
+ html body .modal>.fightbar{position:sticky;bottom:calc(-1 * max(16px, var(--sab)));z-index:4;display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:nowrap;
    margin:16px -18px -18px;padding:8px 18px calc(8px + var(--sab));background:linear-gradient(180deg,#1d150fee,#17100bfa);border-top:1px solid var(--gold-deep);border-radius:0 0 16px 16px}
  html body .modal>.fightbar .btn.gold{min-width:132px;font-size:15px;padding-block:10px}
  @media (max-width:520px){html body .modal>.fightbar{padding-inline:12px;margin-inline:-14px}}`;
@@ -6605,7 +6605,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='54a17a9434',OFF_N=118;
+const OFF_VER='3b6dfb47b4',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
