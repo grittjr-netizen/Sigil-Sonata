@@ -6563,10 +6563,11 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
  addEventListener('resize',()=>{try{if(S)renderTop()}catch(e){}})}
 /* ============ The home-screen phone app: less empty space under the tab bar ============
    On touch screens the bottom edge got an extra 18px in case an app frame (the Claude app) covers part of the page.
-   The installed phone app fills the screen itself, so it only keeps room for the iPhone's home bar. */
+   The installed phone app fills the screen itself, so it keeps only 8px: under the tab bar, the space below the
+   selected tab is twice the space above it (asked for on 2026-11-27). */
 {const st=document.createElement('style');st.textContent=`
- @media (display-mode: standalone){:root{--touchpad:0px;--sab:calc(max(12px, env(safe-area-inset-bottom,0px) - 10px) + var(--hidb))}}
- :root.standalone{--touchpad:0px;--sab:calc(max(12px, env(safe-area-inset-bottom,0px) - 10px) + var(--hidb))}`;
+ @media (display-mode: standalone){:root{--touchpad:0px;--sab:calc(8px + var(--hidb))}}
+ :root.standalone{--touchpad:0px;--sab:calc(8px + var(--hidb))}`;
  document.body.appendChild(st);try{if(navigator.standalone)document.documentElement.classList.add('standalone')}catch(e){}}
 /* ============ Fight buttons stay in view ============
    Every window before a fight (Coliseum rival, dungeon stage, Dice Hall and the high table, Trials, The Way, the Abyss)
@@ -6591,6 +6592,22 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
 {const base=viewBattle;viewBattle=function(){const h=base.apply(this,arguments);if(!S||typeof h!=='string')return h;
   const i=h.indexOf('<button class="card colis');if(i<0||h.includes('<h2>Duels</h2>'))return h;
   return h.slice(0,i)+`<div class="vh" style="margin-top:20px"><h2>Duels</h2><span class="muted small">Rival summoners and Chi’s dice</span></div>`+h.slice(i)}}
+/* ============ Phones: the page scrolls inside the game, not under the status bar ============
+   iOS 26 softly blurs page content that scrolls up under the status bar. On phones the top bar and the page now
+   scroll in their own area that starts below the status bar, so nothing passes under it and nothing is blurred.
+   On wider screens the wrapper takes no space (display:contents) and the page scrolls as before. */
+{const view=document.getElementById('view'),top=document.querySelector('.top');
+ if(view&&top&&!document.getElementById('pager')){const pg=document.createElement('div');pg.id='pager';top.before(pg);pg.append(top,view)}
+ const st=document.createElement('style');st.textContent=`
+ #pager{display:contents}
+ @media (max-width:640px){
+  html,body{overflow:hidden;height:100%}
+  #pager{display:block;position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    padding-top:env(safe-area-inset-top,0px);scroll-padding-top:8px}
+ }`;document.body.appendChild(st);
+ const inner=()=>{const p=document.getElementById('pager');return p&&getComputedStyle(p).display!=='contents'?p:null};
+ const ws=window.scrollTo.bind(window);
+ window.scrollTo=function(a,b){ws.apply(window,arguments);const p=inner();if(!p)return;if(typeof a==='object'&&a)p.scrollTo(a);else p.scrollTo(a||0,b||0)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -6605,7 +6622,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='d6cb5f4d83',OFF_N=118;
+const OFF_VER='629a5a9947',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
