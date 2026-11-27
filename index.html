@@ -5226,7 +5226,10 @@ function playScene(lines,o={}){lines=prepLines(lines);if(!lines.length){o.done&&
 function drawScene(){const el=document.getElementById('story');if(!el||!SC)return;
   while(SC.o.replay&&SC.lines[SC.i]&&SC.lines[SC.i].choice){const L=SC.lines[SC.i],k=ST().ch[L.id];const c=L.choice[k==null?0:k];SC.lines.splice(SC.i+1,0,...prepLines(c.then));SC.i++;if(SC.i>=SC.lines.length)return sceneEnd()}
   const L=SC.lines[SC.i],o=SC.o;
-  const line=Array.isArray(L)?{who:L[0],t:L[1]}:L,sp=spk(line.who),side=sp&&!sp.voice&&!sp.you?(SC.i%2?'r':'l'):'';
+  const line=Array.isArray(L)?{who:L[0],t:L[1]}:L;let sp=spk(line.who);
+  /* a line can show a particular face: line.face, or lineFace() (Zach's portraits, Chi's betting and wild faces) */
+  {const f=line.face||(typeof lineFace==='function'&&lineFace(line));if(sp&&f)sp={...sp,art:`<img class="pimg" src="portraits/${f}.jpg" alt="" draggable="false">`}}
+  const side=sp&&!sp.voice?(sp.you?'r':(SC.i%2?'r':'l')):'';
   el.innerHTML=`<div class="sbg"></div><div class="sdim"></div>
    <div class="stop"><span class="sttl">${esc(o.title||'')}</span><span class="sprog">${SC.i+1}/${SC.lines.length}</span><button class="btn sm" onclick="sceneSkip()">Skip ▸▸</button></div>
    ${sp&&sp.art?`<div class="sport ${side}${sp.voice?' v':''}">${sp.art}</div>`:''}
@@ -6503,6 +6506,17 @@ function copyBackup(btn){const code=backupCode();
    finishes people he doesn't respect with a forward kick to the chest: "Stomp!") */
 {const base=viewShop;viewShop=function(){const h=base(),i=h.indexOf('</div>');if(i<0)return h;
   return h.slice(0,i+6)+`<p class="muted small" style="margin:4px 0 0;font-style:italic">“I don’t need no change.” · ${esc(pname())}</p>`+h.slice(i+6)}}
+
+/* ============ Faces in story scenes ============
+   Zach (the player) has a portrait on his lines, and his battle face on "Stomp!". Chi has three faces: his card face,
+   a betting face (with the dice) on his gambling lines, and a wild face on his most over-the-top ones. */
+const CHI_DICE=['A traveler! Sit, sit','One friendly match. Your echoes','Well! You look like someone I’d bet on','The statue! I’d know that nose anywhere',
+  'The dice here aren’t normal','Then it gives you whatever it’s holding'];
+const CHI_WILD=['Ha! Beaten fair','Kate! The statue called me bitch','I KNEW it laughed'];
+function lineFace(line){const t=typeof line.t==='string'?line.t:'';
+  if(line.who==='you')return /Stomp!/.test(t)?'kin_zach_battle':'kin_zach';
+  if(line.who===SK.CHI){if(CHI_WILD.some(s=>t.startsWith(s)))return 'kin_chi_crazy';if(CHI_DICE.some(s=>t.startsWith(s)))return 'kin_chi_dice'}
+  return null}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -6517,7 +6531,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='2256805fd4',OFF_N=114;
+const OFF_VER='53ec183a68',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
