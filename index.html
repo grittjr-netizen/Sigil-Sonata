@@ -6601,29 +6601,13 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
  const st=document.createElement('style');st.textContent=`
  #pager{display:contents}
  @media (max-width:640px){
-  html,body{overflow:hidden;height:100%}
-  #pager{display:block;position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  html,body{overflow:hidden;height:100%;margin:0;padding:0}
+  #pager{display:block;position:relative;height:100%;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
     padding-top:env(safe-area-inset-top,0px);scroll-padding-top:8px}
  }`;document.body.appendChild(st);
  const inner=()=>{const p=document.getElementById('pager');return p&&getComputedStyle(p).display!=='contents'?p:null};
  const ws=window.scrollTo.bind(window);
  window.scrollTo=function(a,b){ws.apply(window,arguments);const p=inner();if(!p)return;if(typeof a==='object'&&a)p.scrollTo(a);else p.scrollTo(a||0,b||0)}}
-
-/* iOS home-screen apps sometimes size the page shorter than the screen, leaving a dark strip under the tab bar.
-   A probe pinned to the bottom edge measures how far short it falls, and the bottom layers stretch down by that much. */
-{const pr=document.createElement('div');pr.setAttribute('aria-hidden','true');
- pr.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:0;visibility:hidden;pointer-events:none';document.body.appendChild(pr);
- const st=document.createElement('style');st.textContent=`
- html body .tabs{bottom:calc(-1 * var(--gapb,0px))}
- @media (max-width:640px){html body #pager{bottom:calc(-1 * var(--gapb,0px))}}
- html body #modalRoot{bottom:calc(-1 * var(--gapb,0px))}`;document.body.appendChild(st);
- const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||!!navigator.standalone}catch(e){return false}};
- let last=-1;const fit=()=>{let gap=0;
-  if(standalone()&&window.screen){const portrait=innerHeight>=innerWidth,full=portrait?Math.max(screen.height,screen.width):Math.min(screen.height,screen.width);
-   gap=Math.round(full-pr.getBoundingClientRect().bottom);if(!(gap>0&&gap<=120))gap=0}
-  if(gap!==last){last=gap;document.documentElement.style.setProperty('--gapb',gap+'px')}};
- fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300));addEventListener('pageshow',fit);
- if(window.visualViewport)visualViewport.addEventListener('resize',fit);setTimeout(fit,500);setTimeout(fit,2000)}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -6638,7 +6622,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='32f0ec648d',OFF_N=118;
+const OFF_VER='6a35ccd31b',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
