@@ -6608,6 +6608,19 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
  const inner=()=>{const p=document.getElementById('pager');return p&&getComputedStyle(p).display!=='contents'?p:null};
  const ws=window.scrollTo.bind(window);
  window.scrollTo=function(a,b){ws.apply(window,arguments);const p=inner();if(!p)return;if(typeof a==='object'&&a)p.scrollTo(a);else p.scrollTo(a||0,b||0)}}
+
+/* iOS 26+ home-screen apps with a see-through status bar size the page one status bar short whenever the page is
+   no taller than the screen, and paint nothing below it (a dark strip under the tab bar). Making the page as tall as
+   the screen (viewport + top inset, capped at the real screen height so nothing scrolls) makes iOS use the full height. */
+{const st=document.createElement('style');st.textContent=`
+ @media (max-width:640px){
+  :root.standalone,:root.standalone body{height:min(var(--fullh,100lvh), calc(100% + env(safe-area-inset-top,0px)))}
+  :root.standalone body{height:100%}
+ }`;document.body.appendChild(st);
+ const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||!!navigator.standalone}catch(e){return false}};
+ const fit=()=>{const r=document.documentElement;if(!standalone())return;r.classList.add('standalone');
+  if(window.screen&&screen.height){const portrait=innerHeight>=innerWidth;r.style.setProperty('--fullh',(portrait?Math.max(screen.height,screen.width):Math.min(screen.height,screen.width))+'px')}};
+ fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -6622,7 +6635,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='6a35ccd31b',OFF_N=118;
+const OFF_VER='d94d977e70',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
