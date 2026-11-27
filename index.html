@@ -6561,6 +6561,36 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
   sv.textContent=synced()?'☁️':'✓';
   r.append(sv,file)};
  addEventListener('resize',()=>{try{if(S)renderTop()}catch(e){}})}
+/* ============ The home-screen phone app: less empty space under the tab bar ============
+   On touch screens the bottom edge got an extra 18px in case an app frame (the Claude app) covers part of the page.
+   The installed phone app fills the screen itself, so it only keeps room for the iPhone's home bar. */
+{const st=document.createElement('style');st.textContent=`
+ @media (display-mode: standalone){:root{--touchpad:0px;--sab:calc(max(12px, env(safe-area-inset-bottom,0px) - 10px) + var(--hidb))}}
+ :root.standalone{--touchpad:0px;--sab:calc(max(12px, env(safe-area-inset-bottom,0px) - 10px) + var(--hidb))}`;
+ document.body.appendChild(st);try{if(navigator.standalone)document.documentElement.classList.add('standalone')}catch(e){}}
+/* ============ Fight buttons stay in view ============
+   Every window before a fight (Coliseum rival, dungeon stage, Dice Hall and the high table, Trials, The Way, the Abyss)
+   had its Fight button partway down, often below the screen on a phone. The button now sits in a bar pinned to the
+   bottom of the window, on the right, like the loot window's Leave bar. "Not now" goes with it where there is one. */
+{const GO=['startBattle(','startDuel(','startTrial(','wayStart(','wayFight(','abyDescend('];
+ const isGo=b=>GO.some(p=>(b.getAttribute('onclick')||'').trim().startsWith(p));
+ const pin=()=>{const m=document.querySelector('#modalRoot > .modal');if(!m||m.querySelector(':scope > .fightbar'))return;
+  const go=[...m.querySelectorAll('button.btn.gold')].find(isGo);if(!go)return;
+  const row=go.parentElement,bar=document.createElement('div');bar.className='row fightbar';
+  [...row.children].filter(e=>e!==go&&e.tagName==='BUTTON'&&/^closeModal\(\)$/.test((e.getAttribute('onclick')||'').trim())).forEach(e=>bar.appendChild(e));
+  bar.appendChild(go);m.appendChild(bar);
+  if(row.classList.contains('row')&&!row.children.length&&!row.textContent.trim())row.remove()};
+ const base=drawModal;drawModal=function(){const r=base.apply(this,arguments);try{pin()}catch(e){}return r};
+ const st=document.createElement('style');st.textContent=`
+ html body .modal>.fightbar{position:sticky;bottom:calc(-16px - var(--sab));z-index:4;display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:nowrap;
+   margin:16px -18px -18px;padding:10px 18px calc(16px + var(--sab));background:linear-gradient(180deg,#1d150fee,#17100bfa);border-top:1px solid var(--gold-deep);border-radius:0 0 16px 16px}
+ html body .modal>.fightbar .btn.gold{min-width:132px;font-size:15px;padding-block:10px}
+ @media (max-width:520px){html body .modal>.fightbar{padding-inline:12px;margin-inline:-14px}}`;
+ document.body.appendChild(st)}
+/* ============ Battle tab: a heading for the Coliseum and the Dice Hall ============ */
+{const base=viewBattle;viewBattle=function(){const h=base.apply(this,arguments);if(!S||typeof h!=='string')return h;
+  const i=h.indexOf('<button class="card colis');if(i<0||h.includes('<h2>Duels</h2>'))return h;
+  return h.slice(0,i)+`<div class="vh" style="margin-top:20px"><h2>Duels</h2><span class="muted small">Rival summoners and Chi’s dice</span></div>`+h.slice(i)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -6575,7 +6605,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='cad1ba661c',OFF_N=118;
+const OFF_VER='ca9b6c9b2c',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
