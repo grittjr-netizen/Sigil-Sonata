@@ -6621,6 +6621,17 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
  const fit=()=>{const r=document.documentElement;if(!standalone())return;r.classList.add('standalone');
   if(window.screen&&screen.height){const portrait=innerHeight>=innerWidth;r.style.setProperty('--fullh',(portrait?Math.max(screen.height,screen.width):Math.min(screen.height,screen.width))+'px')}};
  fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300))}
+/* ---- 70_codex_tags.js ---- */
+/* ============ Codex search: cooldown tags ============
+   Only full cooldown resets had a search tag. Skills that cut cooldowns by a turn or more ("cdDown") and Seal (which puts
+   an enemy's strongest skill back on cooldown) get their own tags, placed next to their neighbours in the filter. */
+{const add={cdDown:['Cooldown cut','⏬','other'],seal:['Seal (enemy cooldown)','🔒','debuff']},after={cdDown:'reset',seal:'strip'};
+ const old=Object.entries(STAG);Object.keys(STAG).forEach(k=>delete STAG[k]);
+ old.forEach(([k,v])=>{STAG[k]=v;for(const n in add)if(after[n]===k)STAG[n]=add[n]});
+ STAG.reset=['Cooldown reset (all skills)','🔄','other'];
+ const base=skillTagsOf;skillTagsOf=function(fk,el){const t=base(fk,el);if(t._cd)return t;t._cd=1;
+  buildSkills(FAM[fk],el,false).forEach(s=>{if(s.passive)return;[...(s.eff||[]),...(s.self||[])].forEach(e=>{if(e.t==='cdDown')t.add('cdDown');if(e.t==='seal')t.add('seal')})});
+  return t}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -6635,7 +6646,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='d94d977e70',OFF_N=118;
+const OFF_VER='d564de1c70',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
