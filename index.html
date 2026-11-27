@@ -5098,7 +5098,7 @@ for(const k in KIN_POR){const [fk,el]=k.split('|');(POR[fk]=POR[fk]||{})[el]=KIN
    family painting, recolored, and never borrow a Song-kin's face. */
 const FAM_FACE={};for(const fk in POR){const v=Object.values(POR[fk]).filter(f=>!/^kin_/.test(f));if(v.length)FAM_FACE[fk]=v[0]}
 const CAST_FACE={'archon|shadow':'angel_m_2','archon|water':'knight_m_2','reaper|fire':'demon_f_2','reaper|nature':'beradin',
- 'chronos|nature':'sage_1','veilwarden|light':'aria','veilwarden|shadow':'delphirem','veilwarden|nature':'priest_1',
+ 'chronos|nature':'sage_1','veilwarden|light':'aria','veilwarden|shadow':'delphirem','veilwarden|nature':'mage_f_2',
  'spellblade|water':'knight_f_2','spellblade|light':'carne','ranger|water':'seriel','nightblood|fire':'belian',
  'drakeling|shadow':'demon_m_1','lich|shadow':'mage_m_2','oracle|fire':'darkelf_f_2','magus|fire':'artemis','magus|light':'ethera',
  'lycan|light':'beast_f_3','siren|fire':'pirate_2','fennec|water':'beast_f_2',
@@ -5484,14 +5484,14 @@ STORY.push({id:'a1',n:'Act I: Pride in a Golden Age',short:'Act I',age:'The Age 
    pre:[[N,"At the edge of the grass sea you find a herd-camp you weren’t looking for: a patch of hand-tilled barley, a tent full of odd river-stones and carved bones, and something good on the fire."],
     [SK.CHI,"A traveler! Sit, sit. Kate, we have a guest, put more in the pot. I’m Chi. Do you play?"],
     [SK.KATE,"He means, do you have anything worth losing. Don’t play him. Eat first."],
-    [SK.CONOR,"Pa’s been winning all week. It’s making him unbearable."],
+    [SK.CONOR,"Baba’s been winning all week. It’s making him unbearable."],
     [SK.CHI,"One friendly match. Your echoes against my family. Win, and you get the strangest thing in my tent. Lose, and you stay for dinner anyway, because Kate says so."]],
    fight:{P:24,waves:[['reaper|light','archon|nature','colossus|nature']]},
    post:[[SK.CHI,"Ha! Beaten fair. Kate, did you see that?"],
     [SK.KATE,"I saw you cheat twice and lose anyway."],
     [N,"Chi presses a smooth white stone into your hand. It’s faintly warm, and when you hold it to your ear, it hums a single, perfect note."],
     [SK.CHI,"Found it in the river below the Font. It sings louder near people fighting for the wrong reasons. Funny thing: it sang all through the last arena season."],
-    [SK.CONOR,"Come back sometime. I’ll write a song about how you beat Pa. He’ll hate it."]],
+    [SK.CONOR,"Come back sometime. I’ll write a song about how you beat Baba. He’ll hate it."]],
    reward:{gems:100,sig:['prismatic',1]}},
   {id:'rurik',t:'Ride Against Rurik',bg:'px_horse',req:()=>pgAt(16),reqTxt:'Clear Wulin Crossroads stage 16',
    pre:[[SK.SABRA,"Rurik has sent word. His envoy will duel a clan champion. If the clans win, the Horde rides home. If not, we pay the toll forever."],
@@ -5523,11 +5523,6 @@ STORY.push({id:'a1',n:'Act I: Pride in a Golden Age',short:'Act I',age:'The Age 
     [SK.GUY,"You’re the Outsider. Funny. I feel like I should know you."],
     [SK.GUY,"Here’s a thing I’ve noticed about arenas. The last opponent is never the strongest one. It’s the one who looks back at you."],
     [N,"Before you can ask what he means, the girls finish their song, the crowd roars, and the family is gone."],
-    [N,"Except that when you reach the arena gate, Guy is leaning against it with a small travel pack, humming."],
-    [SK.GUY,"Robin says I should go with you for a while. She says I hum less when I’m busy, and that you look like you’ll keep me busy."],
-    [SK.ROBIN,"He does hum less. Bring him back in one piece, Outsider."],
-    [Y,"Hey, bitch. Welcome aboard."],
-    [SK.GUY,"…I’m told that’s affectionate. I’ll take it."],
     [SK.TORVA,"Ten champions, {name}. And past the last gate, they say, an eleventh: the Mirror. No one who has faced it will say what they saw."]],
    reward:{gems:100}},
   {id:'frag',t:'The Fragment of Disrespect',frag:'mirror',bg:'px_mirror',
@@ -5831,6 +5826,11 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
     [N,"Below the wall, a Gate tears open. The climbers down there can’t hear the music over the screaming."]],
    fight:{P:60,boost:4.2,waves:[['harpy|fire','batling|shadow','manticore|fire','goblin|fire'],['sunplume|fire','manticore|shadow','kraken|fire']]},
    post:[[SK.KAIA,"They can hear us again."],
+    [N,"When the Gate is closed, Guy is waiting at the top of the wall stairs with a small travel pack, humming."],
+    [SK.GUY,"Robin says I should go with you for a while. She says I hum less when I’m busy, and that you look like you’ll keep me busy."],
+    [SK.ROBIN,"He does hum less. Bring him back in one piece, Outsider."],
+    [Y,"Hey, bitch. Welcome aboard."],
+    [SK.GUY,"…I’m told that’s affectionate. I’ll take it."],
     [SK.EMMA,"We’re putting you in a song. A dance one. You can’t stop us."]],
    reward:{gems:180,sig:['prismatic',1]}},
   {id:'merchant',t:'The Merchant of Floor 50',bg:'px_mirror',
@@ -5993,8 +5993,8 @@ const BOND_BONUS=1.1;
   try{return base(m)}finally{statsFor=sf}}}
 
 /* Song-kin and the story's children join at the end of their chapters */
-const JOINS={'a1.arena':['chronos|light'],'a1.chi':['colossus|nature'],'a1.storm':['mothseer|nature'],'a1.rurik':['lycan|light'],'a2.wells':['archon|nature'],'a2.ledger':['magus|light'],
- 'a3.terrace':['spellblade|shadow','archon|fire'],'a4.floor61':['veilwarden|shadow'],'a4.wall':['veilwarden|fire','veilwarden|water'],'a4.table':['reaper|light'],
+const JOINS={'a1.chi':['colossus|nature'],'a1.storm':['mothseer|nature'],'a1.rurik':['lycan|light'],'a2.wells':['archon|nature'],'a2.ledger':['magus|light'],
+ 'a3.terrace':['spellblade|shadow','archon|fire'],'a4.floor61':['veilwarden|shadow'],'a4.wall':['veilwarden|fire','veilwarden|water','chronos|light'],'a4.table':['reaper|light'],
  'a5.window':['colossus|water'],'a5.gardens':['spellblade|nature']};
 const JOIN_AT={};
 STORY.forEach(a=>a.chapters.forEach(c=>{const j=JOINS[a.id+'.'+c.id];if(j){c.reward={...(c.reward||{}),join:j};j.forEach(k=>JOIN_AT[k]=`${a.short||a.n}: ${c.t}`)}}));
@@ -6536,7 +6536,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='3710578104',OFF_N=118;
+const OFF_VER='cdc2e9d03c',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
