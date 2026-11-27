@@ -5159,6 +5159,45 @@ const KIN_SK={
 {const st=document.createElement('style');st.textContent=`.kinrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 6px;margin-top:8px}.kinit{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.kinit .cx{max-width:64px}.kinit span{font-size:11px;color:var(--text,#eee);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}`;document.head.appendChild(st)}
 /* The modal ✕ sat under the header text (name, bio), so only a sliver of it took taps. Lift it and give it a 44px touch area. */
 {const st=document.createElement('style');st.textContent=`.modal>.iconbtn.x{z-index:20}.modal>.iconbtn.x::after{content:"";position:absolute;inset:-6px}`;document.head.appendChild(st)}
+/* ---- 15_guy_skills.js ---- */
+/* ============ Guy's Song-kin kit, made stronger (the user's design, 2026-11-26) ============
+   Off-Key Note   2 hits; slows (2 turns) and pushes the target's Attack Bar back 25%.
+   Hum Along      an attack: 3 hits, each on a random enemy, scaled on Guy's max HP, ignoring Defense.
+   Between the Notes  all allies: Attack Bar +25%, a shield worth 20% of GUY's max HP for 2 turns, cleanse.
+   Déjà Vu        passive: the old chance of an extra turn, plus Immunity for all allies for 1 turn at the start of every battle.
+   Each skill keeps its level-ups (more power or a bigger shield per level, a shorter cooldown at max level). */
+const GUY_K='chronos|light';
+{const base=buildSkills;buildSkills=function(f,el,aw,sl){const list=base(f,el,aw,sl);if(!f||f.key+'|'+el!==GUY_K||list.length<4)return list;
+  const [s1,s2,s3,s4]=list,up=s=>Math.max(0,(s.lv||1)-1);
+  s1.eff=[{t:'slow',ch:100,turns:2},{t:'atbDown',ch:100,val:25}];
+  Object.assign(s2,{target:'enemy',scale:'hp',mult:+(6*(1+.05*up(s2))).toFixed(2),hits:3,ignoreDef:true,randomHits:true,eff:[],pre:[],self:[]});
+  s3.eff=[{t:'atbUp',val:25},{t:'shield',val:20+3*up(s3),turns:2,ofCaster:true},{t:'cleanse'}];
+  s4.openImmune=true;
+  return list}}
+/* a shield sized from the caster's max HP, not the target's */
+{const base=applyEff;applyEff=function(src,t,e,sk){if(!(e&&e.t==='shield'&&e.ofCaster))return base(src,t,e,sk);
+  const r=base(src,t,{...e,val:0},sk);if(t&&!t.dead&&t.buffs&&t.buffs.shield)t.shield=Math.max(t.shield||0,Math.round(src.maxHp*e.val/100));return r}}
+/* every hit picks a random living enemy */
+{const base=doSkill;doSkill=function(u,i,target){const s=u.skills[i];if(!s||!s.randomHits||!s.mult)return base(u,i,target);
+  const foes=u.side==='a'?B.enemies:B.allies;
+  bmsg(`${u.name} uses ${s.name}!`);anim(u,u.side==='a'?'act-a':'act-e');castFx(u,bigSkill(s));
+  let dealt=0,lastL=0;const first=alive(foes);const vb=vfxCast(u,s,first.length?[pick(first)]:[]);
+  for(let h=0;h<s.hits;h++){const live=alive(foes);if(!live.length)break;const t=pick(live);
+    B.fxLead=vb.lead+h*vb.gap;B.fxH=h;lastL=Math.max(lastL,B.fxLead);dealt+=hit(u,t,s,s.mult/s.hits)}
+  if(u.leech&&dealt)heal(u,Math.round(dealt*u.leech/100));
+  B.fxLead=0;B.fxH=0;B.fxLast=0;B.fxDone=lastL;B.fxExtra=vb.extra;
+  if(lastL>0&&!B.sim){const id=B.id;setTimeout(()=>{if(B&&B.id===id)updAll()},lastL/B.speed+30)}else updAll()}}
+/* Déjà Vu: the whole team starts every battle Immune for 1 turn (once per battle, per side) */
+{const base=applyOpeners;applyOpeners=function(src,foes){base(src,foes);if(!B||!src||!src.length)return;const side=src[0].side,flag='_dv'+side;if(B[flag])return;
+  const g=src.find(u=>!u.dead&&u.skills.some(s=>s.openImmune));if(!g)return;B[flag]=1;
+  alive(src).forEach(t=>applyEff(g,t,{t:'immune',turns:1}));if(!B.sim)bmsg(`${g.name}: Déjà Vu. The team is Immune for 1 turn.`)}}
+/* the skill text says what the new kit does */
+{const base=descSkill;descSkill=function(s){
+  if(s.randomHits)return `Attacks ${s.hits} times; each hit strikes a random enemy (power ${Math.round(s.mult*7)}% of max HP in total). Ignores all Defense.`;
+  let t=base(s);
+  if(s.eff&&s.eff.some(e=>e.ofCaster))t=t.replace(/[^;:.]*[Ss]hield[^;.]*/,m=>{const e=s.eff.find(x=>x.ofCaster);return ` a shield worth ${e.val}% of this monster's max HP for ${e.turns} turns`});
+  if(s.openImmune)t+=' At the start of every battle, all allies are Immune for 1 turn.';
+  return t}}
 /* ---- 20_story_engine.js ---- */
 /* ============ Story engine: scenes, chapters and the Story tab ============
    The story is a prologue and five acts, one per age of the Ashura valley. A chapter is a short scene, often a battle,
@@ -5345,7 +5384,11 @@ STORY.push({id:'p',n:'Prologue: The Outsider',short:'Prologue',age:'Between live
    post:[[N,"When it’s over, Sabra’s spear is red to the grip. She wipes it on the grass without looking at it, the way you’d wipe your boots."],
     [SK.SABRA,"You called echoes. Old ones. The shamans will want to see you, and the shamans are loud."],
     [SK.WREN,"I’m Wren. That’s Sabra Wolf-Daughter. She talks like she’s paying for every word."],
-    [SK.SABRA,"Every word is paid for, Wren. Come, Outsider. The clans meet at the waystones."]],
+    [SK.SABRA,"Every word is paid for, Wren. Come, Outsider. The clans meet at the waystones."],
+    [Y,"Hey, bitch. Thanks for the save."],
+    [SK.SABRA,"…Where you come from, is that an insult?"],
+    [Y,"Only if I don’t like you."],
+    [SK.SABRA,"Then I will allow it."]],
    reward:{gems:50,sig:['common',3]}},
   {id:'sigil',t:'What Answers the Sigil',opt:1,bg:'moon',
    pre:[[N,"That night the clans light a fire below the waystones. Two shamans wait beside it: Elder Tavi, wrapped in grey, and Thunderer Mae, who watches you the way a hawk watches a field."],
@@ -5394,6 +5437,8 @@ STORY.push({id:'a1',n:'Act I: Pride in a Golden Age',short:'Act I',age:'The Age 
    fight:{P:11,waves:[['goblin|fire','hopper|water','snaketail|nature'],['goblin|shadow','hopper|fire','nightblood|fire']],bossAt:2},
    post:[[SK.DASKA,"Hah! You fight like you’ve got somewhere to be. Rurik will want to hear of you."],
     [SK.LARK,"Three days, as promised! I never doubted you. I doubted you a little. Here: your winnings."],
+    [Y,"Round it up. I don’t need no change."],
+    [SK.LARK,"A wayfarer who won’t count his coppers! They’ll sing about you. Briefly."],
     [N,"Two of Lark’s drovers didn’t make it. Lark keeps their shares, and nobody says anything about it."],
     [N,"Behind you, Daska rides for the ridges. Ahead, the clans are already telling the story wrong, and louder."]],
    reward:{gems:80,sig:['common',5]}},
@@ -5456,7 +5501,9 @@ STORY.push({id:'a1',n:'Act I: Pride in a Golden Age',short:'Act I',age:'The Age 
     [SK.DASKA,"Well? The Horde keeps its word either way. Finish it, or let me ride home and tell Rurik what you are."],
     {who:null,t:"The clans are chanting for her blood. Nobody would stop you.",id:'a1_daska',choice:[
      {t:"Finish it",kill:SK.DASKA,then:[
-      [N,"You finish it. The clans roar so loud the horses on the ridge bolt. The Horde rides home in silence, and a few of them look back."],
+      [N,"You put a boot in the middle of her chest first, just to watch her go over."],
+      [Y,"Stomp!"],
+      [N,"Then you finish it. The clans roar so loud the horses on the ridge bolt. The Horde rides home in silence, and a few of them look back."],
       [SK.SABRA,"That was not necessary. …It will be remembered. By both sides."],
       [SK.WREN,"I’m not watching. I’m not. …Is she done?"]]},
      {t:"Let her ride",aff:{[SK.DASKA]:20},then:[
@@ -5498,6 +5545,8 @@ STORY.push({id:'a2',n:'Act II: The War That Would Not Die',short:'Act II',age:'T
  chapters:[
   {id:'top',t:'Over the Top',bg:'px_samuraisun',
    pre:[[SK.HALLOWAY,"You. The one who walked out of a statue. Sergeant Halloway. The attack’s at dawn and my squad goes first. Want to change that?"],
+    [Y,"Hey, bitch. You look like a man who could use a statue to go first."],
+    [SK.HALLOWAY,"…Three thousand years and the statue talks like a trench rat. I like you already. Don’t tell the lads."],
     [Y,"How?"],
     [SK.HALLOWAY,"Go over before us. Clear the wire. Then nobody has to be first."],
     [N,"At dawn the whistles blow, and you go over the top into No-Man’s Grass. It’s mostly mud, and what’s left of the last attack. You step on someone’s hand. It doesn’t mind."]],
@@ -5564,6 +5613,8 @@ STORY.push({id:'a2',n:'Act II: The War That Would Not Die',short:'Act II',age:'T
       [N,"Demon blood is black, and it smokes on the snow. Dust watches all of it and doesn’t look away once."]]},
      {t:"Kill Moss, and every loan he carries",kill:SK.MOSS,then:[
       [SK.MOSS,"Now, let’s be reasonable, there are payment pla—"],
+      [Y,"Stomp!"],
+      [N,"A forward kick to the chest puts him back in the mud. He doesn’t get up again."],
       [N,"His ledger burns with him. Somewhere along the Front, a few hundred debts quietly stop existing."],
       [SK.GRIEVE,"Irregular. Very irregular. …I approve."]]},
      {t:"Kill them both",kill:SK.GRIEVE,do:()=>killPerson(SK.MOSS,{quiet:true}),then:[
@@ -5641,7 +5692,9 @@ STORY.push({id:'a3',n:'Act III: The Jade Reaches',short:'Act III',age:'The Age o
     [SK.KRELL,"Be sensible. Fifty thousand in clean coin, and you never saw the furnace. Everyone in the yards takes it eventually."],
     {who:SK.ILKA,t:"He burned my grandmother in there. Do what you want, Outsider. I already know what I want.",id:'a3_krell',choice:[
      {t:"Feed him to his own furnace",kill:SK.KRELL,aff:{[SK.ILKA]:20},then:[
-      [N,"Krell screams for a long time. Ilka doesn’t. When it’s quiet, she closes the furnace door herself."],
+      [N,"You plant a forward kick square in the middle of Krell’s fur-cloaked chest."],
+      [Y,"Stomp!"],
+      [N,"He goes backward through his own furnace door. Krell screams for a long time. Ilka doesn’t. When it’s quiet, she closes the furnace door herself."],
       [SK.ILKA,"Steady heat. Very little smoke. …Tonight I derail his flagship anyway."]]},
      {t:"Take the coin",aff:{[SK.ILKA]:-40},do:()=>{S.gold+=50000},then:[
       [N,"The coin is heavy and very clean. Ilka spits at your feet and walks out into the snow."],
@@ -5674,7 +5727,8 @@ STORY.push({id:'a3',n:'Act III: The Jade Reaches',short:'Act III',age:'The Age o
    pre:[[SK.HUA,"Disciples are wasting away in their sleep. Their qi drains out like water from a cracked bowl. And Elder Jin grows younger every season."],
     [SK.JIN,"The Summit must endure. The disciples are the mountain’s breath, and the mountain breathes through me."],
     [Y,"That’s not breathing. That’s eating."],
-    [SK.JIN,"Spoken like a statue. Statues understand nothing that has to keep living."]],
+    [SK.JIN,"Spoken like a statue. Statues understand nothing that has to keep living."],
+    [Y,"Big talk from a guy who’s about to get stomped."]],
    fight:{P:60,boost:3.3,waves:[['magus|water','lampbound|water','unicorn|water','siren|water'],['chronos|water','oracle|light','lich|water']],bossAt:0},
    post:[[N,"Jin’s stolen qi bursts out of him like a breath held too long. It drifts back across the terraces to its owners."],
     [SK.HUA,"The disciples are waking up."],
@@ -5727,10 +5781,13 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
     [SK.SILT,"Swearing is free! Everything else, alas, is not."]],
    fight:{P:60,boost:2.75,waves:[['drakeling|shadow','manticore|water','kraken|water'],['lich|shadow','drakeling|fire','sunplume|shadow'],['skywhale|shadow','manticore|shadow','kraken|shadow']],bossAt:0},
    post:[[SK.KESSA,"All alive. The Union pays its debts too, {name}."],
+    [Y,"Told you, bitch. The statue delivers."],
+    [SK.KESSA,"Call me that in front of the Union and I’ll throw you off this floor myself. …Thanks."],
     [SK.SILT,"…I’ll mark the fee as ‘pending’. With interest, naturally."],
     [N,"Silt is standing at the edge of floor sixty-one, where the wall has come away and there’s nothing but sky for a very long way down."],
     {who:null,t:"Kessa sees you looking at the drop, and at Silt. She doesn’t say a word.",id:'a4_silt',choice:[
-     {t:"Push",kill:SK.SILT,aff:{[SK.KESSA]:10},then:[
+     {t:"A forward kick to the chest",kill:SK.SILT,aff:{[SK.KESSA]:10},then:[
+      [Y,"Stomp!"],
       [N,"He’s still explaining the late fees when he goes over. It takes him a long time to hit anything."],
       [SK.KESSA,"…Union rules don’t cover that. I’ll write something."]]},
      {t:"Let him keep his pending fees",then:[
@@ -5745,6 +5802,7 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
    post:[[SK.SAAL,"…You held the low ground. The clans are coming up the hill. I’ll open the shelters."],
     [SK.IMRE,"Before you do, Warden. I read your Authority’s files. The ‘protection’ program. The clans in the Preserve were never protected. They were measured."],
     [SK.SAAL,"For their own good! Someone had to understand them before the end came."],
+    [N,"You watch the Warden’s face fall in front of every clan on the hill, and you enjoy it more than you probably should."],
     {who:SK.RUKA,t:"There it is. Outsider, he’s yours. The clans won’t thank you either way, so do what you like.",id:'a4_saal',choice:[
      {t:"Kill the Warden in front of the clans",kill:SK.SAAL,aff:{[SK.RUKA]:20},then:[
       [N,"The clans coming up the hill see it happen. Nobody cheers. They just walk past his body into the shelters he never got to open."],
@@ -5780,13 +5838,15 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
       [Y,"No deal."],
       [SK.MERCHANT,"Pity. And we were getting along so well."]]},
      {t:"No deal",then:[
-      [Y,"No deal."],
+      [Y,"No deal. Keep your gems, too. I don’t need no change."],
       [SK.MERCHANT,"Pity. I don’t like the word no. It’s so… rude."]]}]}],
    fight:{P:60,boost:4.5,waves:[['hexling|shadow','lich|shadow','drakeling|shadow','octomancer|shadow'],['hexling|shadow','nightblood|shadow','skywhale|shadow']],bossAt:0},
    post:[[SK.MERCHANT,"Fine, fine. The offer stays open. It always stays open. That’s the trick of it."],
     {who:null,t:"It’s down on one knee behind its counter. Whatever is under that smooth face is leaking something that isn’t blood.",id:'a4_merch2',choice:[
      {t:"Find out whether the Merchant can die",kill:SK.MERCHANT,then:[
-      [N,"It can. It takes everything you have, and when it’s over, floor fifty smells of struck matches for a week."],
+      [N,"You open with a forward kick to the middle of its chest."],
+      [Y,"Stomp!"],
+      [N,"It can die. It takes everything you have, and when it’s over, floor fifty smells of struck matches for a week."],
       [N,"There’s a ledger on the counter with your name in it. Not crossed out. Circled."]]},
      {t:"Leave it to its counter",then:[
       [N,"When you look back, floor fifty is empty. There’s only a ledger on the counter, with your name in it, crossed out."]]}]}],
@@ -5794,6 +5854,9 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
   {id:'table',t:'Chi’s Table',kin:1,bg:'lantern_pavilion',
    pre:[[N,"On the Preserve’s old refugee road, in a driftwood trading shack famous for its card games, someone has set up a dice hall."],
     [SK.CHI,"The statue! I’d know that nose anywhere. Sit down. I have something for you, and you’ll have to win it."],
+    [Y,"Hey, bitch. Deal me in."],
+    [SK.CHI,"Kate! The statue called me bitch!"],
+    [SK.KATE,"It suits you."],
     [SK.KATE,"He means it. He’s had it in his locker for thirty years and won’t tell me where it came from."],
     [SK.CHI,"The dice here aren’t normal. Win thirty in a row against my regulars, and the house laughs. I’ve heard it. Once. Best sound I ever heard."],
     [Y,"And then?"],
@@ -5951,7 +6014,7 @@ function killBattle(k){const team=S.team.map(getMon).filter(Boolean);if(!team.le
 {const base=drawBattle;drawBattle=function(){base();if(B&&B.kill){const el=document.getElementById('battle');if(el){el.style.background=`linear-gradient(180deg,#140808cc,#0b0a12ee),url('${storyBg(B.kill.bg)}') center/cover`;const t=el.querySelector('.ttl');if(t)t.innerHTML=t.innerHTML.replace(/ · Stage \d+/,'')}}}}
 {const base=victory;victory=function(){if(B&&B.kill&&!B.sim){const k=B.kill.k,bg=B.kill.bg;B.over=true;sound('win');bmsg('It’s done.');document.getElementById('skbar').innerHTML='';
   setTimeout(()=>{endBattle();killPerson(k,{quiet:true});setTab('story');const n=kname(k);
-    playScene([[N,`${n} goes down in the red grass, and it takes longer than you expected. There’s a great deal of blood. Nobody comes to stop you.`],
+    playScene([[N,`You open with a forward kick to the middle of ${n}’s chest.`],[Y,'Stomp!'],[N,`${n} goes down in the red grass, and it takes longer than you expected. There’s a great deal of blood. Nobody comes to stop you.`],
       [N,`The Sigil hums in your hand. Something with ${n}’s face rises out of the blood and waits for your order.`]],{bg,title:'A death'})},1300);return}return base()}}
 {const base=defeat;defeat=function(){if(B&&B.kill&&!B.sim){B.over=true;sound('lose');bmsg(`${kname(B.kill.k)} walks away.`);document.getElementById('skbar').innerHTML='';
   setTimeout(()=>{endBattle();setTab('story')},1600);return}return base()}}
@@ -6434,6 +6497,12 @@ function copyBackup(btn){const code=backupCode();
  saveWhere=function(){return synced()?'This save file is kept on this device and in your Claude account, so it follows you between devices.':
   NATIVE?'This save file is kept on this computer, inside the app.':standalone()?'This save file is kept on this phone, inside the Sigil Sonata app.':
   'This save file is kept in this browser only. Some browsers, including the Claude phone app, can clear that storage when the app closes.'}}
+/* ---- 60_zach.js ---- */
+/* ============ Zach's voice outside the story ============
+   He tips everyone: the Shop carries his line. (In the story he also says "Hey, bitch" to friends he likes and
+   finishes people he doesn't respect with a forward kick to the chest: "Stomp!") */
+{const base=viewShop;viewShop=function(){const h=base(),i=h.indexOf('</div>');if(i<0)return h;
+  return h.slice(0,i+6)+`<p class="muted small" style="margin:4px 0 0;font-style:italic">“I don’t need no change.” · ${esc(pname())}</p>`+h.slice(i+6)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -6448,7 +6517,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='ebc3256a0a',OFF_N=114;
+const OFF_VER='2256805fd4',OFF_N=114;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
