@@ -6525,7 +6525,7 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
 /* ---- 65_layout.js ---- */
 /* ============ Phones: a one-row top bar ============
    At phone width the pinned top bar used to wrap onto three rows (about 165px), and screens that jump to a section
-   (the Coliseum, after a fight) landed underneath it. Now it's one row: the logo, a sideways-swipeable strip of
+   (the Coliseum, after a fight) landed underneath it. Now it's one solid row that scrolls away with the page: the logo, a sideways-swipeable strip of
    gold, gems, energy, save status and save file, and the settings button. Jumps also stop just below the bar. */
 /* The phone app, Mac app and claude.ai wrap the game in a page whose <head> comes before the game's own <style>, so
    styles the modules add to the head lost every tie to the base styles there (they only won when the file was opened
@@ -6534,17 +6534,19 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
  [...document.head.querySelectorAll('style')].filter(s=>!reset(s)).forEach(s=>document.body.appendChild(s))}
 {const st=document.createElement('style');st.textContent=`@media (max-width:640px){
  html body .top .wrap{flex-wrap:nowrap;gap:6px;padding-block:6px;padding-inline:10px}
- html body .top .logo{font-size:12px;letter-spacing:.02em;flex:none;line-height:1.05;text-align:center}
- html body .top .logo .logosub{display:block;font-size:8px;letter-spacing:.28em}
- html body .top .res{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;
-   mask-image:linear-gradient(90deg,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:14px;gap:5px}
+ html body .top{position:relative;top:auto;background:#21170f;box-shadow:none}
+ html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 8px)}
+ html body .top .logo{font-size:12px;letter-spacing:.02em;flex:none;line-height:1.05;text-align:center;
+   background:none;color:#f2c46a;-webkit-text-fill-color:#f2c46a;text-shadow:none;filter:none}
+ html body .top .logo .logosub{display:block;font-size:8px;letter-spacing:.28em;opacity:1;background:none;color:#c9a35a;-webkit-text-fill-color:#c9a35a}
+ html body .top .res{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;gap:5px}
  html body .top .res::-webkit-scrollbar{display:none}
  html body .top .pill{flex:none;font-size:12.5px;padding:3px 7px;gap:3px}
  html body .top .epill small{font-size:10.5px;opacity:.8}
  html body .top #gear{flex:none;width:30px;height:30px}
 }`;(document.body||document.head).appendChild(st)}
-/* whatever scrolls a section into view stops below the pinned bar */
-{const fit=()=>{const t=document.querySelector('.top');if(t)document.documentElement.style.scrollPaddingTop=(t.getBoundingClientRect().height+8)+'px'};
+/* whatever scrolls a section into view stops below the pinned bar (wider screens; on phones the bar scrolls away) */
+{const fit=()=>{const t=document.querySelector('.top');if(!t)return;const pinned=getComputedStyle(t).position==='sticky';document.documentElement.style.scrollPaddingTop=pinned?(t.getBoundingClientRect().height+8)+'px':''};
  addEventListener('resize',fit);setInterval(fit,1500);setTimeout(fit,300)}
 /* On a phone the strip leads with what changes in play (gold, gems, energy, all short: 99.5k, 678 1:03),
    then the save status and save file as icons; tapping them still opens the same windows. */
@@ -6573,7 +6575,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='6333b656c8',OFF_N=118;
+const OFF_VER='cad1ba661c',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
