@@ -8243,6 +8243,9 @@ function encoreFx(u){const foes=alive(foesOf(u)).filter(inPlay),mates=alive(mate
       applyEff(u,t,{t:'demi',val:s.demiFirst});if(t.dead){updAll();return}
       if(ph){t.ench.phantom=0;try{base(u,i,t)}finally{t.ench.phantom=ph}}else base(u,i,t);target=t}
     else base(u,i,target)}
+  else if(s&&s.healLow&&B&&!B.over){const fs=alive(foesOf(u)),before=fs.reduce((a,x)=>a+Math.max(0,x.hp),0);base(u,i,target);
+    const dealt=fs.reduce((a,x)=>a,0)+before-fs.reduce((a,x)=>a+Math.max(0,x.hp),0);
+    const w=alive(matesOf(u)).filter(inPlay).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];if(w&&dealt>0)heal(w,Math.round(dealt*s.healLow/100),u)}
   else base(u,i,target);
   if(!B||B.over||!u||u.dead||!s)return;
   const foes=foesOf(u),tg=target&&!target.dead&&target.side!==u.side?target:null;
@@ -8272,6 +8275,7 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
 {const base=bulwarkProc;bulwarkProc=function(u){base(u);if(!B||!u||u.dead)return;
   const pu=passOf(u,'purify');if(pu){let n=0;alive(matesOf(u)).filter(inPlay).forEach(x=>{const ks=Object.keys(x.debuffs);if(ks.length){delete x.debuffs[ks[0]];n++;floatT(x,'Steadied','heal')}});
     if(n)alive(matesOf(u)).filter(inPlay).forEach(x=>heal(x,Math.round(x.maxHp*pu.val*n/100),u))}
+  const md=passOf(u,'medic');if(md){const w=alive(matesOf(u)).filter(inPlay).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];if(w&&w.hp<w.maxHp)heal(w,Math.round(w.maxHp*md.val/100),u)}
   const sh=passOf(u,'showstop');if(sh)alive(foesOf(u)).filter(inPlay).forEach(x=>{const ks=Object.keys(x.buffs).filter(b=>b!=='defend');if(!ks.length)return;
     const resist=clamp(x.res-u.acc,15,100);if(R()*100<resist){floatT(x,'Resisted','res');return}
     const b=ks[0];delete x.buffs[b];if(b==='shield')x.shield=0;x.atb=Math.max(0,x.atb-300);if(!x.buffs.immune)putDebuff(x,'stun',1);floatT(x,'Showstopper!','fx');statusFx(x,'stun')})}}
@@ -8290,6 +8294,7 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
   if(s.scale==='spd'&&s.mult){t=base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by SPD/100: the faster it is, the harder it hits)')}else t=base(s);
   if(s.team)t+=` Then every ally strikes the same target with its first skill (at ${Math.round(JOIN_K*100)}% power).`;
   if(s.demiFirst)t=`First, Demi: cut the target’s HP by ${s.demiFirst===25?'a quarter':s.demiFirst+'%'} of what it has left (bosses: a fifth as much). Then: `+t+' A dodge misses the whole skill.';
+  if(s.healLow)t+=` The ally with the lowest HP recovers ${s.healLow}% of the damage dealt.`;
   if(s.encore)t+=' Then the encore: every harmful effect seen in this battle hits all enemies for 1 turn, and every beneficial effect seen goes to all allies for 2 turns.';
   return t}}
 {const base=passiveText;passiveText=function(p){switch(p.type){
@@ -8304,6 +8309,7 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
   case 'anchor':return `Passive. Takes ${p.val}% less damage, and each enemy that attacks her has a ${p.ch}% chance to be Stunned for 1 turn.`;
   case 'purify':return `Passive. At the start of each of her turns, removes 1 harmful effect from every ally, then heals all allies ${p.val}% of max HP for each one removed.`;
   case 'critGuard':return `Passive. When an enemy lands a critical hit on an ally, his Attack Bar fills by ${p.val}% and he strikes that attacker with his first skill, which always crits.`;
+  case 'medic':return `Passive. At the start of each of her turns, she heals the ally with the lowest HP for ${p.val}% of its max HP.`;
   case 'showstop':return 'Passive. At the start of each of her turns, removes 1 beneficial effect from every enemy. Each enemy that loses one also loses 30% Attack Bar and is Stunned for 1 turn.'}
   return base(p)}}
 /* Codex search tags for the new mechanics */
@@ -8313,8 +8319,8 @@ Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔
 {const base=skillTagsOf;skillTagsOf=function(fk,el){const t=base(fk,el);if(t._nm)return t;t._nm=1;
   buildSkills(FAM[fk],el,false).forEach(s=>{if(s.passive){const p=s.pv;if(!p)return;
       if(['twice','endure','adapt','curse','momentum','despair'].includes(p.type))t.add(p.type);if(p.type==='rally')t.add('team');if(p.type==='thief')t.add('steal');
-      if(p.type==='anchor')t.add('stun');if(p.type==='purify'){t.add('cleanse');t.add('healAlly')}if(p.type==='critGuard')t.add('passive');if(p.type==='showstop'){t.add('strip');t.add('stun')}return}
-    if(s.scale==='spd'&&s.mult)t.add('spdScale');if(s.team)t.add('team');if(s.demiFirst)t.add('demi');
+      if(p.type==='anchor')t.add('stun');if(p.type==='purify'||p.type==='medic'){t.add('healAlly');if(p.type==='purify')t.add('cleanse')}if(p.type==='critGuard')t.add('passive');if(p.type==='showstop'){t.add('strip');t.add('stun')}return}
+    if(s.scale==='spd'&&s.mult)t.add('spdScale');if(s.team)t.add('team');if(s.healLow)t.add('healAlly');if(s.demiFirst)t.add('demi');
     [...(s.eff||[]),...(s.self||[]),...(s.pre||[])].forEach(e=>{if(['silence','block','reflect','threat','defend','steal','atbSteal','demi'].includes(e.t))t.add(e.t)})});
   return t}}
 /* ---- 76_kits.js ---- */
@@ -8323,7 +8329,8 @@ Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔
    signature trick); the element gives each monster its own purpose:
      Fire attacks · Water controls the fight · Nature endures and sustains · Light protects and supports · Shadow disrupts.
    s1 is the family's basic attack (e1: its effect in each element). v[element] is that monster's own second and third
-   skills (only a second skill below 3★, and for families that attack twice). p[element] is its passive, if it has one.
+   skills (only a second skill below 3★). twiceEl: the 5★ monsters that attack twice instead of a third skill (and no other
+   passive): the Water Reaper, the Fire Chrono Sage and Cinnabra. p[element] is its passive, if it has one.
    No two monsters share a skill. The Veilwarden and Spellblade keep their own per-element kits (in the base game);
    the Song-kin's signatures are in 77_songkin.js, and Guy keeps his kit (15_guy_skills.js). */
 const X={burn:(c,t=2)=>({t:'burn',ch:c,turns:t}),stun:(c,t=1)=>({t:'stun',ch:c,turns:t}),slow:(c,t=2)=>({t:'slow',ch:c,turns:t}),dd:(c,t=2)=>({t:'defDown',ch:c,turns:t}),
@@ -8337,8 +8344,9 @@ function KD(key,d){KDEF[key]=d}
 function kitOf(f,el){const d=KDEF[f.key];
   const s1=clone(d.s1);s1.eff=(s1.eff||[]).concat(clone((d.e1&&d.e1[el])||[]));
   const L=[s1,...clone(d.v[el]||[])].map(s=>{if(!s.target)s.target='enemy';return s});
-  if(d.twice)L.push({name:d.twice,passive:true,target:'self',pv:{type:'twice'}});
-  const p=d.p&&d.p[el];if(p){const pv={...p.pv};if(pv.val!=null&&pv.grow==null){const neg=pv.type==='endure';pv.grow=neg?-1:Math.max(1,Math.round(pv.val*.1));pv.awv=neg?-2:Math.max(1,Math.round(pv.val*.2))}
+  const tw=d.twice||(d.twiceEl&&d.twiceEl[el]);
+  if(tw){L.length=Math.min(L.length,2);L.push({name:tw,passive:true,target:'self',pv:{type:'twice'}})}
+  const p=!tw&&d.p&&d.p[el];if(p){const pv={...p.pv};if(pv.val!=null&&pv.grow==null){const neg=pv.type==='endure';pv.grow=neg?-1:Math.max(1,Math.round(pv.val*.1));pv.awv=neg?-2:Math.max(1,Math.round(pv.val*.2))}
     L.push({name:p.name,passive:true,target:'self',pv})}
   /* Guy's Light Chrono Sage: his first skill isn't Speed-scaled */
   if(f.key==='chronos'&&el==='light')L[0].scale='atk';
@@ -8358,7 +8366,7 @@ KD('puffcap',{s1:{name:'Spore Puff',mult:3.3},e1:E5([burn(30)],[slow(30)],[sil(2
  fire:[{name:'Ember Spores',cd:3,target:AE,mult:2.4,eff:[burn(35)]}],
  water:[{name:'Damp Spores',cd:3,target:AE,mult:2.2,eff:[slow(45)]}],
  nature:[{name:'Soothing Spores',cd:3,target:A,eff:[heal(12),regen(2)]}],
- light:[{name:'Glowcap Glow',cd:4,target:A,eff:[cl(),du(1)]}],
+ light:[{name:'Glowcap Glow',cd:4,target:A,eff:[cl(),du(2)]}],
  shadow:[{name:'Sleep Spores',cd:4,target:AE,mult:2.0,eff:[sil(40)]}]}});
 KD('scuttler',{s1:{name:'Pinch',mult:3.4,scale:'def',hits:2},e1:E5([burn(25)],[dd(25)],[slow(25)],[ad(25)],[dd(30)]),v:{
  fire:[{name:'Hot Claws',cd:3,mult:4.2,scale:'def',eff:[burn(50),dd(30)]}],
@@ -8380,8 +8388,8 @@ KD('pebblet',{s1:{name:'Pebble Toss',mult:3.4,scale:'def'},e1:E5([burn(25)],[slo
  shadow:[{name:'Obsidian Shard',cd:3,mult:4.2,scale:'def',eff:[mark(60)]}]}});
 KD('wisp',{s1:{name:'Flicker',mult:3.3},e1:E5([burn(35)],[ab(40,15)],[slow(30)],[ab(40,15)],[ad(30)]),v:{
  fire:[{name:'Kindle',cd:3,target:AL,eff:[bu(30),cu(2),au(2)]}],
- water:[{name:'Will-o’-Mist',cd:3,target:AE,mult:2.2,eff:[slow(40),ab(30,10)]}],
- nature:[{name:'Marsh Light',cd:3,target:A,eff:[heal(12),bu(10)]}],
+ water:[{name:'Will-o’-Mist',cd:3,target:AE,mult:2.2,eff:[slow(40),ab(40,20)]}],
+ nature:[{name:'Marsh Light',cd:3,target:A,eff:[heal(12),bu(20)]}],
  light:[{name:'Guiding Light',cd:4,target:A,eff:[cl(),bu(20)]}],
  shadow:[{name:'Lure Astray',cd:3,mult:3.8,eff:[sil(50)]}]}});
 
@@ -8408,23 +8416,23 @@ KD('shellback',{s1:{name:'Shell Bash',mult:3.6,scale:'def'},e1:E5([burn(25)],[ad
  fire:[{name:'Steam Vent',cd:3,target:AE,mult:2.4,scale:'def',eff:[burn(30),ad(30)]}],
  water:[{name:'Fortify',cd:4,target:S,eff:[guard(2),imm(1)]}],
  nature:[{name:'Mossback',cd:4,target:A,eff:[regen(2)],self:[du(2)]}],
- light:[{name:'Shell Shelter',cd:4,target:A,eff:[shield(15)],self:[du(1)]}],
+ light:[{name:'Shell Shelter',cd:4,target:A,eff:[shield(15)],self:[du(2)]}],
  shadow:[{name:'Snapping Jaw',cd:3,mult:4.4,scale:'def',eff:[stun(40)]}]}});
 KD('hopper',{s1:{name:'Tongue Lash',mult:3.4,scale:'hp',eff:[drain(50,15)]},e1:E5([burn(20)],[],[ad(20)],[dd(20)],[mark(20)]),v:{
- fire:[{name:'Fire Belly',cd:3,target:AE,mult:2.6,scale:'hp',eff:[burn(35),slow(20)]}],
+ fire:[{name:'Fire Belly',cd:3,target:AE,mult:2.6,scale:'hp',eff:[burn(35),slow(35)]}],
  water:[{name:'Croak',cd:3,target:AE,mult:2.6,scale:'hp',eff:[slow(40)]}],
  nature:[{name:'Lily Pad Leap',cd:3,target:S,eff:[heal(25),bu(30)]}],
  light:[{name:'Chorus Croak',cd:4,target:A,eff:[bu(20),su(2)]}],
  shadow:[{name:'Long Tongue',cd:3,mult:4.2,scale:'hp',eff:[steal(60),drain(50,20)]}]}});
 KD('beetle',{s1:{name:'Horn Charge',mult:3.6,scale:'def'},e1:E5([burn(25)],[slow(25)],[stun(20)],[stun(20)],[dd(25)]),v:{
  fire:[{name:'Molten Horn',cd:3,mult:4.6,scale:'def',eff:[burn(50),stun(25)]}],
- water:[{name:'Shell Spin',cd:4,target:AE,mult:2.4,scale:'def',eff:[slow(40),dd(20)]}],
+ water:[{name:'Shell Spin',cd:4,target:AE,mult:2.4,scale:'def',eff:[slow(40),dd(35)]}],
  nature:[{name:'Carapace',cd:4,target:S,eff:[taunt(1),du(2),shield(15)]}],
  light:[{name:'Gilded Shell',cd:4,target:S,eff:[taunt(1),refl(40)]}],
  shadow:[{name:'Pincer Grip',cd:3,mult:4.2,scale:'def',eff:[blk(60),dd(40)]}]}});
 KD('mothseer',{s1:{name:'Dust Wing',mult:3.3},e1:E5([burn(25)],[slow(30)],[ad(30)],[sil(20)],[ad(30)]),v:{
  fire:[{name:'Ember Dust',cd:3,target:AE,mult:2.4,eff:[burn(35),ad(25)]}],
- water:[{name:'Mist Wing',cd:4,target:A,eff:[bu(20),cl(),su(1)]}],
+ water:[{name:'Mist Wing',cd:4,target:A,eff:[bu(20),cl(),su(2)]}],
  nature:[{name:'Moonlit Veil',cd:4,target:A,eff:[imm(1),su(2)]}],
  light:[{name:'Lantern Glow',cd:4,target:A,eff:[heal(15),cu(2)]}],
  shadow:[{name:'Dread Dust',cd:3,target:AE,mult:2.2,eff:[sil(35),ad(30)]}]}});
@@ -8441,7 +8449,7 @@ KD('snaketail',{s1:{name:'Venom Fang',mult:3.6},e1:E5([burn(35)],[slow(30)],[bur
  light:[{name:'Hypnotic Gaze',cd:3,mult:4.0,eff:[stun(45)]}],
  shadow:[{name:'Venom Spit',cd:3,target:AE,mult:2.4,eff:[ad(45),blk(30)]}]}});
 KD('sproutling',{s1:{name:'Vine Whip',mult:3.4,scale:'hp',drain:30},e1:E5([burn(20)],[slow(25)],[slow(25)],[ad(25)],[dd(20)]),v:{
- fire:[{name:'Sunburst Bloom',cd:3,target:AE,mult:2.6,scale:'hp',eff:[burn(30),dd(20)]}],
+ fire:[{name:'Sunburst Bloom',cd:3,target:AE,mult:2.6,scale:'hp',eff:[burn(30),dd(35)]}],
  water:[{name:'Dewdrop',cd:3,target:AL,eff:[heal(30),cl()]}],
  nature:[{name:'Photosynth',cd:3,target:A,eff:[regen(2)],self:[heal(20)]}],
  light:[{name:'Sunflower Ward',cd:4,target:A,eff:[shield(12),au(2)]}],
@@ -8455,24 +8463,24 @@ KD('grizzlord',{s1:{name:'Maul',mult:3.4,scale:'hp'},e1:E5([burn(30)],[slow(30)]
  light:[{name:'Guardian Bear',cd:4,target:S,eff:[guard(2),shield(20)]},{name:'Mountain Roar',cd:5,target:AE,mult:2.8,scale:'hp',eff:[ad(50)],self:[taunt(1)]}],
  shadow:[{name:'Mauling Fury',cd:3,mult:4.6,scale:'hp',eff:[dd(60)]},{name:'Night Prowl',cd:4,mult:6.4,scale:'hp',execute:true}]},
  p:{nature:{name:'Thick Fur',pv:{type:'endure',val:25}}}});
-KD('harpy',{s1:{name:'Rake',mult:2.8,scale:'spd',hits:2},e1:E5([burn(25)],[ab(30,10)],[slow(25)],[ab(30,10)],[mark(30)]),twice:'Twin Talons',v:{
- fire:[{name:'Gale Dive',cd:3,mult:4.0,scale:'spd',self:[bu(20)]}],
- water:[{name:'Squall Strike',cd:3,mult:3.8,scale:'spd',eff:[ab(50,25)]}],
- nature:[{name:'Thorn Feathers',cd:3,target:AE,mult:2.0,scale:'spd',eff:[slow(30)]}],
- light:[{name:'Sky Shriek',cd:3,mult:3.6,scale:'spd',eff:[sil(40)]}],
- shadow:[{name:'Carrion Rend',cd:3,mult:3.8,scale:'spd',eff:[dd(50)]}]}});
+KD('harpy',{s1:{name:'Rake',mult:3.4,scale:'spd',hits:2},e1:E5([burn(25)],[ab(30,10)],[slow(25)],[ab(30,10)],[mark(30)]),v:{
+ fire:[{name:'Gale Dive',cd:3,mult:4.8,scale:'spd',self:[bu(20)]},{name:'Firestorm Dive',cd:5,target:AE,mult:3.0,scale:'spd',eff:[burn(40)]}],
+ water:[{name:'Squall Strike',cd:3,mult:4.6,scale:'spd',eff:[ab(50,25)]},{name:'Eye of the Squall',cd:5,target:AE,mult:2.8,scale:'spd',eff:[ab(50,20),slow(35)]}],
+ nature:[{name:'Thorn Feathers',cd:3,target:AE,mult:2.6,scale:'spd',eff:[slow(40)]},{name:'Nest Guard',cd:5,target:A,eff:[heal(18),su(2)]}],
+ light:[{name:'Sky Shriek',cd:3,mult:4.4,scale:'spd',eff:[sil(45)]},{name:'Skyward Call',cd:5,target:A,eff:[bu(25),cu(2)]}],
+ shadow:[{name:'Carrion Rend',cd:3,mult:4.6,scale:'spd',eff:[dd(50)]},{name:'Carrion Feast',cd:4,mult:6.0,scale:'spd',execute:true}]}});
 KD('golemite',{s1:{name:'Stone Fist',mult:3.4,scale:'def'},e1:E5([burn(25)],[slow(25)],[stun(20)],[stun(20)],[dd(25)]),v:{
  fire:[{name:'Magma Fist',cd:3,mult:4.4,scale:'def',eff:[burn(60)]},{name:'Eruption',cd:5,target:AE,mult:3.2,scale:'def',eff:[burn(40),dd(30)]}],
  water:[{name:'Bulwark',cd:4,target:S,eff:[guard(2),shield(20)]},{name:'Seismic Slam',cd:5,target:AE,mult:3.4,scale:'def',eff:[dd(40),slow(40)]}],
  nature:[{name:'Mossy Bulwark',cd:4,target:S,eff:[guard(2),regen(3)]},{name:'Rooted Stand',cd:5,target:A,eff:[du(2)],self:[taunt(1)]}],
- light:[{name:'Crystal Core',cd:4,target:A,eff:[shield(15),bu(10)]},{name:'Prism Slam',cd:5,target:AE,mult:3.2,scale:'def',eff:[stun(30)]}],
+ light:[{name:'Crystal Core',cd:4,target:A,eff:[shield(15),bu(20)]},{name:'Prism Slam',cd:5,target:AE,mult:3.2,scale:'def',eff:[stun(30)]}],
  shadow:[{name:'Grave Stone',cd:3,mult:4.4,scale:'def',eff:[blk(60),stun(30)]},{name:'Collapse',cd:5,mult:6.8,scale:'def',eff:[dd(80)]}]},
  p:{light:{name:'Granite Body',pv:{type:'momentum',stat:'def',val:10}}}});
 KD('siren',{s1:{name:'Tide Lash',mult:3.3},e1:E5([burn(30)],[slow(30)],[ad(30)],[dd(25)],[mark(30)]),v:{
- fire:[{name:'Scalding Song',cd:3,target:AE,mult:2.4,eff:[burn(40),ad(20)]},{name:'Siren’s Call',cd:5,target:A,eff:[au(2),cu(2)],self:[bu(20)]}],
+ fire:[{name:'Scalding Song',cd:3,target:AE,mult:2.4,eff:[burn(40),ad(35)]},{name:'Siren’s Call',cd:5,target:A,eff:[au(2),cu(2)],self:[bu(20)]}],
  water:[{name:'Lullaby',cd:4,target:AE,mult:2.0,eff:[sil(50),ab(40,15)]},{name:'Ocean Chorus',cd:5,target:A,eff:[heal(20),refl(25)]}],
- nature:[{name:'Kelp Song',cd:3,target:A,eff:[regen(2),heal(10),du(1)]},{name:'Tidepool Rest',cd:5,target:A,eff:[cl(),heal(20),imm(1)]}],
- light:[{name:'Lighthouse Hymn',cd:3,target:A,eff:[bu(25),su(2)],self:[du(1)]},{name:'Pearl Barrier',cd:5,target:A,eff:[shield(20),du(1)]}],
+ nature:[{name:'Kelp Song',cd:3,target:A,eff:[regen(2),heal(10),du(2)]},{name:'Tidepool Rest',cd:5,target:A,eff:[cl(),heal(20),imm(1)]}],
+ light:[{name:'Lighthouse Hymn',cd:3,target:A,eff:[bu(25),su(2)],self:[du(2)]},{name:'Pearl Barrier',cd:5,target:A,eff:[shield(20),du(2)]}],
  shadow:[{name:'Drowning Song',cd:3,mult:4.2,eff:[sil(60),slow(40)]},{name:'Shipwreck',cd:5,target:AE,mult:3.0,eff:[steal(40),mark(40)]}]},
  p:{water:{name:'Sticky Fingers',pv:{type:'thief',val:35}}}});
 KD('lycan',{s1:{name:'Rend',mult:3.8,hits:2},e1:E5([burn(25)],[slow(25)],[dd(30)],[ad(25)],[dd(35)]),v:{
@@ -8490,169 +8498,169 @@ KD('tusker',{s1:{name:'Gore',mult:3.4,scale:'hp',hits:2},e1:E5([burn(25)],[slow(
  shadow:[{name:'Rally the Herd',cd:4,target:A,eff:[cdd(1),heal(12)]},{name:'Stampede',cd:5,target:AE,mult:3.0,scale:'hp',pre:[cdd(1)]}]},
  p:{nature:{name:'Bristleback',pv:{type:'curse',eff:'defDown',val:35}}}});
 KD('wrapped',{s1:{name:'Grasp',mult:3.4,scale:'hp'},e1:E5([burn(25)],[slow(30)],[ad(25)],[dd(25)],[blk(30)]),v:{
- fire:[{name:'Embalming Fire',cd:3,mult:4.4,scale:'hp',eff:[burn(60),blk(30)]},{name:'Pyre Wrap',cd:5,target:AE,mult:3.0,scale:'hp',eff:[burn(45),slow(20)]}],
+ fire:[{name:'Embalming Fire',cd:3,mult:4.4,scale:'hp',eff:[burn(60),blk(30)]},{name:'Pyre Wrap',cd:5,target:AE,mult:3.0,scale:'hp',eff:[burn(45),slow(35)]}],
  water:[{name:'Ancient Rot',cd:3,mult:4.2,scale:'hp',eff:[blk(60),ad(50)]},{name:'Sandstorm',cd:5,target:AE,mult:2.8,scale:'hp',eff:[slow(50),ab(30,15)]}],
  nature:[{name:'Mummify',cd:4,target:S,eff:[heal(30),imm(1)]},{name:'Grave Grip',cd:4,mult:6.0,scale:'hp',eff:[stun(40)]}],
- light:[{name:'Sacred Bandage',cd:3,target:AL,eff:[heal(30),cl(),du(1)]},{name:'Tomb Light',cd:5,target:A,eff:[du(2),shield(12)]}],
- shadow:[{name:'Curse of Ages',cd:3,mult:4.2,scale:'hp',eff:[sil(50),mark(50)]},{name:'Tomb Curse',cd:5,target:AE,mult:3.0,scale:'hp',eff:[mark(50),sil(30),ad(20)]}]},
+ light:[{name:'Sacred Bandage',cd:3,target:AL,eff:[heal(30),cl(),du(2)]},{name:'Tomb Light',cd:5,target:A,eff:[du(2),shield(12)]}],
+ shadow:[{name:'Curse of Ages',cd:3,mult:4.2,scale:'hp',eff:[sil(50),mark(50)]},{name:'Tomb Curse',cd:5,target:AE,mult:3.0,scale:'hp',eff:[mark(50),sil(30),ad(35)]}]},
  p:{shadow:{name:'Undying Patience',pv:{type:'despair',val:10,cap:50}}}});
 KD('lampbound',{s1:{name:'Wish Bolt',mult:3.9},e1:E5([burn(30)],[ab(35,15)],[slow(30)],[dd(30)],[ad(30)]),v:{
  fire:[{name:'Fire Wish',cd:3,mult:4.8,eff:[burn(60)]},{name:'Three Wishes',cd:5,mult:6.0,hits:3,eff:[steal(80,3)]}],
  water:[{name:'Mirage',cd:4,target:S,eff:[refl(100,1)],self:[bu(20)]},{name:'Sand Mirage',cd:5,target:AE,mult:3.0,eff:[sil(35),slow(40)]}],
- nature:[{name:'Granted Strength',cd:3,target:AL,eff:[au(2),cu(2),bu(20)]},{name:'Wish of Plenty',cd:5,target:A,eff:[heal(22),regen(2),bu(10)]}],
+ nature:[{name:'Granted Strength',cd:3,target:AL,eff:[au(2),cu(2),bu(20)]},{name:'Wish of Plenty',cd:5,target:A,eff:[heal(22),regen(2),bu(20)]}],
  light:[{name:'Golden Wish',cd:3,mult:4.6,ignoreDef:true},{name:'Djinn’s Bargain',cd:5,mult:6.4,eff:[steal(70,2),strip(50)]}],
  shadow:[{name:'Cursed Wish',cd:3,mult:4.4,eff:[blk(70),seal(50)]},{name:'Bottle Prison',cd:5,mult:5.6,eff:[stun(60)]}]},
  p:{light:{name:'Granted',pv:{type:'extraTurn',val:10}}}});
 KD('unicorn',{s1:{name:'Horn Strike',mult:3.2,scale:'spd',drain:20},e1:E5([burn(25)],[slow(25)],[ad(25)],[dd(25)],[mark(25)]),v:{
  fire:[{name:'Blazing Charge',cd:3,mult:4.4,scale:'spd',eff:[burn(50)]},{name:'Radiant Gallop',cd:5,target:AE,mult:2.7,scale:'spd',pre:[bu(20)]}],
- water:[{name:'Moonlit Spring',cd:3,target:A,eff:[heal(18),cl(),bu(10)]},{name:'Silver Mane',cd:5,target:A,eff:[su(2),bu(25)]}],
- nature:[{name:'Prism Blessing',cd:4,target:A,eff:[cl(),su(2)]},{name:'Meadow Run',cd:5,target:A,eff:[regen(2),heal(15),su(1)]}],
+ water:[{name:'Moonlit Spring',cd:3,target:A,eff:[heal(18),cl(),bu(20)]},{name:'Silver Mane',cd:5,target:A,eff:[su(2),bu(25)]}],
+ nature:[{name:'Prism Blessing',cd:4,target:A,eff:[cl(),su(2)]},{name:'Meadow Run',cd:5,target:A,eff:[regen(2),heal(15),su(2)]}],
  light:[{name:'Horn of Purity',cd:4,target:A,eff:[imm(1),heal(10)]},{name:'Sanctified Charge',cd:5,target:AE,mult:2.8,scale:'spd',eff:[ad(40)]}],
  shadow:[{name:'Nightmare Gallop',cd:3,mult:4.4,scale:'spd',eff:[sil(50)]},{name:'Black Horn',cd:5,mult:6.0,scale:'spd',eff:[strip(70,2),blk(50)]}]},
  p:{light:{name:'Pure Heart',pv:{type:'adapt'}}}});
 KD('octomancer',{s1:{name:'Ink Jet',mult:3.5,hits:2,eff:[drain(40,15)]},e1:E5([burn(20)],[slow(20)],[ad(20)],[dd(20)],[mark(20)]),v:{
- fire:[{name:'Boiling Ink',cd:3,target:AE,mult:2.4,eff:[burn(40),mark(20)]},{name:'Abyssal Rite',cd:5,target:A,eff:[cdd(1),au(2),su(2),heal(12)]}],
+ fire:[{name:'Boiling Ink',cd:3,target:AE,mult:2.4,eff:[burn(40),mark(35)]},{name:'Abyssal Rite',cd:5,target:A,eff:[cdd(1),au(2),su(2),heal(12)]}],
  water:[{name:'Eight-Arm Ward',cd:4,target:A,eff:[cdd(1),bu(15),heal(10)]},{name:'Deep Current',cd:5,target:A,eff:[cdd(1),su(2),cl()]}],
- nature:[{name:'Coral Mend',cd:4,target:A,eff:[heal(18),cdd(1)]},{name:'Kelp Bind',cd:5,target:AE,mult:2.6,eff:[slow(50),ab(40,20),ad(20)]}],
+ nature:[{name:'Coral Mend',cd:4,target:A,eff:[heal(18),cdd(1)]},{name:'Kelp Bind',cd:5,target:AE,mult:2.6,eff:[slow(50),ab(40,20),ad(35)]}],
  light:[{name:'Pearl Ward',cd:4,target:A,eff:[shield(15),cdd(1)]},{name:'Lantern Rite',cd:5,target:A,eff:[cdd(1),cu(2),au(2)]}],
  shadow:[{name:'Inkwell Ward',cd:4,target:A,eff:[cdd(1),bu(15)]},{name:'Night Rite',cd:5,target:A,eff:[cdd(1),au(2),su(2)]}]},
  p:{water:{name:'Ink Cloud',pv:{type:'curse',eff:'slow',val:40}}}});
 KD('scorpion',{s1:{name:'Stinger',mult:3.6},e1:E5([burn(35)],[slow(30)],[burn(35)],[ad(30)],[burn(30)]),v:{
  fire:[{name:'Pincer Lock',cd:3,mult:4.6,eff:[strip(70),stun(40)]},{name:'Death Sting',cd:4,mult:6.2,eff:[burn(100,3),mark(60)]}],
- water:[{name:'Venom Drip',cd:3,mult:4.4,eff:[slow(60),ad(40)]},{name:'Ambush Sting',cd:4,mult:6.4,eff:[stun(50),dd(20)]}],
- nature:[{name:'Desert Hide',cd:4,target:S,eff:[heal(25),du(2),cl()]},{name:'Neurotoxin',cd:5,target:AE,mult:3.0,eff:[sil(40),slow(40),dd(20)]}],
- light:[{name:'Sun Sting',cd:3,mult:4.6,eff:[blk(60),ab(20,10)]},{name:'Radiant Barb',cd:4,mult:6.6,ignoreDef:true,eff:[stun(20)]}],
+ water:[{name:'Venom Drip',cd:3,mult:4.4,eff:[slow(60),ad(40)]},{name:'Ambush Sting',cd:4,mult:6.4,eff:[stun(50),dd(35)]}],
+ nature:[{name:'Desert Hide',cd:4,target:S,eff:[heal(25),du(2),cl()]},{name:'Neurotoxin',cd:5,target:AE,mult:3.0,eff:[sil(40),slow(40),dd(35)]}],
+ light:[{name:'Sun Sting',cd:3,mult:4.6,eff:[blk(60),ab(40,20)]},{name:'Radiant Barb',cd:4,mult:6.6,ignoreDef:true,eff:[stun(35)]}],
  shadow:[{name:'Paralytic Sting',cd:3,mult:4.4,eff:[stun(45),slow(30)]},{name:'Night Venom',cd:4,mult:6.4,execute:true,eff:[burn(60)]}]},
  p:{fire:{name:'Barbed Tail',pv:{type:'curse',eff:'burn',val:50}}}});
 KD('ghast',{s1:{name:'Chill Touch',mult:3.6},e1:E5([burn(25)],[slow(30)],[ad(30)],[dd(25)],[ad(35)]),v:{
- fire:[{name:'Will-o’-Burn',cd:3,mult:4.4,eff:[burn(60),ad(20)]},{name:'Phantom Wail',cd:5,target:AE,mult:3.2,eff:[ad(45),ab(40,20)]}],
- water:[{name:'Haunt',cd:3,mult:4.2,eff:[sil(55),slow(40)]},{name:'Drowned Wail',cd:5,target:AE,mult:3.0,eff:[slow(50),ab(30,15),sil(15)]}],
- nature:[{name:'Restless Grave',cd:4,target:S,eff:[heal(30),imm(1),du(1)]},{name:'Grasping Dead',cd:5,target:AE,mult:3.0,eff:[ad(50),slow(20)]}],
- light:[{name:'Lingering Hope',cd:3,target:A,eff:[heal(15),cl(),bu(5)]},{name:'Spirit Lantern',cd:5,target:A,eff:[refl(30),bu(15)]}],
+ fire:[{name:'Will-o’-Burn',cd:3,mult:4.4,eff:[burn(60),ad(35)]},{name:'Phantom Wail',cd:5,target:AE,mult:3.2,eff:[ad(45),ab(40,20)]}],
+ water:[{name:'Haunt',cd:3,mult:4.2,eff:[sil(55),slow(40)]},{name:'Drowned Wail',cd:5,target:AE,mult:3.0,eff:[slow(50),ab(30,15),sil(35)]}],
+ nature:[{name:'Restless Grave',cd:4,target:S,eff:[heal(30),imm(1),du(2)]},{name:'Grasping Dead',cd:5,target:AE,mult:3.0,eff:[ad(50),slow(35)]}],
+ light:[{name:'Lingering Hope',cd:3,target:A,eff:[heal(15),cl(),bu(20)]},{name:'Spirit Lantern',cd:5,target:A,eff:[refl(30),bu(15)]}],
  shadow:[{name:'Soul Drain',cd:3,mult:4.4,drain:40,eff:[steal(60)]},{name:'Possession',cd:5,mult:5.6,eff:[stun(50),blk(40)]}]},
  p:{water:{name:'Restless',pv:{type:'undying',val:20}}}});
 KD('magus',{s1:{name:'Arcane Bolt',mult:3.7},e1:E5([burn(35)],[slow(30)],[ad(30)],[dd(30)],[mark(30)]),v:{
  fire:[{name:'Ward Break',cd:3,mult:4.4,eff:[strip(80),blk(70)]},{name:'Meteor Call',cd:5,target:AE,mult:3.4,hits:2,eff:[burn(40)]}],
  water:[{name:'Frost Lance',cd:3,mult:4.6,eff:[slow(60),ab(40,20)]},{name:'Blizzard',cd:5,target:AE,mult:3.2,eff:[slow(50),sil(25)]}],
- nature:[{name:'Arcane Renewal',cd:3,target:A,eff:[heal(18),bu(10),cu(1)]},{name:'Mana Bloom',cd:5,target:A,eff:[au(2),regen(2)]}],
+ nature:[{name:'Arcane Renewal',cd:3,target:A,eff:[heal(18),bu(20),cu(2)]},{name:'Mana Bloom',cd:5,target:A,eff:[au(2),regen(2)]}],
  light:[{name:'Arcane Shield',cd:4,target:A,eff:[shield(18)],self:[cu(2)]},{name:'Starlight Beam',cd:4,mult:6.6,ignoreDef:true,eff:[dd(40)]}],
  shadow:[{name:'Silencing Seal',cd:3,mult:4.2,eff:[sil(60),seal(50)]},{name:'Void Rift',cd:5,target:AE,mult:3.2,eff:[blk(50),mark(40)]}]},
  p:{fire:{name:'Arcane Surge',pv:{type:'momentum',stat:'atk',val:8}}}});
 
 /* ================= 4★ ================= */
 KD('ranger',{s1:{name:'Piercing Arrow',mult:3.8},e1:E5([burn(30)],[slow(30)],[dd(35)],[dd(30)],[mark(35)]),v:{
- fire:[{name:'Fire Arrow',cd:3,mult:4.6,eff:[burn(60),dd(20)]},{name:'Starfall Shot',cd:4,mult:7.0,ignoreDef:true,eff:[mark(70)]}],
+ fire:[{name:'Fire Arrow',cd:3,mult:4.6,eff:[burn(60),dd(35)]},{name:'Starfall Shot',cd:4,mult:7.0,ignoreDef:true,eff:[mark(70)]}],
  water:[{name:'Pinning Shot',cd:3,mult:4.4,eff:[ab(70,30),slow(40)]},{name:'Frost Volley',cd:5,target:AE,mult:2.8,hits:2,eff:[slow(40)]}],
  nature:[{name:'Volley',cd:3,target:AE,mult:2.4,hits:2,eff:[mark(40)]},{name:'Hunter’s Patience',cd:5,target:S,eff:[cu(2),au(2),bu(30)]}],
- light:[{name:'Flare Arrow',cd:3,target:AE,mult:2.4,eff:[sil(30),dd(15)]},{name:'Dawn Shot',cd:4,mult:6.8,eff:[stun(40),mark(30)]}],
+ light:[{name:'Flare Arrow',cd:3,target:AE,mult:2.4,eff:[sil(30),dd(35)]},{name:'Dawn Shot',cd:4,mult:6.8,eff:[stun(40),mark(30)]}],
  shadow:[{name:'Shadow Shot',cd:3,mult:4.6,eff:[strip(60),blk(40)]},{name:'Assassin’s Mark',cd:4,mult:6.4,execute:true,eff:[mark(80)]}]},
  p:{nature:{name:'Eagle Eye',pv:{type:'hunter',val:20}},light:{name:'Keen Dawn',pv:{type:'aura',stat:'cr',val:8}}}});
 KD('nightblood',{s1:{name:'Bite',mult:3.8,drain:30},e1:E5([burn(30)],[slow(30)],[ad(30)],[dd(30)],[mark(30)]),v:{
  fire:[{name:'Blood Fever',cd:3,mult:4.6,drain:30,eff:[burn(50)]},{name:'Blood Moon',cd:5,mult:6.4,eff:[dd(60)],self:[cu(2)]}],
  water:[{name:'Crimson Mist',cd:4,target:AE,mult:2.6,drain:20,eff:[steal(50)]},{name:'Thrall’s Gaze',cd:5,mult:5.2,eff:[stun(50),sil(40)]}],
- nature:[{name:'Night Feast',cd:3,mult:4.6,drain:60,eff:[ad(20)]},{name:'Undying Hunger',cd:5,target:S,eff:[heal(40),regen(2),imm(1)]}],
+ nature:[{name:'Night Feast',cd:3,mult:4.6,drain:60,eff:[ad(35)]},{name:'Undying Hunger',cd:5,target:S,eff:[heal(40),regen(2),imm(1)]}],
  light:[{name:'Daywalker',cd:4,target:S,eff:[imm(1),au(2),cu(2)]},{name:'Silver Fang',cd:4,mult:6.6,ignoreDef:true,drain:20}],
  shadow:[{name:'Bat Swarm',cd:3,target:AE,mult:2.6,eff:[blk(40),ab(30,15)]},{name:'Eclipse Feed',cd:5,mult:6.2,drain:40,eff:[steal(60,2)]}]},
  p:{fire:{name:'Thirst',pv:{type:'despair',val:12,cap:60}},shadow:{name:'Night Hunger',pv:{type:'leech',val:15}}}});
-KD('manticore',{s1:{name:'Claw',mult:3.5,hits:2},e1:E5([burn(25)],[slow(25)],[stun(15)],[stun(15)],[dd(25)]),twice:'Two-Headed Fury',v:{
- fire:[{name:'Tail Spike',cd:3,mult:3.9,eff:[burn(50),stun(30)]}],
- water:[{name:'Venom Lash',cd:3,mult:3.8,eff:[slow(50),ab(30,15)]}],
- nature:[{name:'Mane Shake',cd:3,target:AE,mult:2.0,eff:[ad(40)]}],
- light:[{name:'Sun Pounce',cd:3,mult:3.8,eff:[dd(50),blk(40)]}],
- shadow:[{name:'Nightmare Sting',cd:3,mult:3.8,eff:[sil(45)]}]}});
+KD('manticore',{s1:{name:'Claw',mult:3.8,hits:2},e1:E5([burn(25)],[slow(25)],[stun(15)],[stun(15)],[dd(25)]),v:{
+ fire:[{name:'Tail Spike',cd:3,mult:4.6,eff:[burn(60),stun(35)]},{name:'Pride Roar',cd:5,target:AE,mult:3.2,eff:[burn(40),ad(30)]}],
+ water:[{name:'Venom Lash',cd:3,mult:4.4,eff:[slow(50),ab(30,15)]},{name:'Venom Flood',cd:5,target:AE,mult:3.0,eff:[slow(50),ad(35)]}],
+ nature:[{name:'Mane Shake',cd:3,target:AE,mult:2.6,eff:[ad(45)]},{name:'Lion’s Rest',cd:5,target:S,eff:[heal(35),regen(2)]}],
+ light:[{name:'Sun Pounce',cd:3,mult:4.4,eff:[dd(50),blk(40)]},{name:'Solar Pounce',cd:4,mult:6.6,eff:[stun(40)]}],
+ shadow:[{name:'Nightmare Sting',cd:3,mult:4.4,eff:[sil(50)]},{name:'Nightmare Tail',cd:4,mult:6.4,execute:true,eff:[sil(50)]}]}});
 KD('drakeling',{s1:{name:'Scale Slash',mult:3.8},e1:E5([burn(35)],[slow(30)],[ad(30)],[dd(30)],[burn(30)]),v:{
  fire:[{name:'Searing Breath',cd:3,target:AE,mult:2.6,eff:[burn(45),blk(30)]},{name:'Wyrm Rage',cd:5,mult:6.8,self:[au(2)]}],
  water:[{name:'Steam Breath',cd:3,target:AE,mult:2.6,eff:[slow(45),ab(30,15)]},{name:'Tidal Coil',cd:5,mult:6.4,eff:[stun(45),slow(30)]}],
  nature:[{name:'Scale Harden',cd:4,target:S,eff:[du(2),shield(25),taunt(1)]},{name:'Thorned Tail',cd:5,target:AE,mult:3.0,eff:[ad(45),dd(30)]}],
- light:[{name:'Gold Hoard',cd:3,mult:4.6,eff:[steal(80,2)]},{name:'Dawn Breath',cd:5,target:AE,mult:3.2,eff:[mark(50),ab(20,10)]}],
+ light:[{name:'Gold Hoard',cd:3,mult:4.6,eff:[steal(80,2)]},{name:'Dawn Breath',cd:5,target:AE,mult:3.2,eff:[mark(50),ab(40,20)]}],
  shadow:[{name:'Shadow Breath',cd:3,target:AE,mult:2.6,eff:[sil(35),mark(40)]},{name:'Wyrm Ambush',cd:4,mult:6.6,execute:true,eff:[dd(30)]}]},
  p:{fire:{name:'Rising Heat',pv:{type:'momentum',stat:'atk',val:5}},shadow:{name:'Cold Blood',pv:{type:'hunter',val:20}}}});
 KD('sunplume',{s1:{name:'Plume Strike',mult:3.4,scale:'spd'},e1:E5([burn(30)],[ab(40,15)],[slow(30)],[ab(40,15)],[ad(30)]),v:{
  fire:[{name:'Radiant Display',cd:4,target:A,eff:[au(2),cu(2)]},{name:'Rebirth Song',cd:5,target:A,eff:[heal(25),bu(25),cl()]}],
- water:[{name:'Rain Dance',cd:3,target:A,eff:[cl(),heal(15),su(1)]},{name:'Monsoon Display',cd:5,target:AE,mult:2.8,scale:'spd',eff:[slow(50)]}],
+ water:[{name:'Rain Dance',cd:3,target:A,eff:[cl(),heal(15),su(2)]},{name:'Monsoon Display',cd:5,target:AE,mult:2.8,scale:'spd',eff:[slow(50)]}],
  nature:[{name:'Plume Shelter',cd:4,target:A,eff:[shield(15),regen(2)]},{name:'Spring Display',cd:5,target:A,eff:[heal(20),su(2)]}],
  light:[{name:'Dazzle',cd:3,target:AE,mult:2.4,scale:'spd',eff:[sil(30),ad(30)]},{name:'Sun Crown',cd:5,target:A,eff:[imm(1),bu(30)]}],
  shadow:[{name:'Eclipse Plume',cd:3,mult:4.4,scale:'spd',eff:[strip(70,2)]},{name:'False Dawn',cd:5,target:AE,mult:2.8,scale:'spd',eff:[blk(50),ab(30,15)]}]},
  p:{fire:{name:'Phoenix Plume',pv:{type:'undying',val:30}},light:{name:'Sunlit Feathers',pv:{type:'openShield',val:10}}}});
 KD('kraken',{s1:{name:'Tentacle Slam',mult:3.4,scale:'hp'},e1:E5([burn(25)],[stun(20)],[slow(25)],[stun(20)],[dd(25)]),v:{
- fire:[{name:'Boiling Grip',cd:3,mult:4.4,scale:'hp',eff:[burn(50),stun(25)]},{name:'Volcanic Vent',cd:5,target:AE,mult:3.2,scale:'hp',eff:[burn(40),ab(20,10)]}],
+ fire:[{name:'Boiling Grip',cd:3,mult:4.4,scale:'hp',eff:[burn(50),stun(25)]},{name:'Volcanic Vent',cd:5,target:AE,mult:3.2,scale:'hp',eff:[burn(40),ab(40,20)]}],
  water:[{name:'Deep Embrace',cd:3,mult:4.4,scale:'hp',eff:[drain(70,25),slow(50)]},{name:'Maelstrom',cd:5,target:AE,mult:3.2,scale:'hp',eff:[ab(60,25),sil(30)]}],
- nature:[{name:'Reef Regrowth',cd:4,target:S,eff:[heal(30),regen(3),du(1)]},{name:'Ink Wall',cd:5,target:A,eff:[shield(18),du(2),bu(5)]}],
+ nature:[{name:'Reef Regrowth',cd:4,target:S,eff:[heal(30),regen(3),du(2)]},{name:'Ink Wall',cd:5,target:A,eff:[shield(18),du(2),bu(20)]}],
  light:[{name:'Lantern Lure',cd:4,target:S,eff:[taunt(1),refl(40),shield(10)]},{name:'Tentacle Barrage',cd:4,mult:6.4,scale:'hp',hits:4}],
  shadow:[{name:'Drag Below',cd:3,mult:4.4,scale:'hp',eff:[sil(50),blk(40)]},{name:'Abyss Pull',cd:5,target:AE,mult:3.0,scale:'hp',eff:[mark(50),ab(40,20)]}]},
  p:{water:{name:'Abyssal Skin',pv:{type:'adapt'}},shadow:{name:'Crushing Depths',pv:{type:'atbOnHit',val:15}}}});
 KD('treant',{s1:{name:'Branch Smash',mult:3.4,scale:'hp'},e1:E5([burn(25)],[slow(30)],[slow(30)],[ad(25)],[dd(25)]),v:{
- fire:[{name:'Ember Branches',cd:3,target:AE,mult:2.6,scale:'hp',eff:[burn(35),ad(15)]},{name:'Forest Fire',cd:5,target:AE,mult:3.0,scale:'hp',eff:[burn(45),dd(30)]}],
- water:[{name:'Root Drink',cd:4,target:S,eff:[heal(30),cl(),regen(1)]},{name:'Flood Roots',cd:5,target:AE,mult:3.0,scale:'hp',eff:[slow(50),ab(40,20),ad(15)]}],
- nature:[{name:'Rootbind',cd:4,target:S,eff:[guard(2),regen(3)],self:[du(1)]},{name:'Forest Wrath',cd:5,target:AE,mult:3.2,scale:'hp',eff:[ad(50)],pre:[heal(12)]}],
- light:[{name:'Elder Shade',cd:4,target:A,eff:[shield(15),regen(2),du(1)]},{name:'Sunlit Canopy',cd:5,target:A,eff:[heal(22),imm(1),bu(5)]}],
- shadow:[{name:'Strangle',cd:3,mult:4.4,scale:'hp',eff:[sil(50),slow(40),dd(15)]},{name:'Withering Curse',cd:5,target:AE,mult:2.8,scale:'hp',eff:[blk(50),ad(40)]}]},
+ fire:[{name:'Ember Branches',cd:3,target:AE,mult:2.6,scale:'hp',eff:[burn(35),ad(35)]},{name:'Forest Fire',cd:5,target:AE,mult:3.0,scale:'hp',eff:[burn(45),dd(30)]}],
+ water:[{name:'Root Drink',cd:4,target:S,eff:[heal(30),cl(),regen(2)]},{name:'Flood Roots',cd:5,target:AE,mult:3.0,scale:'hp',eff:[slow(50),ab(40,20),ad(35)]}],
+ nature:[{name:'Rootbind',cd:4,target:S,eff:[guard(2),regen(3)],self:[du(2)]},{name:'Forest Wrath',cd:5,target:AE,mult:3.2,scale:'hp',eff:[ad(50)],pre:[heal(12)]}],
+ light:[{name:'Elder Shade',cd:4,target:A,eff:[shield(15),regen(2),du(2)]},{name:'Sunlit Canopy',cd:5,target:A,eff:[heal(22),imm(1),bu(20)]}],
+ shadow:[{name:'Strangle',cd:3,mult:4.4,scale:'hp',eff:[sil(50),slow(40),dd(35)]},{name:'Withering Curse',cd:5,target:AE,mult:2.8,scale:'hp',eff:[blk(50),ad(40)]}]},
  p:{nature:{name:'Thornbark',pv:{type:'curse',eff:'atkDown',val:45}},light:{name:'Deep Roots',pv:{type:'regenSelf',val:6}}}});
 KD('lich',{s1:{name:'Soul Bolt',mult:3.4},e1:E5([burn(30)],[slow(30)],[ad(30)],[dd(30)],[dd(35)]),v:{
- fire:[{name:'Hellfire Bolt',cd:3,mult:4.6,eff:[burn(60),sil(15)]},{name:'Grave Pyre',cd:5,target:AE,mult:3.2,eff:[burn(45),mark(40)]}],
+ fire:[{name:'Hellfire Bolt',cd:3,mult:4.6,eff:[burn(60),sil(35)]},{name:'Grave Pyre',cd:5,target:AE,mult:3.2,eff:[burn(45),mark(40)]}],
  water:[{name:'Phylactery',cd:4,target:S,eff:[refl(50),heal(25)]},{name:'Grave Tide',cd:5,target:AE,mult:3.0,eff:[sil(45),blk(45)]}],
  nature:[{name:'Bone Garden',cd:4,target:A,eff:[regen(2),du(2)]},{name:'Rotting Touch',cd:4,mult:5.2,eff:[ad(60),dd(50)]}],
  light:[{name:'Soul Lantern',cd:4,target:A,eff:[imm(1),bu(20)]},{name:'Soul Reckoning',cd:4,mult:6.4,execute:true,eff:[seal(50)]}],
- shadow:[{name:'Soul Siphon',cd:3,mult:4.4,eff:[steal(70,2),drain(60,20)]},{name:'Death Knell',cd:5,target:AE,mult:3.0,eff:[sil(40),ad(40),mark(20)]}]},
+ shadow:[{name:'Soul Siphon',cd:3,mult:4.4,eff:[steal(70,2),drain(60,20)]},{name:'Death Knell',cd:5,target:AE,mult:3.0,eff:[sil(40),ad(40),mark(35)]}]},
  p:{water:{name:'Undeath',pv:{type:'undying',val:30}},shadow:{name:'Grave Ledger',pv:{type:'despair',val:10,cap:50}}}});
 KD('oracle',{s1:{name:'Foresight',mult:3.3},e1:E5([burn(30)],[slow(30)],[ad(30)],[sil(25)],[mark(30)]),v:{
  fire:[{name:'Fate Weave',cd:4,target:A,eff:[bu(30),cu(2)]},{name:'Prophecy of Flame',cd:5,target:AE,mult:2.8,eff:[burn(45),blk(40)]}],
- water:[{name:'Tide Reading',cd:3,mult:4.2,eff:[drain(80,30),ad(20)]},{name:'Foretold Fall',cd:5,target:AE,mult:2.6,eff:[slow(50),seal(40)]}],
- nature:[{name:'Omen of Health',cd:3,target:A,eff:[heal(18),cl(),du(1)]},{name:'Long View',cd:5,target:A,eff:[du(2),regen(2),cu(1)]}],
+ water:[{name:'Tide Reading',cd:3,mult:4.2,eff:[drain(80,30),ad(35)]},{name:'Foretold Fall',cd:5,target:AE,mult:2.6,eff:[slow(50),seal(40)]}],
+ nature:[{name:'Omen of Health',cd:3,target:A,eff:[heal(18),cl(),du(2)]},{name:'Long View',cd:5,target:A,eff:[du(2),regen(2),cu(2)]}],
  light:[{name:'Foreseen Strike',cd:4,target:A,eff:[au(2),bu(20)]},{name:'Prophecy',cd:5,target:AE,mult:2.6,eff:[blk(60),seal(50)]}],
  shadow:[{name:'Doom Reading',cd:3,mult:4.2,eff:[mark(70),sil(40)]},{name:'Unmake Fate',cd:5,mult:5.6,eff:[strip(90,3),blk(60)]}]},
  p:{light:{name:'Second Sight',pv:{type:'openAtb',val:15}},fire:{name:'Storm-Seer',pv:{type:'extraTurn',val:10}}}});
 KD('paladin',{s1:{name:'Shield Bash',mult:3.6,scale:'def'},e1:E5([burn(25)],[slow(25)],[stun(20)],[stun(20)],[dd(25)]),v:{
  fire:[{name:'Burning Oath',cd:3,mult:4.6,scale:'def',eff:[burn(50)],self:[du(2)]},{name:'Judgement',cd:5,mult:7.0,scale:'def',eff:[strip(90,2),stun(40)]}],
  water:[{name:'Tide Shield',cd:4,target:A,eff:[shield(15),cl()]},{name:'Holy Wave',cd:5,target:AE,mult:3.0,scale:'def',eff:[slow(40),ab(30,15)]}],
- nature:[{name:'Holy Bastion',cd:4,target:S,eff:[guard(2),du(2)],pre:[du(2)]},{name:'Oak Oath',cd:5,target:A,eff:[heal(18),du(2),regen(1)]}],
- light:[{name:'Shield Wall',cd:4,target:S,eff:[taunt(1),refl(40),du(2)]},{name:'Sanctified Bash',cd:5,mult:6.6,scale:'def',eff:[stun(50),ad(20)]}],
- shadow:[{name:'Penance',cd:3,mult:4.4,scale:'def',eff:[blk(60),sil(30)]},{name:'Dark Crusade',cd:5,target:AE,mult:3.0,scale:'def',eff:[dd(50),blk(20)]}]},
+ nature:[{name:'Holy Bastion',cd:4,target:S,eff:[guard(2),du(2)],pre:[du(2)]},{name:'Oak Oath',cd:5,target:A,eff:[heal(18),du(2),regen(2)]}],
+ light:[{name:'Shield Wall',cd:4,target:S,eff:[taunt(1),refl(40),du(2)]},{name:'Sanctified Bash',cd:5,mult:6.6,scale:'def',eff:[stun(50),ad(35)]}],
+ shadow:[{name:'Penance',cd:3,mult:4.4,scale:'def',eff:[blk(60),sil(30)]},{name:'Dark Crusade',cd:5,target:AE,mult:3.0,scale:'def',eff:[dd(50),blk(35)]}]},
  p:{light:{name:'Aegis Oath',pv:{type:'guard',team:true,val:10}},water:{name:'Calm Waters',pv:{type:'endure',val:25}}}});
 
 /* ================= 5★ ================= */
 KD('leviathan',{s1:{name:'Coil Strike',mult:3.6,hits:2},e1:E5([burn(30)],[slow(30)],[ad(30)],[dd(30)],[dd(35)]),v:{
- fire:[{name:'Magma Torrent',cd:3,target:AE,mult:2.6,eff:[burn(45),dd(15)]},{name:'Cataclysm',cd:5,target:AE,mult:3.2,hits:2,eff:[burn(50),ad(30)]}],
- water:[{name:'Torrent',cd:3,target:AE,mult:2.4,eff:[ab(40,15),slow(40)]},{name:'Drowning Deep',cd:5,target:AE,mult:3.2,eff:[sil(30),ab(30,15),mark(15)]}],
+ fire:[{name:'Magma Torrent',cd:3,target:AE,mult:2.7,eff:[burn(45),dd(35)]},{name:'Cataclysm',cd:5,target:AE,mult:3.2,hits:2,eff:[burn(50),ad(30)]}],
+ water:[{name:'Torrent',cd:3,target:AE,mult:2.4,eff:[ab(40,15),slow(40)]},{name:'Drowning Deep',cd:5,target:AE,mult:3.2,eff:[sil(30),ab(30,15),mark(35)]}],
  nature:[{name:'Jade Coil',cd:3,mult:4.8,drain:40},{name:'Verdant Cataclysm',cd:5,target:AE,mult:3.2,eff:[ad(50)],pre:[heal(10)]}],
- light:[{name:'Dawn Fang',cd:3,mult:4.8,eff:[stun(40),dd(20)]},{name:'Sunrise Cataclysm',cd:5,target:AE,mult:3.2,eff:[stun(30)],pre:[bu(15)]}],
+ light:[{name:'Dawn Fang',cd:3,mult:4.8,eff:[stun(40),dd(35)]},{name:'Sunrise Cataclysm',cd:5,target:AE,mult:3.2,eff:[stun(30)],pre:[bu(15)]}],
  shadow:[{name:'Abyss Torrent',cd:3,target:AE,mult:2.6,eff:[blk(40),mark(30)]},{name:'Bottomless',cd:4,mult:6.8,execute:true,eff:[steal(70)]}]},
- p:{fire:{name:'Dragon’s Pride',pv:{type:'momentum',stat:'atk',val:3}},water:{name:'Mistborn',pv:{type:'openAtb',val:15}},nature:{name:'Ancient Scales',pv:{type:'endure',val:25}}}});
+ twiceEl:{fire:'Twin Eruptions'},p:{water:{name:'Mistborn',pv:{type:'openAtb',val:15}},nature:{name:'Ancient Scales',pv:{type:'endure',val:25}}}});
 KD('archon',{s1:{name:'Halo Strike',mult:3.6},e1:E5([burn(30)],[ab(40,15)],[slow(30)],[ab(40,15)],[dd(30)]),v:{
  fire:[{name:'Hymn of Fire',cd:4,target:A,eff:[au(2),shield(15)]},{name:'Seraph’s Blaze',cd:5,target:A,eff:[heal(20),cu(2)]}],
- water:[{name:'Merciful Tide',cd:3,target:A,eff:[heal(20),cl(),su(1)]},{name:'Judgement Rain',cd:5,target:AE,mult:3.0,eff:[slow(40),ab(40,20),ad(15)]}],
- nature:[{name:'Harvest Wind',cd:4,target:A,eff:[bu(25),su(2),du(1)]},{name:'Hearth Mend',cd:5,target:A,eff:[heal(25),cl(),regen(1)]}],
+ water:[{name:'Merciful Tide',cd:3,target:A,eff:[heal(20),cl(),su(2)]},{name:'Judgement Rain',cd:5,target:AE,mult:3.0,eff:[slow(40),ab(40,20),ad(35)]}],
+ nature:[{name:'Harvest Wind',cd:4,target:A,eff:[bu(25),su(2),du(2)]},{name:'Hearth Mend',cd:5,target:A,eff:[heal(25),cl(),regen(2)]}],
  light:[{name:'Sanctuary',cd:4,target:A,eff:[shield(18),refl(30)]},{name:'Ascension',cd:5,target:A,eff:[heal(25),bu(25),imm(1)]}],
  shadow:[{name:'Fallen Halo',cd:3,mult:4.2,eff:[blk(60),dd(40)]},{name:'Wrath of the Fallen',cd:5,target:AE,mult:2.9,eff:[strip(60),sil(30)]}]},
  p:{water:{name:'Seraph’s Mercy',pv:{type:'regenSelf',val:8}}}});
 KD('colossus',{s1:{name:'Avalanche Fist',mult:3.8,scale:'def'},e1:E5([burn(25)],[slow(25)],[stun(20)],[stun(20)],[dd(30)]),v:{
  fire:[{name:'Molten Heart',cd:4,target:S,eff:[taunt(1),imm(1),shield(25)]},{name:'World Breaker',cd:5,target:AE,mult:3.6,scale:'def',eff:[stun(30),dd(40)]}],
- water:[{name:'Home Ground',cd:4,target:A,eff:[shield(15),du(2),bu(5)]},{name:'The Last Word',cd:5,mult:7.0,scale:'def',eff:[stun(50),blk(30)]}],
+ water:[{name:'Home Ground',cd:4,target:A,eff:[shield(15),du(2),bu(20)]},{name:'The Last Word',cd:5,mult:7.0,scale:'def',eff:[stun(50),blk(30)]}],
  nature:[{name:'Hard Day’s Work',cd:4,target:S,eff:[guard(2),du(2),shield(15)]},{name:'Song of Home',cd:5,target:A,eff:[heal(20),regen(2),cl()]}],
- light:[{name:'Sunlit Summit',cd:4,target:A,eff:[du(2),imm(1),bu(5)]},{name:'Avalanche Verdict',cd:5,target:AE,mult:3.4,scale:'def',eff:[ab(50,25),stun(15)]}],
- shadow:[{name:'Crushing Weight',cd:3,mult:4.6,scale:'def',eff:[slow(60),ab(40,20),dd(20)]},{name:'Rockfall Doom',cd:5,target:AE,mult:3.4,scale:'def',eff:[mark(50),dd(40)]}]},
+ light:[{name:'Sunlit Summit',cd:4,target:A,eff:[du(2),imm(1),bu(20)]},{name:'Avalanche Verdict',cd:5,target:AE,mult:3.4,scale:'def',eff:[ab(50,25),stun(35)]}],
+ shadow:[{name:'Crushing Weight',cd:3,mult:4.6,scale:'def',eff:[slow(60),ab(40,20),dd(35)]},{name:'Rockfall Doom',cd:5,target:AE,mult:3.4,scale:'def',eff:[mark(50),dd(40)]}]},
  p:{fire:{name:'Bedrock',pv:{type:'endure',val:20}}}});
 KD('chronos',{s1:{name:'Time Shard',mult:3.4,scale:'spd'},e1:E5([burn(30)],[slow(30)],[slow(30)],[slow(30)],[ab(40,15)]),v:{
- fire:[{name:'Burning Hourglass',cd:3,mult:4.4,scale:'spd',eff:[burn(60),ab(20,10)]},{name:'Stop Time',cd:5,target:AE,mult:2.8,scale:'spd',eff:[stun(25),ab(50,30)]}],
+ fire:[{name:'Burning Hourglass',cd:3,mult:5.0,scale:'spd',eff:[burn(60),ab(40,20)]},{name:'Stop Time',cd:5,target:AE,mult:2.8,scale:'spd',eff:[stun(25),ab(50,30)]}],
  water:[{name:'Rewind',cd:3,mult:4.0,scale:'spd',eff:[drain(80,35),slow(50)]},{name:'Stolen Years',cd:5,mult:6.0,scale:'spd',eff:[steal(70,2),drain(60,20)]}],
- nature:[{name:'Storm Clock',cd:4,target:AE,mult:2.6,scale:'spd',eff:[stun(25),slow(20)]},{name:'Seasons Turn',cd:5,target:A,eff:[su(2),regen(2),bu(10)]}],
+ nature:[{name:'Storm Clock',cd:4,target:AE,mult:2.6,scale:'spd',eff:[stun(25),slow(35)]},{name:'Seasons Turn',cd:5,target:A,eff:[su(2),regen(2),bu(20)]}],
  /* Guy's kit (15_guy_skills.js) replaces these; it needs a support third skill */
  light:[{name:'Hum Along',cd:4,mult:4.0,scale:'hp'},{name:'Between the Notes',cd:5,target:A,eff:[bu(25),shield(10),cl()]}],
  shadow:[{name:'Time Theft',cd:3,mult:4.2,scale:'spd',eff:[drain(70,30),steal(50)]},{name:'End of Days',cd:5,target:AE,mult:2.8,scale:'spd',eff:[sil(40),blk(40)]}]},
- p:{water:{name:'Stolen Seconds',pv:{type:'openAtb',val:15}},nature:{name:'Thunder’s Patience',pv:{type:'extraTurn',val:10}}}});
+ twiceEl:{fire:'Echo of the Hour'},p:{water:{name:'Stolen Seconds',pv:{type:'openAtb',val:15}},nature:{name:'Thunder’s Patience',pv:{type:'extraTurn',val:10}}}});
 KD('reaper',{s1:{name:'Scythe',mult:3.8},e1:E5([burn(30)],[slow(30)],[ad(30)],[ad(30)],[mark(30)]),v:{
  fire:[{name:'Devour',cd:3,mult:4.8,drain:50,eff:[steal(60)]},{name:'Final Hour',cd:4,mult:7.0,execute:true,eff:[seal(60)]}],
- water:[{name:'Drowned Harvest',cd:3,mult:4.6,eff:[sil(50),slow(40)]},{name:'Tide of Souls',cd:5,target:AE,mult:3.2,eff:[ab(50,20),mark(20)]}],
- nature:[{name:'Snare',cd:3,mult:4.6,eff:[stun(40),slow(40)]},{name:'Clean Kill',cd:4,mult:7.0,execute:true,eff:[ad(20)]}],
- light:[{name:'Double or Nothing',cd:3,mult:4.8,self:[cu(2)],eff:[dd(20)]},{name:'The House Always Wins',cd:5,mult:6.6,eff:[ad(40)]}],
+ water:[{name:'Drowned Harvest',cd:3,mult:5.2,eff:[sil(50),slow(40)]},{name:'Tide of Souls',cd:5,target:AE,mult:3.2,eff:[ab(50,20),mark(35)]}],
+ nature:[{name:'Snare',cd:3,mult:4.6,eff:[stun(40),slow(40)]},{name:'Clean Kill',cd:4,mult:7.0,execute:true,eff:[ad(35)]}],
+ light:[{name:'Double or Nothing',cd:3,mult:4.8,self:[cu(2)],eff:[dd(35)]},{name:'The House Always Wins',cd:5,mult:6.6,eff:[ad(40)]}],
  shadow:[{name:'Quiet Knife',cd:3,mult:5.0,eff:[sil(60),mark(50)]},{name:'Contract Fulfilled',cd:4,mult:7.0,execute:true,eff:[blk(60)]}]},
- p:{fire:{name:'Endless Hunger',pv:{type:'leech',val:20}},water:{name:'Drowned Patience',pv:{type:'executioner',val:20}},nature:{name:'Poacher’s Eye',pv:{type:'hunter',val:20}}}});
+ twiceEl:{water:'Twin Harvest'},p:{fire:{name:'Endless Hunger',pv:{type:'leech',val:20}},nature:{name:'Poacher’s Eye',pv:{type:'hunter',val:20}}}});
 KD('skywhale',{s1:{name:'Breach',mult:3.4,scale:'hp'},e1:E5([burn(25)],[ab(40,15)],[slow(30)],[ab(40,15)],[ad(30)]),v:{
- fire:[{name:'Solar Breach',cd:3,target:AE,mult:2.6,scale:'hp',eff:[burn(35),ab(15,10)]},{name:'Celestial Wave',cd:5,target:AE,mult:3.2,scale:'hp',pre:[shield(15)]}],
- water:[{name:'Song of the Deep',cd:4,target:A,eff:[heal(18),regen(2),su(1)]},{name:'Tidal Breach',cd:5,target:AE,mult:3.0,scale:'hp',eff:[ab(50,25),slow(40),mark(10)]}],
- nature:[{name:'Whale Song',cd:3,target:A,eff:[cl(),heal(15),bu(10)]},{name:'Shelter Beneath',cd:5,target:S,eff:[guard(2),taunt(1)]}],
- light:[{name:'Starlit Spout',cd:4,target:A,eff:[shield(15),su(2)]},{name:'Heaven’s Breach',cd:5,target:AE,mult:3.2,scale:'hp',eff:[stun(25),ad(15)]}],
- shadow:[{name:'Deep Dive',cd:3,mult:4.6,scale:'hp',eff:[sil(50),dd(20)]},{name:'Swallow',cd:5,mult:6.6,scale:'hp',eff:[steal(70,2),stun(40)]}]},
+ fire:[{name:'Solar Breach',cd:3,target:AE,mult:2.6,scale:'hp',eff:[burn(35),ab(40,20)]},{name:'Celestial Wave',cd:5,target:AE,mult:3.2,scale:'hp',pre:[shield(15)]}],
+ water:[{name:'Song of the Deep',cd:4,target:A,eff:[heal(18),regen(2),su(2)]},{name:'Tidal Breach',cd:5,target:AE,mult:3.0,scale:'hp',eff:[ab(50,25),slow(40),mark(10)]}],
+ nature:[{name:'Whale Song',cd:3,target:A,eff:[cl(),heal(15),bu(20)]},{name:'Shelter Beneath',cd:5,target:S,eff:[guard(2),taunt(1)]}],
+ light:[{name:'Starlit Spout',cd:4,target:A,eff:[shield(15),su(2)]},{name:'Heaven’s Breach',cd:5,target:AE,mult:3.2,scale:'hp',eff:[stun(25),ad(35)]}],
+ shadow:[{name:'Deep Dive',cd:3,mult:4.6,scale:'hp',eff:[sil(50),dd(35)]},{name:'Swallow',cd:5,mult:6.6,scale:'hp',eff:[steal(70,2),stun(40)]}]},
  p:{fire:{name:'Leviathan Lungs',pv:{type:'endure',val:22}},water:{name:'Ocean Breath',pv:{type:'regenSelf',val:8}},nature:{name:'Gentle Giant',pv:{type:'guard',team:true,val:8}}}});
 }
 FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>kitOf(f,el)}});
@@ -8681,12 +8689,19 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
    case 'spellblade|shadow':{const p=list.find(s=>s.passive);if(p){const lv=p.lv||1;p.pv={type:'critGuard',val:25+5*(lv-1)+(aw?10:0)}}break}
    case 'veilwarden|fire':passive(list,'Showstopper',{type:'showstop'},sl,aw);break;
    case 'veilwarden|water':{const s=act[2];if(s)s.eff=(s.eff||[]).concat([{t:'silence',ch:50+(aw?15:0),turns:1}]);break}
-   case 'colossus|nature':{const s=act[1];if(s)s.eff=[{t:'defend',turns:2},{t:'defUp',turns:2},{t:'shield',val:15+3*((s.lv||1)-1),turns:2}];break}
+   case 'colossus|nature':{if(act[0])act[0].mult=+(act[0].mult*1.25).toFixed(2);   /* Plowshare hits harder: his second skill no longer deals damage */
+     const s=act[1];if(s)s.eff=[{t:'defend',turns:2},{t:'defUp',turns:2},{t:'shield',val:15+3*((s.lv||1)-1),turns:2}];break}
    case 'spellblade|nature':{/* Alexandria: animals settle near her and plants lean toward her */
      const [s1,s2,s3]=act;if(s1){s1.mult=+(s1.mult*1.2).toFixed(2);s1.eff=(s1.eff||[]).concat([{t:'steal',ch:50+(aw?15:0),val:1}])}
      if(s2){s2.mult=+(s2.mult*1.2).toFixed(2);s2.pre=(s2.pre||[]).concat([{t:'heal',val:15+2*((s2.lv||1)-1)},{t:'regen',turns:2}])}
      if(s3){s3.target='allEnemies';s3.mult=+(s3.mult*.62).toFixed(2)}   /* Wild Verdict: the whole wild turns on the enemy line */
      passive(list,'The Cranes Answer',{type:'rally',val:60,grow:5,awv:10},sl,aw);break}
+   /* Nurse Bel (not a Song-kin): a field healer on the Ashura Front */
+   case 'veilwarden|light':{const [s1,s2,s3]=act,n=x=>((x&&x.lv)||1)-1;
+     if(s1)Object.assign(s1,{name:'Steady Hands',eff:[{t:'atkDown',ch:30,turns:2}],healLow:40+5*n(s1)});
+     if(s2)Object.assign(s2,{name:'Triage',target:'ally',mult:0,hits:1,cd:Math.max(2,3-(n(s2)>=3?1:0)),eff:[{t:'heal',val:35+4*n(s2)},{t:'cleanse'}],self:[],pre:[]});
+     if(s3)Object.assign(s3,{name:'Field Hospital',target:'allAllies',mult:0,hits:1,cd:Math.max(3,5-(n(s3)>=3?1:0)),eff:[{t:'heal',val:25+3*n(s3)},{t:'regen',turns:2}],self:[],pre:[],ignoreDef:false,execute:false});
+     const p=list.find(x=>x.passive);if(p){p.name='Twenty-Hour Shift';p.pv={type:'medic',val:10+((p.lv||1)-1)+(aw?3:0)}}break}
   }
   return list}}
 /* ---- 78_story_retune.js ---- */
@@ -8694,7 +8709,7 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
    The family kits changed what each story fight's enemies can do, so some fights drifted harder or easier.
    These factors scale each drifted fight's enemy strength back to its original difficulty (measured with
    thousands of simulated battles against a fixed reference team: act.chapter → factor on the fight's boost). */
-const KIT_RETUNE={'0.0':1.33,'1.0':0.822,'1.2':0.774,'2.0':0.973,'2.1':1.298,'2.2':1.113,'2.3':1.209,'2.4':1.014,'3.0':1.235,'3.1':1.087,'3.2':1.81,'3.4':1.425,'3.5':1.386,'4.0':1.255,'4.1':1.299,'4.2':1.468,'4.3':1.298,'4.4':1.142,'5.1':1.587,'1.3':0.893};
+const KIT_RETUNE={'0.0':1.33,'1.0':0.926,'1.2':0.774,'2.0':1.078,'2.1':1.298,'2.2':1.113,'2.3':1.209,'2.4':1.014,'3.0':1.368,'3.1':1.087,'3.2':1.81,'3.4':1.425,'3.5':1.386,'4.0':1.255,'4.1':1.299,'4.2':1.468,'4.3':1.426,'4.4':1.142,'5.1':1.587,'1.3':0.893,'1.4':1.09};
 STORY.forEach((a,ai)=>a.chapters.forEach((c,ci)=>{const k=KIT_RETUNE[ai+'.'+ci];if(k&&c.fight)c.fight.boost=+((c.fight.boost||1)*k).toFixed(3)}));
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
@@ -8710,7 +8725,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='dd6ff986e0',OFF_N=118;
+const OFF_VER='3893aa23e7',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
