@@ -8671,7 +8671,7 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
    hits brings an ally in with it.
    Carter: Every Word Cuts. A crit on an ally speeds him up, and he answers with a guaranteed crit.
    Emma: Showstopper. Each turn she rips a beneficial effect from every enemy, and stuns whoever loses one.
-   Kaia: Crescendo silences. Conor: Hard Day's Work defends the weakest (his Defense and a shield). Alexandria: Thornwhip
+   Kaia: Crescendo silences, and Lullaby Bridge cuts the whole team's cooldowns by 1. Conor: Hard Day's Work defends the weakest (his Defense and a shield). Alexandria: Thornwhip
    can steal, Rootdrink heals the team, and The Cranes Answer: her animals join her attacks.
    Guy keeps his own kit (15_guy_skills.js). */
 {const lvOf=(sl,i)=>Math.min(4,(sl&&sl[i])||1);
@@ -8686,7 +8686,8 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
      passive(list,'Final Chorus',{type:'rally',val:100,anyHit:true},sl,aw);break}
    case 'spellblade|shadow':{const p=list.find(s=>s.passive);if(p){const lv=p.lv||1;p.pv={type:'critGuard',val:25+5*(lv-1)+(aw?10:0)}}break}
    case 'veilwarden|fire':passive(list,'Showstopper',{type:'showstop'},sl,aw);break;
-   case 'veilwarden|water':{const s=act[2];if(s)s.eff=(s.eff||[]).concat([{t:'silence',ch:50+(aw?15:0),turns:1}]);break}
+   case 'veilwarden|water':{const s=act[2];if(s)s.eff=(s.eff||[]).concat([{t:'silence',ch:50+(aw?15:0),turns:1}]);
+     const s2=act[1];if(s2)s2.eff=(s2.eff||[]).concat([{t:'cdDown',val:1}]);break}   /* Lullaby Bridge also cuts the team's cooldowns */
    case 'colossus|nature':{if(act[0])act[0].mult=+(act[0].mult*1.25).toFixed(2);   /* Plowshare hits harder: his second skill no longer deals damage */
      const s=act[1];if(s)s.eff=[{t:'defend',turns:2},{t:'defUp',turns:2},{t:'shield',val:15+3*((s.lv||1)-1),turns:2}];break}
    case 'spellblade|nature':{/* Alexandria: animals settle near her and plants lean toward her */
@@ -8723,7 +8724,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='ec71ab1390',OFF_N=118;
+const OFF_VER='a495bd7e8d',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
