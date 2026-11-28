@@ -5162,7 +5162,7 @@ const KIN_SK={
 /* ---- 15_guy_skills.js ---- */
 /* ============ Guy's Song-kin kit, made stronger (the user's design, 2026-11-26) ============
    Off-Key Note   2 hits; slows (2 turns) and pushes the target's Attack Bar back 25%.
-   Hum Along      an attack: 3 hits, each on a random enemy, scaled on Guy's max HP, ignoring Defense.
+   Hum Along      an attack: 3 hits, each on a random enemy, scaled on Guy's max HP, ignoring Defense (awakening adds its usual +15% power).
    Between the Notes  all allies: Attack Bar +25%, a shield worth 20% of GUY's max HP for 2 turns, cleanse.
    Déjà Vu        passive: the old chance of an extra turn, plus Immunity for all allies for 1 turn at the start of every battle.
    Each skill keeps its level-ups (more power or a bigger shield per level, a shorter cooldown at max level). */
@@ -5170,7 +5170,7 @@ const GUY_K='chronos|light';
 {const base=buildSkills;buildSkills=function(f,el,aw,sl){const list=base(f,el,aw,sl);if(!f||f.key+'|'+el!==GUY_K||list.length<4)return list;
   const [s1,s2,s3,s4]=list,up=s=>Math.max(0,(s.lv||1)-1);
   s1.eff=[{t:'slow',ch:100,turns:2},{t:'atbDown',ch:100,val:25}];
-  Object.assign(s2,{target:'enemy',scale:'hp',mult:+(6*(1+.05*up(s2))).toFixed(2),hits:3,ignoreDef:true,randomHits:true,eff:[],pre:[],self:[]});
+  Object.assign(s2,{target:'enemy',scale:'hp',mult:+(6*(1+.05*up(s2))*(aw?1.15:1)).toFixed(2),hits:3,ignoreDef:true,randomHits:true,eff:[],pre:[],self:[]});
   s3.eff=[{t:'atbUp',val:25},{t:'shield',val:20+3*up(s3),turns:2,ofCaster:true},{t:'cleanse'}];
   s4.openImmune=true;
   return list}}
@@ -6646,7 +6646,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='d564de1c70',OFF_N=118;
+const OFF_VER='8d0a77f6a9',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
