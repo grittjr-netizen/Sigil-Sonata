@@ -6109,6 +6109,7 @@ function personRow(k){const [fk,el]=k.split('|'),way=wayOf(k),st=ST(),dead=isDea
     acts+=`<button class="btn sm gold" onclick="giveGift('${k}')">🎁 Gift · 🪙${fmt(giftCost(k))}</button>`;if(JOIN_AT[k])status+=`<div class="muted small">or she joins you in ${esc(JOIN_AT[k])}</div>`}
   else if(way==='stake')status=st.table&&st.table.k===k?`<span class="small plus">At the Dice Hall’s high table now</span>`:`<span class="muted small">Plays for high stakes at the Dice Hall, some nights</span>`;
   else if(way==='story'||way==='kin')status=`<span class="muted small">Joins you in ${esc(JOIN_AT[k]||'the story')}</span>`;
+  if(way==='romance'&&typeof romMomentsBtn==='function')acts+=romMomentsBtn(k);
   if(way==='stake'&&!dead&&!joined&&st.table&&st.table.k===k)acts+=`<button class="btn sm gold" onclick="openStake()">🎲 Sit down</button>`;
   if(canKill(k))acts+=`<button class="btn sm danger" onclick="killArm(this,'${k}')">☠ Kill</button>`;
   const wi={romance:'💞',stake:'🎲',story:'📜',kin:'🎵'}[way]||'';
@@ -6143,6 +6144,1133 @@ const listN=ks=>{const n=ks.map(kname);return n.length<2?n.join(''):n.slice(0,-1
  [3,2,ks=>`In the Summit’s archives, the Peace-Bringer’s account of the Long Discord has a second page that nobody reads aloud. It lists ${listN(ks)}.`],
  [4,3,ks=>`Preserve schoolchildren learn that the Peace-Bringer killed ${listN(ks)}. Their teachers can’t agree whether that’s part of the lesson.`],
  [5,4,ks=>`The museum card under the stone nose has a footnote: associated deaths, ${listN(ks)}.`]].forEach(([ai,from,f])=>{const a=STORY[ai];if(a&&a.intro)a.intro.push({who:null,if:()=>deadIn(from).length>0,t:()=>f(deadIn(from))})});
+/* ---- 41_romance.js ---- */
+/* ============ Romance: five scenes for each woman, one per gift (♥20, 40, 60, 80, 100) ============
+   Every scene is her own: her place, her voice, what she wants. Each has an A/B choice with her own answer.
+   ♥80 is the night (sensual, never explicit: it fades at the line and picks up in the afterglow).
+   ♥100 is how she chooses you, and she joins. The last scene remembers what you chose at ♥80.
+   Scene format: ['bg','Title', ...lines]. '@' is her; a choice line's id is set here (rom|key|n);
+   {ifc:[n,i]} shows a line only if you picked option i in scene n. Written in 42-46_romance_*.js. */
+const ROM_AT=[20,40,60,80,100],ROMS={};
+function romFix(L,k){if(Array.isArray(L))return L.map((x,i)=>i===0&&x==='@'?k:x);
+  const o={...L};if(o.who==='@')o.who=k;
+  if(o.ifc){const [n,i]=o.ifc;o.if=()=>ST().ch[`rom|${k}|${n}`]===i;delete o.ifc}
+  if(o.choice)o.choice=o.choice.map(c=>({...c,then:(c.then||[]).map(x=>romFix(x,k))}));return o}
+function RS(k,scenes){ROMS[k]=scenes.map((s,n)=>{const [bg,title,...lines]=s;
+  return {bg,title,lines:lines.map(L=>{const o=romFix(L,k);if(o&&o.choice)o.id=`rom|${k}|${n}`;return o})}})}
+/* how many of her scenes you've had. Saves from before these scenes count the ones their affection has passed. */
+function romSeen(k){const st=ST();st.rs=st.rs||{};if(st.rs[k]==null){const g=(st.gifts||{})[k]||0;st.rs[k]=g?Math.min(5,Math.floor((st.aff[k]||0)/20)):0}return st.rs[k]}
+{const old=giveGift;giveGift=function(k){if(!ROMS[k])return old(k);
+  const st=ST();if(wayOf(k)!=='romance'||isDead(k)||st.joined[k])return;const c=giftCost(k);if(S.gold<c)return toast(`A gift for ${kname(k)} costs 🪙${fmt(c)}.`);
+  const seen=romSeen(k);S.gold-=c;st.gifts=st.gifts||{};st.gifts[k]=(st.gifts[k]||0)+1;
+  const now=Math.min(100,(st.aff[k]||0)+AFF_STEP);st.aff[k]=now;persist();renderTop();
+  const due=[];for(let i=seen;i<5;i++)if(ROM_AT[i]<=now)due.push(i);
+  if(!due.length){toast(`${kname(k)} ♥ ${now}/100`);return refresh()}
+  closeAll();const play=j=>{const i=due[j],sc=ROMS[k][i];st.rs[k]=i+1;persist();
+    playScene(sc.lines,{bg:sc.bg,title:`${kname(k)} · ♥ ${ROM_AT[i]} · ${sc.title}`,done:()=>{if(i===4&&!st.joined[k]){bondJoin(k,'romance');persist()}
+      j+1<due.length?play(j+1):refresh()}})};
+  play(0)}}
+/* her moments, to see again (Story → People of the valley) */
+function romMomentsBtn(k){return ROMS[k]&&romSeen(k)>0?`<button class="btn sm" onclick="openMoments('${k}')">💞 Moments</button>`:''}
+function openMoments(k){openModal(()=>{const n=romSeen(k);
+  return `<h3>💞 ${esc(kname(k))}</h3><p class="muted small" style="margin-top:-4px">Your moments together. They replay as you chose them.</p>
+   <div class="col" style="display:flex;flex-direction:column;gap:8px">${ROMS[k].slice(0,n).map((s,i)=>`<button class="btn" style="text-align:left" onclick="closeAll();romReplay('${k}',${i})">♥ ${ROM_AT[i]} · ${esc(s.title)}</button>`).join('')}</div>
+   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Close</button></div>`})}
+function romReplay(k,i){const sc=ROMS[k][i];playScene(sc.lines,{bg:sc.bg,title:`${kname(k)} · ♥ ${ROM_AT[i]} · ${sc.title}`,replay:true,done:()=>refresh()})}
+/* ---- 42_romance_a.js ---- */
+/* Romance scenes: Raziel, Madam Crimson, Sorrel, Nurse Bel, Speaker Torva */
+
+RS('archon|light',[
+ ['px_gale','A Whetstone',
+  [N,"You find Raziel behind the Legion lines, alone, her sword across her knees. You hold out a whetstone of river-blue slate."],
+  ['@',"You bring gifts to an angel. Do you know how many vows that breaks?"],
+  [N,"She takes it anyway. Her thumb tests the grain the way a healer tests a pulse."],
+  ['@',"Celestial steel doesn’t dull. That’s the doctrine. …It dulls. I’ve sharpened this blade every night of this war and told no one."],
+  {who:'@',t:"Why bring me something useful? Gifts are supposed to be foolish.",choice:[
+   {t:"“You look like someone nobody’s given anything but orders.”",then:[
+    [N,"Her wings shift, a soft rustle, the way breath leaves a body that’s been holding it too long."],
+    ['@',"Careful, Outsider. Say one more true thing and I’ll have to report you."]]},
+   {t:"“Foolish gifts get thrown away. I wanted you to keep this.”",then:[
+    ['@',"Presumptuous."],
+    [N,"She slides the whetstone into her belt beside her vow-seal, where her hand will brush it a hundred times a day."],
+    ['@',"…Kept, then."]]}]}],
+ ['moon','Off Duty',
+  [N,"The Front is quiet tonight, the strange held-breath quiet between charges. Raziel has taken off her helm. Without it she looks younger, and far more tired."],
+  ['@',"Sit. That isn’t an order. I’m off duty for the first time in nine years and I don’t know what to do with my hands."],
+  [N,"You sit. Her knee rests an inch from yours. Neither of you closes the gap."],
+  ['@',"The Choir sings that wanting is a wound. I always thought that meant it hurts. Now I think it means it lets something in."],
+  [N,"A feather has worked loose from her wing. She turns it in her fingers, then tucks it, very deliberately, into the collar of your coat. Her knuckles graze your throat and stay there."],
+  {who:'@',t:"If you asked me to stay tonight, I would have to say no. So don’t ask. Do something else.",choice:[
+   {t:"Kiss the inside of her wrist, over the vow-seal.",then:[
+    [N,"Her pulse leaps under your mouth like something waking from a very long sleep."],
+    ['@',"That… is not covered by any vow I took."],
+    ['@',"Do it again. Slower. I need to be certain."]]},
+   {t:"Lean in, and stop an inch from her lips. Let her choose.",then:[
+    [N,"For a long moment she only breathes against your mouth, warm and uneven. Then she closes the inch herself."],
+    [N,"It’s a soldier’s kiss: brief, fierce, taken like ground she means to hold."],
+    ['@',"Go. Now. Before I forget what I am."]]}]}],
+ ['sun','The Doubt',
+  [N,"You bring her a courier’s letter case of oiled leather. She opens it and finds it empty."],
+  ['@',"…For what?"],
+  [Y,"For the vows you haven’t written yet."],
+  [N,"She sits down hard on an ammunition crate, as if her legs have decided something before she has."],
+  ['@',"Uriah came to me with doubt, once. I sent him back to the line. Every night I hear how quiet he went."],
+  ['@',"If this war ended tomorrow I wouldn’t know who I am. Take away the war and I’m only the wings."],
+  {who:'@',t:"Tell me what I am, then. Someone should, before I decide for myself and get it wrong.",choice:[
+   {t:"“You sharpen your sword in secret because you still hope it matters.”",then:[
+    ['@',"Hope."],
+    [N,"She laughs, a cracked, astonished sound, and covers her face with both hands. When she lowers them her eyes are wet and furious and entirely alive."],
+    ['@',"Stay near me. That’s the only order I’ll give you."]]},
+   {t:"“You’re a woman. The wings are just what everyone stares at.”",then:[
+    [N,"She goes very still. Then she reaches back and unbuckles the first strap of her pauldron, slowly, like someone testing ice."],
+    ['@',"No one has ever said woman to me. Not once, in a thousand years."],
+    ['@',"Say it again sometime. Not now. I couldn’t bear it now."]]}]}],
+ ['lantern_pavilion','Wings',
+  [N,"She sends for you after midnight, by a runner who won’t meet your eyes. Her tent holds one lamp. Her armor stands on its rack like a sentry with no one inside."],
+  ['@',"I have stood guard over this valley for a thousand years. Tonight I want someone to stand guard over me."],
+  [N,"Without the steel she’s all long lines and old scars, and her wings fill the tent, half-raised, trembling at the tips. When your palm finds the place where feather meets bare skin between her shoulder blades, she gasps as if you’d struck her."],
+  ['@',"No one touches them. No one has ever— don’t stop."],
+  [N,"You don’t. Her breath goes ragged against your neck. She pulls you down by your collar with a commander’s certainty and a girl’s clumsy haste, and one great wing folds over you both like a door closing on the war."],
+  [N,"Feathers whisper against canvas. Her fingers dig into your back as if you’re the last ground she holds. The lamp gutters, and burns lower, and outside a sentry calls the hour that neither of you hears."],
+  [N,"Afterward she lies with her cheek on your chest, a wing still curled over you, warm as a banked fire. Loose feathers cling to your damp skin. She picks one off you, and smiles at it, which you have never seen her do."],
+  {who:'@',t:"I broke every vow I had tonight. I want to know if it was worth it.",choice:[
+   {t:"“Ask me again in the morning. And every morning after.”",then:[
+    ['@',"That’s a long time to make an angel wait."],
+    [N,"But she settles closer, and for the first time in a thousand years she falls asleep before the sentries do."]]},
+   {t:"“Then let’s write new vows. Right now. You first.”",then:[
+    ['@',"…I vow to be late to my own war."],
+    [Y,"I vow to touch the wings whenever you let me."],
+    [N,"Her voice breaks on a laugh and she hides her face in your shoulder, and the wing over you tightens."]]}]}],
+ ['sun','The Last Order',
+  [N,"At dawn muster, Raziel walks to the front of the Legion without her helm. Every soldier on the field goes silent."],
+  ['@',"Lieutenant. Command of the Celestial Legion is yours. My vows were written for a war that can end without me."],
+  [N,"She unpins the commander’s sash and lays it in her lieutenant’s hands like a folded flag. Then she turns to you, in front of all of them."],
+  {who:'@',t:"Every morning, you said. I’m holding you to it.",ifc:[3,0]},
+  {who:'@',t:"My first new vow. I’m keeping it. I’m going to be very late to this war.",ifc:[3,1]},
+  {who:'@',t:"I’ve given orders for a thousand years. I don’t know how to ask. Help me.",choice:[
+   {t:"“Don’t ask. Just come.”",then:[
+    ['@',"Just come."],
+    [N,"She tests the words like a new blade. Then she takes your hand, in full view of the Legion, and does."]]},
+   {t:"“Ask like anyone would. You’re allowed to be ordinary now.”",then:[
+    ['@',"Ordinary. …May I come with you?"],
+    [N,"Somewhere in the ranks, someone starts clapping. Nobody disciplines them for it."]]}]}]]);
+
+RS('reaper|fire',[
+ ['lotusboat','Lotus Pins',
+  [N,"The Crimson Lotus Cult receives visitors on a pleasure barge, all red silk and incense heavy enough to drown in. You offer Madam Crimson a pair of gold lotus hairpins."],
+  ['@',"Such pretty gifts, darling. Most people bring me their elders."],
+  [N,"She slides one pin into her hair without a mirror, without looking away from you. Her smile is warm. Her eyes are doing arithmetic."],
+  ['@',"Everyone who brings me presents wants something. Tell me what you want, and I’ll tell you what it costs."],
+  {who:'@',t:"Well?",choice:[
+   {t:"“Nothing. I wanted to see what you’d do with them.”",then:[
+    ['@',"Nothing. Oh, that’s delicious. Nobody wants nothing."],
+    [N,"She leans close enough that her perfume closes over you like warm water."],
+    ['@',"I’ll find out what you really want, sweetness. I always do. It’s my favorite part."]]},
+   {t:"“Your attention. I hear it’s expensive.”",then:[
+    [N,"She laughs, low and genuinely delighted, and taps your lips once with a lacquered nail."],
+    ['@',"Ruinously. But you’ve made a down payment. Come back when you can afford the rest."]]}]}],
+ ['plumlantern','Red Wine',
+  [N,"She dismisses her disciples with a flick of her fan and pours two cups of plum wine so dark it looks black. She drinks first, so you’ll know it isn’t poisoned. Then she drinks from yours too."],
+  ['@',"Now it’s poisoned or it isn’t. Drink, and find out how much you trust me."],
+  [N,"You drink. It’s only wine. She watches your throat move as you swallow, and something in her face changes."],
+  ['@',"You actually did it. Do you know how few people would?"],
+  [N,"She takes the cup back and sets it down without looking, and her fingers trail up your wrist, slow and deliberate, mapping the veins."],
+  {who:'@',t:"I eat people, darling. That’s what I am. Why are you still sitting so close?",choice:[
+   {t:"“Because you haven’t eaten me yet. I think you like that.”",then:[
+    [N,"For a moment, all the warmth goes out of her smile and something real looks out. Then she kisses you: hard, hungry, wine-sweet, a little too much teeth."],
+    ['@',"I hate that you’re right. Get out before I decide whether to be furious."]]},
+   {t:"Take her hand off your wrist, and kiss her palm.",then:[
+    [N,"She lets you. She has never let anyone. Her breath catches, a tiny, betraying sound."],
+    ['@',"…Don’t be gentle with me, darling. I don’t know what to do with gentle."]]}]}],
+ ['lotusboat','What She Was',
+  [N,"You bring her a mirror of polished bronze, old and plain, no gold, no gems. She holds it at arm’s length a long time."],
+  ['@',"I was a girl in the Summit once. A pill-servant. They fed us their failures to see which ones killed."],
+  ['@',"I survived eleven of them. The twelfth made me what I am. Hungry. Always. I’ve devoured whole sects and I’m still hungry."],
+  [N,"She turns the mirror face down on the silk."],
+  ['@',"Everyone who’s ever touched me wanted something from the touching. Even I did."],
+  {who:'@',t:"So what do you want, Outsider? Be honest. I’ll know.",choice:[
+   {t:"“To be the one person who doesn’t want anything from you.”",then:[
+    [N,"Her lacquered nails dig into the silk. She doesn’t answer for a long time."],
+    ['@',"That’s the cruelest thing anyone has ever offered me. Because I want it."]]},
+   {t:"“You. All of you. Even the hungry part.”",then:[
+    [N,"She stares at you. Then she laughs until there are tears in her eyes, and wipes them away, smearing her careful kohl."],
+    ['@',"Even the hungry part. Oh, darling. You’ll regret that. Or you’ll enjoy it. With me it’s usually both."]]}]}],
+ ['plumlantern','The Feast',
+  [N,"The barge drifts on a black river. Every lantern on it is red. She’s alone in the stern, barefoot, her hair down for the first time, the lotus pins you gave her in her hand."],
+  ['@',"I sent them all ashore. Tonight there’s no one to perform for."],
+  [N,"She rises and comes to you slowly, the way she does everything, savoring it. Her silks whisper. She unbuttons your coat one button at a time and kisses the skin each one bares, as if tasting a dish she’s been waiting years for."],
+  ['@',"Hold still, darling. Let me look at what I’m about to ruin."],
+  [N,"Then the performance breaks. Her hands start to shake. She presses her face into your neck and you feel how fast her heart is going, a hunted thing, not a hunter."],
+  ['@',"Make me forget I’m hungry. Just for tonight. Please."],
+  [N,"You lower her onto the silks. The barge rocks. Red light pools on her bare shoulders, the curve of her back, your hands. She says your name like a prayer she doesn’t believe in, and then like one she does."],
+  [N,"Dawn finds her curled against you under a crimson coverlet, mascara smudged, one arm flung across your chest as if to keep you from floating away. She’s watching you sleep. She looks, for once, entirely full."],
+  {who:'@',t:"I haven’t been hungry for six hours. I counted. What did you do to me?",choice:[
+   {t:"“Fed you something real. Get used to it.”",then:[
+    ['@',"Real. I don’t know if I like it."],
+    [N,"She pulls the coverlet over both your heads, laughing like a girl."]]},
+   {t:"“Nothing you didn’t do to me.”",then:[
+    [N,"She props herself up on one elbow and studies you, then kisses you slowly, without any hunger at all."],
+    ['@',"Mutual ruin. How romantic."]]}]}],
+ ['lotusboat','Ashes of the Lotus',
+  [N,"The cult wakes to find their temple barge burning on the river and Madam Crimson on the bank in plain traveling clothes, her face scrubbed clean."],
+  ['@',"The Crimson Lotus is dissolved, darlings. Go home. If you can remember where home is."],
+  [N,"She doesn’t look back at the fire. She looks at you."],
+  {who:'@',t:"Six hours turned into every night. I’m keeping count, you know. It’s a very large number.",ifc:[3,0]},
+  {who:'@',t:"Mutual ruin, sweetness. I’ve decided to make a career of it.",ifc:[3,1]},
+  {who:'@',t:"I’ve devoured whole sects for less than you’ve given me. So I’ll keep you instead. Is that frightening?",choice:[
+   {t:"“Terrifying. Come on.”",then:[
+    ['@',"Good. Never stop being a little afraid of me, darling. It keeps things interesting."],
+    [N,"She takes your arm. Behind you, the barge sinks with a long hiss."]]},
+   {t:"“No. You’re not hungry anymore.”",then:[
+    ['@',"…No. I’m not."],
+    [N,"She says it with wonder, like a woman tasting water for the first time. Then she takes your arm."]]}]}]]);
+
+RS('reaper|nature',[
+ ['moon','A Good Knife',
+  [N,"Sorrel doesn’t hear you coming, which tells you how tired she is. She’s skinning a plains hare by a dying fire. You set a good skinning knife beside her, horn-handled and new."],
+  ['@',"Nobody brings a poacher presents. They bring warrants."],
+  [N,"She tests the edge with her thumb. Then she does something with the hare in three quick strokes that would have taken her old knife thirty."],
+  ['@',"…That’s a very good knife."],
+  {who:'@',t:"Why?",choice:[
+   {t:"“Your old one was cutting you more than the hares.”",then:[
+    [N,"She looks at the nicks across her fingers as if she’s never noticed them."],
+    ['@',"You were watching my hands."],
+    [N,"She doesn’t say whether she minds. She doesn’t pull them away, either."]]},
+   {t:"“I liked how quiet you are. I wanted a reason to sit here.”",then:[
+    ['@',"Then sit."],
+    [N,"You sit. She doesn’t say another word for an hour. It’s the most comfortable hour you’ve had in the valley."]]}]}],
+ ['bamboo','The Blind',
+  [N,"Rain comes across the Tower Plains in gray sheets. Sorrel pulls you into her hunting blind, a hollow of woven reeds just big enough for two if they don’t mind touching."],
+  ['@',"Wardens ride the ridge in the rain. They think it hides them. It doesn’t. It hides us."],
+  [N,"Her shoulder is pressed to yours. Rain drums on the reeds. Her hair smells of crushed grass and woodsmoke, and you can feel her breathing slow to match yours, the way a hunter matches a heartbeat."],
+  ['@',"I’m good at being quiet. With you I don’t want to be."],
+  {who:'@',t:"Say something. Anything. I’ll listen.",choice:[
+   {t:"“Tell me why you’re sorry.”",then:[
+    ['@',"I take things that should be free. Somebody has to eat. That doesn’t make it right."],
+    [N,"She leans her head against your shoulder. It’s the first thing she’s ever let you hold."]]},
+   {t:"Say nothing. Brush the rain from her cheek.",then:[
+    [N,"She closes her eyes. Your thumb traces a cheekbone, the corner of her jaw, a small old scar under her ear. She turns her face, and her lips find your palm."],
+    ['@',"…That counted as something."]]}]}],
+ ['moon','Seven Mouths',
+  [N,"You bring her a sack of flour, salt, a wheel of hard cheese and a bag of dried plums. Enough for a month. She stares at it."],
+  ['@',"How did you know?"],
+  [N,"She takes you over the ridge to a hollow where a sod house leans against the wind. Small faces crowd the doorway. Seven of them."],
+  ['@',"My brother’s. He climbed for the Union and didn’t come down. I hunt so they don’t climb."],
+  {who:'@',t:"Now you know the whole of me. That’s usually when people leave.",choice:[
+   {t:"“Then I’ll be the one who stays.”",then:[
+    [N,"She turns away fast and wipes her face with the back of her wrist. The smallest child is staring at you."],
+    ['@',"…Don’t say things like that in front of them. They believe things."]]},
+   {t:"Kneel, and ask the smallest one her name.",then:[
+    [N,"The girl whispers it into your ear like a secret. Behind you, Sorrel makes a small, wrecked sound."],
+    ['@',"She doesn’t talk to anyone. You know that? Anyone."]]}]}],
+ ['bamboo','Under the Reeds',
+  [N,"The children are asleep at a neighbor’s. The storm has passed and the plains smell of wet earth. Sorrel leads you to the river and stops at the water’s edge."],
+  ['@',"I don’t know how to do this. I know how to be still, and wait, and take. That’s all."],
+  [N,"So you show her. You loosen the leather lacing of her hunting coat and she watches your hands as if they’re a trail she’s learning. When the coat falls, she shivers, and it isn’t the cold."],
+  [N,"She learns fast. Her mouth on your throat is careful, then less careful. Her callused hands slide under your shirt and she breathes out, shaky, at the warmth of you, as though she’d forgotten skin could be warm."],
+  ['@',"Don’t be quiet. I want to hear you. I’ve been quiet my whole life."],
+  [N,"Neither of you is quiet. The reeds bend in the wind. Somewhere a heron startles and lifts away over the water, and Sorrel laughs into your mouth, breathless, astonished at her own noise."],
+  [N,"Later you lie in the flattened grass under a sky scraped clean by the storm, her head on your arm, her bare leg hooked over yours. She’s tracing constellations on your chest with one finger, naming them wrong on purpose."],
+  {who:'@',t:"That one’s called The Poacher Who Got Caught. Do you like it?",choice:[
+   {t:"“Caught. Not keeping it?”",then:[
+    ['@',"Keeping. I don’t let go of what I catch."],
+    [N,"She bites your shoulder gently, as if to prove it."]]},
+   {t:"“Name one after me.”",then:[
+    [N,"She thinks hard about it. She points to the brightest star and says your name, and then she says it again, quieter, just to you."]]}]}],
+ ['sun','Hunt for You',
+  [N,"In the morning Sorrel is at your fire before you are, with breakfast already cooked and the horn-handled knife on her belt. Her old warrant-poster is pinned to a tree, with a hole in it."],
+  ['@',"My neighbor takes the children. I pay her from the Union widow’s fund now. I made Kessa sign it. She owed my brother that."],
+  {who:'@',t:"I named a star after you and now I can’t stop looking at it. It’s very inconvenient.",ifc:[3,1]},
+  {who:'@',t:"I told you I don’t let go of what I catch. I meant it.",ifc:[3,0]},
+  {who:'@',t:"I’ve tracked everything on these plains for money. Let me hunt for you, for nothing.",choice:[
+   {t:"“Not for me. With me.”",then:[
+    ['@',"With you."],
+    [N,"She tries it out, quietly, the way she tries a new trail. Then she shoulders her pack and falls in beside you, matching your stride without thinking."]]},
+   {t:"“The children come first. Always. I’ll wait.”",then:[
+    [N,"She stops. Looks at you a long time."],
+    ['@',"That’s why I’m coming. Because you said that."]]}]}]]);
+
+RS('veilwarden|light',[
+ ['px_gale','Real Tea',
+  [N,"The aid tent stinks of blood and boiled linen. Nurse Bel is stitching a soldier with fingers that won’t stop shaking. You wait until she’s done, then hand her a tin of real tea leaves, the kind the officers hoard."],
+  ['@',"Is this… for me? Not for a patient?"],
+  [N,"She opens it and breathes it in, eyes closed, and for a moment her whole face goes soft."],
+  ['@',"Sit down before I cry in front of the wounded. They’ll think someone died."],
+  {who:'@',t:"Why would you bring me something?",choice:[
+   {t:"“You take care of everyone. Who takes care of you?”",then:[
+    ['@',"…Nobody. That’s the job."],
+    [N,"She says it like a fact. But she holds the tin against her chest with both hands, as if it might be taken away."]]},
+   {t:"“Because you yelled at a general for me once. I owed you.”",then:[
+    ['@',"He was standing on a patient’s hand. I’d yell at the Song itself."],
+    [N,"She laughs, exhausted and real, and puts the kettle on."]]}]}],
+ ['moon','The Last Hour',
+  [N,"Twenty hours into her shift, Bel finds you outside the tents and sits on the ground beside you without asking. Her apron is stiff with dried blood. She smells of carbolic and smoke."],
+  ['@',"Twenty hours on my feet, and I’d still rather spend the last one with you."],
+  [N,"She leans against you. Within a minute she’s heavy with sleep. Then she jerks awake, gasping, reaching for a patient who isn’t there."],
+  ['@',"Sorry. Sorry. I dream about the ones I lose. Every one. I know all their names."],
+  {who:'@',t:"Can you just… hold on to me? So I don’t go back there?",choice:[
+   {t:"Hold her, and say the names with her.",then:[
+    [N,"She tells you them one by one, soft as a rosary, and you repeat each one. Somewhere near the fortieth, her voice evens out and she sleeps against your chest."],
+    [N,"In her sleep, she holds your hand the way she holds the dying: firmly, so they know they’re not alone."]]},
+   {t:"Kiss her forehead and tell her she can rest now.",then:[
+    [N,"She tips her face up. Your lips find her forehead, her temple, the corner of her tired eyes. She turns, and her mouth catches yours, brief and warm and astonished."],
+    ['@',"Oh. …I forgot people did that for nice reasons."]]}]}],
+ ['lantern_pavilion','The Demon’s Thanks',
+  [N,"You bring her a warm shawl of good wool, dyed the deep red of field poppies. She wraps it around her shoulders and stares at nothing."],
+  ['@',"Do you know why I hid that demon? Not because he could end the war. Because he thanked me."],
+  ['@',"Ten years. Thousands of soldiers. He was the only one who ever said thank you. A corpse-tax collector."],
+  [N,"She pulls the shawl tighter."],
+  ['@',"I think I’m going to break, someday. Just stop, in the middle of a stitch, and not start again. And no one will notice until the patient bleeds."],
+  {who:'@',t:"Would you notice? If I broke?",choice:[
+   {t:"“I’d notice before you did. I’d carry you out of there.”",then:[
+    [N,"Her lip trembles. Then she grips the front of your coat with both fists."],
+    ['@',"Promise me. Say it like a patient’s promise. I know which ones are lies."],
+    [Y,"I promise."],
+    ['@',"…That one’s true."]]},
+   {t:"“Thank you, Bel. For every single one of them.”",then:[
+    [N,"She stares at you. Then she folds forward, face in her hands, and sobs, ugly and long and overdue, while you rub slow circles on her back."],
+    ['@',"Nobody… nobody ever thanks the nurse."]]}]}],
+ ['moon','Off Shift',
+  [N,"The wounded have been carried back behind the lines. For one night, the aid tent is empty and clean. Bel has lit a single lamp and let her hair down, brown and long and crimped from its pins."],
+  ['@',"I’ve touched more bodies than anyone in this valley. I want to touch one that isn’t dying."],
+  [N,"She undresses you the way she’d examine you: careful, thorough, her fingertips reading every scar. She stops at the newest one, along your ribs, and presses her lips to it instead of a bandage."],
+  ['@',"This one I’d have stitched tighter."],
+  [N,"Then the nurse slips away and only the woman is left, shy and greedy all at once, pulling you down onto a cot that creaks in protest. Her hands are warm now. They don’t shake at all."],
+  [N,"She laughs when the cot nearly gives way. She stops laughing when you kiss the hollow of her throat. For a long, slow while there’s no war, only lamplight and the sound of her breathing changing, and her heartbeat under your mouth, strong and fast and very much alive."],
+  [N,"Afterward she lies boneless across you, her hair everywhere, idly taking your pulse at the wrist out of habit."],
+  {who:'@',t:"Still racing. Good. I did that.",choice:[
+   {t:"“Doctor’s orders: check it again in an hour.”",then:[
+    ['@',"Every hour, all night. I’m very thorough."],
+    [N,"She keeps her fingers on your wrist even after she falls asleep."]]},
+   {t:"“And yours?”",then:[
+    [N,"She takes your hand and lays it flat over her heart and holds it there."],
+    ['@',"Count it. Take as long as you like."]]}]}],
+ ['px_gale','Discharged',
+  [N,"Bel walks into the surgeon-general’s tent and lays her apron on his desk, folded square."],
+  ['@',"I’ve trained three apprentices to replace me. They’re better than I was. I’m discharging myself."],
+  [N,"Outside, she pulls the poppy shawl around her shoulders, and lifts a traveling bag that she has clearly packed and unpacked several times."],
+  {who:'@',t:"I took your pulse every hour, like I said. It never slowed down once.",ifc:[3,0]},
+  {who:'@',t:"I counted my heart all night under your hand. I lost count. I’ve never lost count of anything.",ifc:[3,1]},
+  {who:'@',t:"I’ve held a thousand hands while they went cold. I want one that stays warm. Will you take me with you?",choice:[
+   {t:"Take her hand.",then:[
+    [N,"She laces her fingers through yours and squeezes, once, the way she did with the dying. Then again, differently."],
+    ['@',"Warm. Good."]]},
+   {t:"“On one condition. You never work twenty hours again.”",then:[
+    ['@',"Eighteen."],
+    [Y,"Bel."],
+    ['@',"Twelve. And you have to make the tea."]]}]}]]);
+
+RS('veilwarden|nature',[
+ ['lake','No Trade Attached',
+  [N,"Speaker Torva holds court at the waystones, settling three clan disputes before breakfast. When she’s done, you hand her a carved wooden cup, the kind the river-folk use for oaths."],
+  ['@',"A gift with no trade attached? You’ll ruin the economy of the whole valley."],
+  [N,"She turns it in her broad, ink-stained hands, reading the carving like a contract."],
+  ['@',"An oath cup. You know what drinking from the same cup means on the river."],
+  {who:'@',t:"Do you, Outsider? Or did you buy the prettiest thing in the market?",choice:[
+   {t:"“I knew.”",then:[
+    [N,"One eyebrow climbs. She fills the cup from her waterskin, drinks, and holds it out to you without a word."],
+    [N,"When you drink, her eyes don’t leave your mouth."],
+    ['@',"Bold. I like bold. It saves time."]]},
+   {t:"“It was the prettiest thing in the market.”",then:[
+    [N,"She bursts out laughing, a big warm sound that makes the clan-guards turn."],
+    ['@',"Honest! Gods help me. Keep that up and the clans will make you a speaker."]]}]}],
+ ['lantern_pavilion','Terms',
+  [N,"Torva invites you to her pavilion after the clan council. She’s barefoot, her braids loose, a jug of honey beer at her elbow."],
+  ['@',"I negotiate for a living. So let’s be clear about what this is."],
+  ['@',"I like you. You like me, I suspect, judging by how often you watch my mouth when I talk. Neither of us knows what we’re doing. Opening position."],
+  [N,"She slides closer on the cushions, until her knee presses into your thigh."],
+  {who:'@',t:"Your counter-offer?",choice:[
+   {t:"Kiss her. That’s the counter-offer.",then:[
+    [N,"She meets you halfway, laughing into it, and then not laughing at all. Her hand slides up into your hair and holds you there while she takes her time."],
+    ['@',"…Accepted. Pending further review."]]},
+   {t:"“I propose we stop negotiating.”",then:[
+    ['@',"Never. It’s the best part."],
+    [N,"But she pulls you down by your collar until your foreheads touch, and keeps you there, breathing honey beer and warmth."],
+    ['@',"We’ll negotiate slowly. Very slowly."]]}]}],
+ ['lake','The Crack',
+  [N,"You bring her a set of river-stones, one from each clan’s territory, polished smooth. She lays them out on the table in a circle, and then breaks down."],
+  ['@',"Do you know what I do, really? I hold together a hundred clans who hate each other more every year. Pride is a crack. I spend my life pressing my hands over it."],
+  ['@',"And one day I’ll take my hands away to sleep, or eat, or love someone, and it’ll split right open. And it’ll be my fault."],
+  {who:'@',t:"Tell me I’m wrong. Lie, if you have to. I won’t check.",choice:[
+   {t:"“You’re wrong. You’re not the only thing holding it together. Look.”",then:[
+    [N,"You point at the circle of stones. A hundred clans, touching, all of them, because she put them there."],
+    ['@',"…That’s not an argument. That’s a metaphor. …It’s a good metaphor."],
+    [N,"She doesn’t move the stones. She leaves them in their circle for days."]]},
+   {t:"“Then let me put my hands over it with you.”",then:[
+    [N,"You lay your hands flat on the table next to hers. After a moment she covers them with her own, warm and heavy."],
+    ['@',"Two pairs. That might actually do it."]]}]}],
+ ['lantern_pavilion','No Negotiating',
+  [N,"There are no clan guards outside her pavilion tonight. She sent them home. The lamps are low and the air smells of beeswax and the spiced oil she rubs into her braids."],
+  ['@',"I negotiate for a living. Tonight I’m not negotiating."],
+  [N,"She undresses without hurry and without shyness, the way she does everything, and stands in the lamplight letting you look, broad-hipped and strong, a woman who has never once apologized for taking up space."],
+  ['@',"Well? Do I have to draft you a proposal?"],
+  [N,"She doesn’t. She pushes you back onto the cushions and settles over you, warm and heavy and laughing, and kisses you like she’s been composing it for weeks and is finally reading it aloud."],
+  [N,"Her laughter turns slow and low. Her nails rake gently down your chest. She murmurs things in the clan tongue against your ear that you don’t understand and don’t need to. The beeswax lamps burn down one by one."],
+  [N,"When it’s over she sprawls across the cushions with you, sticky and sated, her braids spread over your chest like spilled ink, drinking the last of the honey beer straight from the jug."],
+  {who:'@',t:"For the record, that was the best agreement I’ve ever reached.",choice:[
+   {t:"“Let’s renegotiate it. Tonight. Again.”",then:[
+    ['@',"Greedy. I adore greedy."],
+    [N,"She sets the jug down with great ceremony and reaches for you."]]},
+   {t:"“Put it in writing.”",then:[
+    [N,"She picks up an ink brush, grabs your wrist, and writes something in clan script across your forearm."],
+    ['@',"It says ‘property of Torva.’ Don’t wash it off."]]}]}],
+ ['lake','Speaker No More',
+  [N,"At the next council, Torva stands before the hundred clans, and names her successor: three speakers, chosen from three clans that hate each other most."],
+  ['@',"If they can agree on lunch, they can hold the valley together. Better than me alone."],
+  [N,"The clans roar. Some in anger. More in approval. She doesn’t stay to hear which wins. She walks straight off the speaking stone to you."],
+  {who:'@',t:"My agreement stands. Renegotiated twice nightly. I keep excellent records.",ifc:[3,0]},
+  {who:'@',t:"You didn’t wash it off. I checked. I check every morning.",ifc:[3,1]},
+  {who:'@',t:"The clans can find another diplomat. I’ve found my side of the table. Final offer: me. All of me. Take it or leave it.",choice:[
+   {t:"“Take it.”",then:[
+    ['@',"No counter? No haggling?"],
+    [Y,"Not this time."],
+    ['@',"…Gods. You’ll be the death of my reputation."]]},
+   {t:"“Counter-offer: forever.”",then:[
+    [N,"She stops. The ink-stained hands go still."],
+    ['@',"…Accepted. No review necessary."]]}]}]]);
+/* ---- 43_romance_b.js ---- */
+/* Romance scenes: Warlord Ashka, Hua Lian, Boss Kessa, Sabra Wolf-Daughter, Speaker Ilka */
+
+RS('spellblade|water',[
+ ['px_gale','A Gift Like a Challenge',
+  [N,"Warlord Ashka is drilling her war-house in the mud below the Colossus. You walk through the ranks and lay a war-axe of blue river-steel at her feet."],
+  ['@',"You court like a raider: bold, bad at it, and impossible to ignore."],
+  [N,"She picks it up one-handed, gives it two vicious practice swings, and grunts in approval. Her soldiers have gone very quiet."],
+  ['@',"In my war-house, a gift of steel is a challenge. You know that?"],
+  {who:'@',t:"So. Do I fight you, or thank you?",choice:[
+   {t:"“Fight me. Then thank me.”",then:[
+    [N,"She fights you in the mud in front of everyone. She wins, barely, and stands over you breathing hard, grinning, her boot on your chest."],
+    ['@',"Thank you."],
+    [N,"She offers you her hand. When she pulls you up, she doesn’t let go right away."]]},
+   {t:"“Neither. Just use it.”",then:[
+    ['@',"Just use it. Hah."],
+    [N,"She buries the axe in the drill post with a crack that makes her soldiers jump, and leaves it there for everyone to see."],
+    ['@',"There. Everyone knows who gave it now."]]}]}],
+ ['px_gale','The Scars',
+  [N,"Ashka’s war-tent is all practical things: maps, whetstones, a cot she clearly never uses. She pours two cups of black liquor and unbuckles her gauntlets."],
+  ['@',"Sit. You want to know me? Then you look at the record."],
+  [N,"She strips off her quilted jacket without ceremony. Underneath, her arms and shoulders are a map of old wounds, white and silver and some still pink."],
+  [N,"She shows you every scar, and tells you who gave it to her. Most of them are dead."],
+  ['@',"This one’s Rurik’s grandfather. This one I gave myself, to stop a poison. This one is the Colossus. My own war-engine, and it nearly cut me in half."],
+  {who:'@',t:"Well? Most suitors run about now.",choice:[
+   {t:"Touch the Colossus scar, gently.",then:[
+    [N,"Her skin twitches under your fingers, hot and hard as forged iron. She lets out a long breath through her teeth."],
+    ['@',"…Nobody touches that one. It still aches when it rains."],
+    [N,"She doesn’t make you stop."]]},
+   {t:"Pull up your sleeve and show her yours.",then:[
+    [N,"She leans in and reads your scars the way she read her own. When she finds the one from the crossroads, she laughs out loud."],
+    ['@',"Bad parry. Left side. I’ll fix that for you."],
+    [N,"She says it like a promise. Her thumb lingers on your wrist."]]}]}],
+ ['sun','What She Built',
+  [N,"You bring her a whetstone carved with the Colossus, small enough to fit in a palm. She turns it over, and her face changes."],
+  ['@',"My war-house built that thing to end the war. Instead it became the war. Every time we break it, it stands back up."],
+  ['@',"Every soldier it kills, I killed. That’s what honor means. You don’t get to put down what you build."],
+  [N,"She closes her hand around the whetstone so hard her knuckles go white."],
+  {who:'@',t:"Tell me there’s a way to put it down. You’re the Outsider. You see things we don’t.",choice:[
+   {t:"“You put it down by building something else.”",then:[
+    ['@',"Like what?"],
+    [Y,"A life. A home. A war-house that doesn’t go to war."],
+    ['@',"…You’re insane. …Say more."]]},
+   {t:"“Then let me carry some of it. Honor’s heavy.”",then:[
+    [N,"She stares at you. Then she pulls you in by the back of the neck and presses her forehead against yours, hard, the way her war-house greets brothers."],
+    ['@',"Nobody’s ever offered. Not once. Not even my own blood."]]}]}],
+ ['px_gale','No Armor',
+  [N,"The rain hasn’t stopped for three days. The war-house is drunk and singing in the mess tents. Ashka finds you in the dark between watch fires and backs you against a supply wagon without a word."],
+  ['@',"I fight beside my champions. I sleep beside one. Tonight that’s you, unless you say no."],
+  [N,"You don’t say no. She kisses you like a charge across open ground: no hesitation, no retreat, her hands already working the buckles of your belt."],
+  [N,"In her tent she sheds the rest of her armor plate by plate, each one dropping to the furs with a heavy thud, until she stands in nothing but the rain light and the scars, and grins at you like she’s just taken a fortress."],
+  ['@',"Your turn. Slowly. I want to watch."],
+  [N,"Then she’s on you, strong and hungry and laughing against your throat, her calloused palms dragging down your back. The cot she never uses finally earns its keep. Thunder rolls over the Front and neither of you notices."],
+  [N,"Later, tangled in furs, she lies with her head on your chest and her fingers drawing slow circles over the scar on your left side."],
+  {who:'@',t:"Bad parry. Left side. I meant to fix it. I got distracted. …Ask me what I’m thinking.",choice:[
+   {t:"“What are you thinking?”",then:[
+    ['@',"That I haven’t thought about the war for two hours. That’s the longest since I was nine."],
+    [N,"She says it like a confession and like a victory, both at once."]]},
+   {t:"“You’re thinking about doing that again.”",then:[
+    ['@',"Hah. Smug. …Correct."],
+    [N,"She rolls on top of you and pins your wrists, grinning."]]}]}],
+ ['sun','The War-House Disbands',
+  [N,"At dawn Ashka gathers her war-house below the Colossus. She takes the blue river-steel axe you gave her and lays it at the feet of her second."],
+  ['@',"The war-house is yours. Go home. Farm something. Marry someone. Get fat. That’s an order."],
+  [N,"The soldiers cheer and weep and bang their shields. She walks through them without looking back."],
+  {who:'@',t:"Two hours without the war. Then a whole night. I want to see how long it can go.",ifc:[3,0]},
+  {who:'@',t:"I still haven’t fixed that parry. That’s going to take years of practice.",ifc:[3,1]},
+  {who:'@',t:"A war-house needs a champion. I’ve decided it’s you. Where do we march?",choice:[
+   {t:"“Wherever you like. You’re not taking orders anymore.”",then:[
+    ['@',"Not taking orders. …Gods, that’s strange."],
+    [N,"She laughs, startled and free, and walks beside you instead of ahead."]]},
+   {t:"“Beside me. Not in front.”",then:[
+    [N,"She stops, looks at you, and nods once, the way she seals oaths."],
+    ['@',"Beside you. Done."]]}]}]]);
+
+RS('spellblade|light',[
+ ['pagoda','Hidden Under the Bed',
+  [N,"The Jade Summit forbids inner disciples from receiving gifts. You find Hua Lian anyway, meditating alone on a cliff ledge, and hold out a jade hairpin carved like a crane in flight."],
+  ['@',"Inner disciples aren’t allowed gifts."],
+  [N,"She looks at it. She looks at it for too long. Her composure, famous across the whole Summit, slips one inch."],
+  ['@',"…I’ll hide it under my bed."],
+  {who:'@',t:"Why a crane? Answer carefully. I’m very good at telling when people flatter me.",choice:[
+   {t:"“Because they fly alone, and they’re still beautiful.”",then:[
+    [N,"Her cheeks color, faintly. She turns away to hide it, and fails."],
+    ['@',"That’s flattery. …I’ll allow it once."]]},
+   {t:"“Because you always look like you want to fly off this mountain.”",then:[
+    [N,"She goes still. Then she slides the pin into her hair, right there on the ledge, where anyone could see."],
+    ['@',"Don’t tell anyone you saw that."]]}]}],
+ ['bamboo','Sparring Partner',
+  [N,"Hua Lian asks you to spar in the bamboo grove at night, away from the elders. She fights like falling water, all precision and contempt, and puts you on your back three times."],
+  ['@',"Again. You’re holding back. I hate it when people hold back."],
+  [N,"The fourth time you don’t hold back. You catch her wrist, turn her, and you both go down together in the bamboo leaves, her pinned under you, both of you breathing hard."],
+  [N,"Neither of you moves. Her pulse is racing under your thumb. A strand of black hair has come loose across her flushed face."],
+  ['@',"The Summit says attachment slows cultivation."],
+  {who:'@',t:"…So why aren’t you letting go?",choice:[
+   {t:"“Because you’re not asking me to.”",then:[
+    [N,"She doesn’t. Instead, she pulls you down by the collar of your robe and kisses you, fierce and inexpert and furious at herself for it."],
+    ['@',"That. Was a lapse in discipline."],
+    [N,"She does it again anyway."]]},
+   {t:"Let go, and offer her your hand.",then:[
+    [N,"She takes it. When you pull her up, she doesn’t step back. She stands in your space, chin up, daring you."],
+    ['@',"Coward."],
+    [N,"Then she kisses your cheek, quick as a strike, and walks off without looking back."]]}]}],
+ ['pagoda','Without Pills',
+  [N,"You bring her a qi-gathering incense, the honest kind that only helps a little. She lights it, and sits staring at the smoke."],
+  ['@',"I took Crimson’s pills. Did you know? The night of my breakthrough. Everyone thinks I’m a prodigy. I’m a cheat."],
+  ['@',"I was so lonely up here. So tired. I just wanted to be done. To be great, so someone would finally look at me."],
+  [N,"Her hands are shaking. Hua Lian’s hands never shake."],
+  {who:'@',t:"Now you know. The Summit’s youngest master is a fraud. Say it.",choice:[
+   {t:"“You’re not a fraud. You’re lonely. That’s different.”",then:[
+    [N,"She laughs, and it cracks halfway through. She leans into your shoulder, carefully, as though it might not hold her."],
+    ['@',"I’m going to break through without pills. Slower. Mine."],
+    ['@',"Will you stay? While I try?"]]},
+   {t:"“I already looked at you. Long before the breakthrough.”",then:[
+    [N,"She stares at you, and her eyes fill."],
+    ['@',"…Fool. You don’t know how long I waited for someone to say that."]]}]}],
+ ['bamboo','Dual Cultivation',
+  [N,"The cultivation chamber is a round stone room with a single moon-window. Hua Lian has dismissed the attendants and bolted the door. She stands in a thin white meditation robe, her hair unbound to her waist, the crane pin in her hand."],
+  ['@',"There’s a forbidden practice in the oldest scrolls. Two cultivators, harmonizing their qi. Breath to breath. Skin to skin."],
+  ['@',"I’ve read it a hundred times. I’ve never wanted to try it. Until you."],
+  [N,"She sits facing you on the meditation mat, knee to knee, and guides your palms flat against hers. Her breathing slows. So does yours. Then her robe slips from one shoulder and she doesn’t catch it."],
+  [N,"The scrolls say qi flows where attention goes. Yours goes to the curve of her neck, the pulse jumping in her throat, the warmth of her skin as she pulls your hands to her waist. She gasps at the contact like a disciple feeling her first true current."],
+  ['@',"Slowly. The scrolls say slowly. I don’t— I don’t care what the scrolls say."],
+  [N,"The moon crosses the window. The incense burns down. Her composure, famous across the whole Summit, breaks completely, and she lets it, and she says your name into the dark like a mantra."],
+  [N,"Dawn finds her curled against your chest on the mat, the white robe tangled around both of you, her cheek damp and her eyes shining. A faint gold light hums under her skin."],
+  {who:'@',t:"I think… I think I broke through. Not to the next realm. To something else.",choice:[
+   {t:"“To being happy?”",then:[
+    ['@',"Is that what this is? It’s very inefficient."],
+    [N,"She pulls you closer anyway, smiling into your neck."]]},
+   {t:"“The scrolls never mentioned this part.”",then:[
+    ['@',"The scrolls were written by lonely old men."],
+    [N,"She laughs, a real, girlish laugh, and kisses you slowly."]]}]}],
+ ['pagoda','Leaving the Summit',
+  [N,"Hua Lian walks down the nine thousand steps of the Jade Summit in plain traveling clothes, her disciple’s jade token left on Elder Jin’s empty chair."],
+  ['@',"The elders will say I failed. That I broke my discipline for a man. Let them."],
+  {who:'@',t:"Happy is still very inefficient. I’m practicing anyway. Every day.",ifc:[3,0]},
+  {who:'@',t:"I’m going to write better scrolls than those lonely old men. You’ll help me research them.",ifc:[3,1]},
+  {who:'@',t:"I was one breakthrough from greatness. I’ll take you instead. Lead, and I’ll follow.",choice:[
+   {t:"“Don’t follow. Walk with me.”",then:[
+    ['@',"With you. Not behind."],
+    [N,"She takes your hand. The crane pin catches the sun in her hair."]]},
+   {t:"“You’ll still be great. Just not alone.”",then:[
+    [N,"She stops halfway down the steps and kisses you, there in the open, where the whole Summit could see."],
+    ['@',"Not alone. Never again."]]}]}]]);
+
+RS('paladin|light',[
+ ['px_foundry','Union Rules',
+  [N,"Boss Kessa runs the Climbers’ Union from a shack at the foot of the Tower, shouting at three foremen at once. You set a coil of new climbing rope on her desk, the good braided kind."],
+  ['@',"Union rules: no gifts from climbers. You’re not a climber. Fine. Thanks."],
+  [N,"She runs it through her hands, testing every arm’s length, and her scowl softens by a degree."],
+  ['@',"This is good rope. Too good. Where’d you steal it?"],
+  {who:'@',t:"Seriously. Who are you trying to bribe? Me, or the Tower?",choice:[
+   {t:"“You. The Tower’s not my type.”",then:[
+    ['@',"Hah! And I am?"],
+    [N,"She tosses the rope over her shoulder and points at you."],
+    ['@',"Careful. I throw people off floors for less than that."]]},
+   {t:"“Your next squad. They deserve good rope.”",then:[
+    [N,"She stops. The scowl drops completely."],
+    ['@',"…Yeah. They do. Thanks. Really."]]}]}],
+ ['px_foundry','Floor Thirty-Three',
+  [N,"A climb goes wrong on floor thirty-three. You end up wedged on a narrow ledge with Kessa, roped together, waiting for the Tower’s gears to stop grinding past."],
+  ['@',"Nobody climbs alone. That’s the first rule. You know why?"],
+  [N,"She’s pressed against you, her back to the wall, her shoulder against your chest. You can feel her heart hammering. Boss Kessa, afraid."],
+  ['@',"Because when you’re stuck on a ledge for six hours, you need someone to talk to or you go out of your mind."],
+  {who:'@',t:"So talk, Outsider. Distract me.",choice:[
+   {t:"“Tell me about the scar on your jaw.”",then:[
+    ['@',"Floor forty. My first squad. I was the only one who came down."],
+    [N,"She’s quiet a long time. Then she finds your hand on the rope and grips it."],
+    ['@',"Don’t let go of this. That’s not a rule. That’s a request."]]},
+   {t:"Hold her steady, and kiss her temple.",then:[
+    [N,"She goes rigid. Then she turns her face into yours and kisses you properly, sudden and loud and clumsy, both of you swaying on a ledge four hundred feet up."],
+    ['@',"If you tell the Union about this, I’ll throw you off myself."]]}]}],
+ ['px_foundry','The Roster',
+  [N,"You bring her a ledger bound in red leather. Every page is blank. She stares at it for a long time."],
+  ['@',"Know what I keep in my desk? A list. Every climber I sent up who didn’t come down. Four hundred and twelve names."],
+  ['@',"Silt keeps a ledger too. Debts. Mine’s the same thing. Just with dead people instead of coins."],
+  [N,"She pushes the blank ledger back toward you."],
+  {who:'@',t:"What’s this one for?",choice:[
+   {t:"“For the ones who come down. Start a new list.”",then:[
+    [N,"She opens it. Takes a pen. Writes her squad from floor sixty-one, every name, all of them alive."],
+    ['@',"…Huh. That’s a much better book."]]},
+   {t:"“For you. Write something that isn’t about the Tower.”",then:[
+    ['@',"I don’t know anything that isn’t about the Tower."],
+    [Y,"Then start with me."],
+    [N,"She writes your name on the first page, very carefully, like it might get lost."]]}]}],
+ ['px_moon','Top of the Tower',
+  [N,"She takes you up past the last floor the Union has cleared, onto a broken balcony where the Tower opens to the sky. The whole valley glitters below. The wind is cold and enormous."],
+  ['@',"Nobody climbs alone. Nobody sleeps alone tonight, either. That’s not a rule. That’s a request."],
+  [N,"She spreads her climbing blankets on the stone and pulls off her harness, her boots, her scarred leather jacket, cursing every buckle. When she’s done, she stands there in the starlight looking as fierce and uncertain as a first-day climber."],
+  ['@',"Well? Don’t make me give you orders. I’ll ruin it."],
+  [N,"You don’t make her. You pull her down into the blankets and she’s loud about it, laughing, swearing, kissing your jaw and your throat and your collarbone, both of you shivering in the wind and then not shivering at all."],
+  [N,"Up here there’s no Union, no Ledger, no list of names. There’s only her rough hands, and her voice going soft for once, and the stars wheeling slowly overhead while the Tower hums beneath you like a held breath."],
+  [N,"Afterward she lies wrapped around you in the blankets, her nose cold against your neck, staring up at the sky."],
+  {who:'@',t:"Know what? This is the first time I’ve been up the Tower and wasn’t scared.",choice:[
+   {t:"“Because you weren’t climbing alone.”",then:[
+    ['@',"…Shut up. Don’t make me cry up here. It freezes."],
+    [N,"She pulls the blanket over both your heads."]]},
+   {t:"“Want to come back up tomorrow night?”",then:[
+    ['@',"Union rules say no unauthorized climbs."],
+    ['@',"…I’m the Union. Authorized."]]}]}],
+ ['px_foundry','The Union Has a New Boss',
+  [N,"Kessa calls the whole Union together at the foot of the Tower and stands on her desk to be heard."],
+  ['@',"Union rules, as of today! Nobody climbs for the Ledger. Nobody climbs in debt. Nobody climbs alone. And the boss is Harl. Congratulations, Harl. Don’t die."],
+  [N,"Then she jumps down off the desk, hauls on her pack, and walks straight to you while the whole Union howls."],
+  {who:'@',t:"Not climbing alone anymore. Write that in the good book.",ifc:[3,0]},
+  {who:'@',t:"I authorized every climb. Every night. I’m very generous with myself.",ifc:[3,1]},
+  {who:'@',t:"I’ve pulled people off floor sixty-one. You pulled me out of something worse. Where are we climbing?",choice:[
+   {t:"“Somewhere with no Tower.”",then:[
+    ['@',"No Tower. I don’t even know what that looks like."],
+    [N,"She grins, fierce and scared, and grabs your hand."],
+    ['@',"Show me."]]},
+   {t:"“Wherever you want. You lead.”",then:[
+    ['@',"Rule one: nobody climbs alone. Rule two: you carry the rope."],
+    [N,"She throws the coil at you, laughing, and starts walking."]]}]}]]);
+
+RS('ranger|nature',[
+ ['lake','Two Words',
+  [N,"Sabra Wolf-Daughter waits for you at the waystones, the way she did the first day, watching the grass. You hold out a pair of fur-lined gloves, plain and warm."],
+  ['@',"Thank you."],
+  [N,"She puts them on. Flexes her fingers. Looks at you."],
+  ['@',"Every word is paid for. That was two."],
+  {who:'@',t:"Why gloves?",choice:[
+   {t:"“Your hands were cold on the ride north.”",then:[
+    [N,"She’s quiet for a while."],
+    ['@',"You noticed."],
+    [N,"She says it like it’s worth more than gold, and pays for it carefully."]]},
+   {t:"Say nothing. Just smile.",then:[
+    [N,"She studies your face for a long moment. Then, very slightly, the corner of her mouth moves."],
+    ['@',"Good answer."]]}]}],
+ ['moon','The Long Watch',
+  [N,"You share Sabra’s watch on the hill above the clan camp. She says nothing for two hours. Neither do you. The stars turn. Somewhere a wolf calls, and another answers."],
+  [N,"At some point her shoulder comes to rest against yours. She doesn’t move it away. Neither do you."],
+  ['@',"My mother named me for the wolves. They say little. When they speak, the whole valley listens."],
+  [N,"She turns her head. Her eyes are very dark and very steady and very close."],
+  {who:'@',t:"Say something worth paying for.",choice:[
+   {t:"“You.”",then:[
+    [N,"One word. She weighs it a long time."],
+    [N,"Then she kisses you: slow, thorough, completely silent, the way she does everything. When she draws back, she says nothing at all. She doesn’t need to."]]},
+   {t:"“I’d rather listen.”",then:[
+    [N,"She almost smiles. Then she takes your hand and lays it over her heart, under her coat, and lets you listen to that instead."]]}]}],
+ ['lake','No Torque',
+  [N,"You bring her a torque of twisted bronze, the neck-ring the clans give to warriors they honor. Sabra goes completely still."],
+  ['@',"I have no scar. I wear no torque. The clans would never give me one."],
+  ['@',"My father was clanless. My mother was cast out for him. They let me speak for them because I am useful. Never because I am theirs."],
+  [N,"She doesn’t reach for it. She looks at it like it might burn her."],
+  {who:'@',t:"Why would you give me this?",choice:[
+   {t:"“Because you’re the bravest warrior I’ve met. The clans are wrong.”",then:[
+    [N,"She bows her head. After a long moment, she lets you fasten it around her throat. Your fingers brush her pulse, and it’s racing."],
+    ['@',"I will wear it. Let them see."]]},
+   {t:"“The clans don’t decide what you are. You do.”",then:[
+    [N,"She takes the torque. She turns it over in her gloved hands, the gloves you gave her."],
+    ['@',"Then I decide."],
+    [N,"She puts it on herself."]]}]}],
+ ['moon','The Wolf Moon',
+  [N,"Sabra leads you, without explanation, to a hidden hollow under the hill where a hot spring steams in the cold night. She sets down her spear. Then her bow. Then, slowly, she begins to unlace her coat."],
+  [N,"She says nothing at all. She doesn’t have to. Her eyes on yours say it all, steady and certain and not shy in the least."],
+  [N,"The bronze torque is the last thing she still wears when she steps down into the steaming water. She holds out her hand to you."],
+  [N,"The spring is hot. Her skin is hotter. She draws you to her slowly, deliberately, the way a hunter draws a bowstring, and when she finally kisses you there is nothing restrained about it at all: wet hair, steam, her bare shoulders slick under your hands, the bronze of the torque warm against your chest."],
+  [N,"She says only one word, all night. Your name. She says it many times, in many ways, and every one of them is worth its weight in gold."],
+  [N,"Afterward you lie wrapped in her furs on the warm stones, her head on your shoulder, steam drifting over the stars. Her fingers trace the line of your jaw, slowly, over and over."],
+  {who:'@',t:"Speak. I have used up all my words tonight. I want to hear yours.",choice:[
+   {t:"“I love you.”",then:[
+    [N,"She goes very still. Then she presses her face into your neck. You feel her smile against your skin."],
+    ['@',"Three words. Expensive."],
+    ['@',"…Worth it."]]},
+   {t:"Tell her about the stars where you came from.",then:[
+    [N,"She listens to every word as if they’re a trail she’ll need later. When you finish, she holds you tighter."],
+    ['@',"Now they are mine too."]]}]}],
+ ['lake','Wolf-Daughter',
+  [N,"At the waystones, before the gathered speakers of every clan, Sabra Wolf-Daughter stands up. She wears the bronze torque. The speakers fall silent; she so rarely talks."],
+  ['@',"The clans can unite without me. I have chosen my own war-band."],
+  [N,"She turns, and looks at you. Every head turns with her."],
+  {who:'@',t:"You spent three words on me, under the wolf moon. I will spend the rest of mine on you.",ifc:[3,0]},
+  {who:'@',t:"Your stars are mine now. Show me the rest.",ifc:[3,1]},
+  {who:'@',t:"It is you. Will you have me?",choice:[
+   {t:"“Yes.”",then:[
+    [N,"One word. She nods, satisfied, as if a price has been fairly paid."],
+    [N,"She shoulders her spear and walks beside you out of the circle, and not one speaker dares to say a thing."]]},
+   {t:"Take her hand in front of all of them.",then:[
+    [N,"A murmur goes around the circle. Sabra lifts her chin, and squeezes your hand."],
+    ['@',"Let them talk. They’ll run out of words. I won’t."]]}]}]]);
+
+RS('ranger|water',[
+ ['px_foundry','Eight Fingers',
+  [N,"Speaker Ilka is watching the crawler rail from the ridge, her breath fogging in the cold. Two fingers on her left hand end at the knuckle. You hold out a pair of mittens she can wear over the gap."],
+  ['@',"Frost took two of my fingers. You’ll have to hold the other hand."],
+  [N,"She puts the mittens on and laughs, surprised at herself. Up close, the laugh takes years off her, though she leads her clans like a woman twice her age."],
+  ['@',"Sorry. I don’t laugh much these days. The barons are burning my people for fuel."],
+  {who:'@',t:"Why help me? Everyone else just takes the barons’ money.",choice:[
+   {t:"“Because you’re right, and you’re brave, and you’re alone.”",then:[
+    [N,"She looks at you hard, searching for a lie. She doesn’t find one."],
+    ['@',"Not alone. Not anymore, maybe."]]},
+   {t:"Take her mittened hand and hold it.",then:[
+    [N,"She goes pink to her ears, then grins."],
+    ['@',"The other hand, I said. You’re terrible at instructions."],
+    [N,"She doesn’t let go."]]}]}],
+ ['px_foundry','After the Derailment',
+  [N,"The flagship crawler burns in the gorge below, forty cars of fuel going up like the end of the world. Ilka sits on a rock above it, soot-blackened and shaking, still holding the lever."],
+  ['@',"I did it. I really did it. Oh gods, I’m going to be sick."],
+  [N,"You sit beside her. She leans into you so hard you nearly topple, and buries her face in your coat."],
+  ['@',"My people are freezing out there. In here, with you, I remember what warm is."],
+  {who:'@',t:"Can you just… stay like this for a minute?",choice:[
+   {t:"Wrap your coat around both of you.",then:[
+    [N,"She burrows in. Her cold nose finds your neck and she gasps at the warmth. Her lips brush your throat, almost by accident, and then not by accident at all."],
+    ['@',"…That was a thank-you. I think. I’ll explain later."]]},
+   {t:"“As long as you need. I’m not going anywhere.”",then:[
+    [N,"She lifts her head. Her soot-streaked face is very close. She kisses you, quick and shy, then hides her face again."],
+    ['@',"Don’t look at me. I’m a mess."]]}]}],
+ ['moon','The Numbers',
+  [N,"You bring her a heavy fur cloak lined with felt, warm enough to sleep in the snow. She wraps it around herself and doesn’t speak for a long time."],
+  ['@',"I counted them. The missing clans. Every one. My family was in the third crawler that left the Frost Steppes. My little brother."],
+  ['@',"I keep thinking if I burn enough crawlers, I’ll find him. I know I won’t. I keep doing it anyway."],
+  {who:'@',t:"Tell me to stop. Someone has to.",choice:[
+   {t:"“I won’t tell you to stop. I’ll help you finish it.”",then:[
+    [N,"She stares at you, then nods, fierce and wet-eyed."],
+    ['@',"Finish it. And then… after. You’ll be there after?"]]},
+   {t:"“He’d want you to have a life after this, Ilka.”",then:[
+    [N,"She breaks down at last, deep wrenching sobs, and you hold her in the fur cloak until they pass."],
+    ['@',"He would. He always told me I was too serious."]]}]}],
+ ['moon','Thaw',
+  [N,"The Frost Steppes in the deep of winter. Ilka’s yurt is round and low, warm with a dung fire and thick with furs. She ties the door flap shut and turns to face you, suddenly nervous."],
+  ['@',"I’ve never… I mean. I’ve been busy. Derailing crawlers. You know."],
+  [N,"You take her hands, the whole one and the scarred one, and kiss each of her eight fingertips in turn. Her breath catches. By the last one she’s trembling."],
+  ['@',"Oh. Oh, that’s not fair."],
+  [N,"She pulls her heavy tunic over her head and tosses it aside, laughing at her own boldness, and drags you down into the furs. Her hands are cold on your back and she shrieks when you flinch, and then she’s laughing into your mouth, and then she isn’t laughing anymore."],
+  [N,"The fire crackles. Her cold skin warms under your hands, inch by inch, until she’s burning. She holds on to you as if you’re the only warm thing left in the whole frozen world, and for that one night, you are."],
+  [N,"Afterward she lies on top of you under the furs, her damp hair everywhere, her chin on your chest, grinning like she’s just derailed something much bigger than a crawler."],
+  {who:'@',t:"I’m never going to be cold again. That’s just science.",choice:[
+   {t:"“I’ll make sure of it.”",then:[
+    ['@',"Promise? Even in the Steppes? Even in winter?"],
+    [N,"You promise. She seals it with a kiss that goes on for a very long time."]]},
+   {t:"“Your hands are still cold.”",then:[
+    [N,"She grins wickedly and presses both of them flat on your stomach. You yelp. She laughs until she cries."]]}]}],
+ ['px_foundry','The Last Crawler',
+  [N,"The barons’ last crawler sits rusting on the rails, empty. The missing clans have been counted, and the counting is finished. Ilka hands her speaker’s staff to an old woman from the Steppes."],
+  ['@',"My people will speak for themselves now. They don’t need a girl with a lever."],
+  {who:'@',t:"You promised. Never cold again, even in winter. I wrote it down.",ifc:[3,0]},
+  {who:'@',t:"My hands are still cold. You’ll have to keep warming them. For years, probably.",ifc:[3,1]},
+  {who:'@',t:"I’d derail a hundred crawlers for my people. For you I’d walk away from them. Don’t make me regret it.",choice:[
+   {t:"“You won’t. I swear it.”",then:[
+    [N,"She searches your face one last time for a lie. Then she grins, the young, reckless grin you first saw on the ridge."],
+    ['@',"Good. Because I’m terrible at regretting things. Let’s go."]]},
+   {t:"“You’re not walking away. Your people will always have you.”",then:[
+    [N,"She nods, eyes bright."],
+    ['@',"They’ll have me. And I’ll have you. That’s… that’s a lot of warm."]]}]}]]);
+/* ---- 44_romance_c.js ---- */
+/* Romance scenes: Ruka, Daska, Dr. Imre, Thunderer Mae, Speaker Rann, Chimer Lyra */
+
+RS('nightblood|shadow',[
+ ['px_gale','Fences With Ribbons',
+  [N,"Ruka is painting the Wild Song’s mark on a Preserve fence post in broad daylight, daring the wardens to stop her. You hand her a pair of heavy wire-cutters, wrapped in a red ribbon."],
+  ['@',"Gifts are fences with ribbons on."],
+  [N,"She snips the ribbon off with the cutters themselves, and then grins, sharp and delighted."],
+  ['@',"…Fine. I’ll keep this one. It’s the most romantic thing anyone’s ever given me, and I hate that."],
+  {who:'@',t:"What do you want from me, Outsider? Everyone wants something.",choice:[
+   {t:"“To watch you cut the first fence.”",then:[
+    [N,"She does it right there. The wire parts with a sound like a plucked string. Every head on the street turns."],
+    ['@',"There. Now you’re an accomplice. Welcome to the Movement."]]},
+   {t:"“I want you to stop thinking everyone wants something.”",then:[
+    ['@',"Then you’ll be waiting a long time."],
+    [N,"But she looks at you a beat too long before she turns back to her painting."]]}]}],
+ ['px_gale','The Storm Rally',
+  [N,"A storm is rolling over the Preserve. Ruka stands on an overturned cart shouting to a crowd of hundreds, her black hair whipping in the wind, every word a spark."],
+  [N,"When the wardens charge, she leaps down, grabs your wrist, and drags you through the chaos into an empty storehouse. The door slams. You’re both soaked and breathless and pressed together in the dark."],
+  ['@',"Did you hear them? Did you hear them cheer?"],
+  [N,"Her eyes are blazing. She’s shaking with adrenaline. Her hand is still wrapped around your wrist, and her thumb is moving over your pulse."],
+  {who:'@',t:"I want every fence in the valley torn down. Start with the one around me.",choice:[
+   {t:"Kiss her.",then:[
+    [N,"She kisses you back like she’s rioting: all teeth and fury and joy, shoving you against the grain sacks. Thunder cracks overhead. Neither of you hears the wardens pass."],
+    ['@',"That’s the first fence. There are a lot more."]]},
+   {t:"“Which fence is that?”",then:[
+    ['@',"The one that says nobody gets close. The one I built so I’d never lose anyone."],
+    [N,"She lets go of your wrist and lays her palm flat on your chest instead, as if testing whether you’re real."]]}]}],
+ ['px_gale','The Shelters',
+  [N,"You bring her a lantern of storm glass, the kind that never blows out. She holds it, and the light shows how tired she is."],
+  ['@',"I opened the fences, and the storm came, and the clans had nowhere to run. Twelve people died that night. Twelve, because I was right."],
+  ['@',"Imre says the fences were a lie. She’s right. But the shelters weren’t. I tore them both down."],
+  {who:'@',t:"How do you live with being right and wrong at the same time?",choice:[
+   {t:"“You keep the fences down and build the shelters back up.”",then:[
+    ['@',"Both. Not one or the other."],
+    [N,"She stares at the storm lantern. Then she laughs, shaky and real."],
+    ['@',"I’ve been arguing in absolutes my whole life. You make it sound so easy."]]},
+   {t:"“You don’t do it alone.”",then:[
+    [N,"She sets the lantern down. Her shoulders drop, the fight going out of them for the first time."],
+    ['@',"I’ve always done it alone. That was the point. No masters. No fences. No one to lose."],
+    ['@',"…I don’t want the point anymore."]]}]}],
+ ['moon','No Fences',
+  [N,"Ruka takes you to the ruins of the oldest fence in the valley, on a hill where the posts have rotted and the wire has rusted away to nothing. The storm has passed. The grass is wet and silver under the moon."],
+  ['@',"This is the first one that fell. Before I was born. I come here when I need to remember why."],
+  [N,"She turns and pulls her shirt over her head in one fierce motion and stands there in the moonlight, chin up, defiant, the way she stands before the wardens."],
+  ['@',"No masters. No fences. Nothing between us. Can you handle that, Outsider?"],
+  [N,"You find out. She kisses you like an uprising, wild and unashamed, dragging you down into the wet grass, laughing when the cold hits your back. Her hands are everywhere, impatient, tearing at your buttons like they’re another lock to break."],
+  [N,"Then, slowly, she softens. She lets you take your time. She lets you hold her down, and lets herself be held, and that, for Ruka, is the wildest thing of all."],
+  [N,"Dawn finds you both sprawled among the rotted fence posts, soaked with dew, her head on your chest and her fingers lazily twisting a lock of your hair."],
+  {who:'@',t:"I let you hold me down. Nobody holds me down. What happened to me?",choice:[
+   {t:"“You trusted somebody.”",then:[
+    ['@',"Disgusting."],
+    [N,"She smiles into your chest anyway, wide and unguarded."]]},
+   {t:"“You won.”",then:[
+    ['@',"I did, didn’t I?"],
+    [N,"She sits up, triumphant, naked in the sunrise, and laughs out loud."]]}]}],
+ ['px_gale','The Movement Goes On',
+  [N,"Ruka hands the Wild Song’s banner to her lieutenants in front of a crowd that boos her for it."],
+  ['@',"The fences stay down. The shelters stay open. You argue about the rest without me. I’ve got somewhere to be."],
+  {who:'@',t:"You said I trusted somebody. You were right. It was horrible. I want more of it.",ifc:[3,0]},
+  {who:'@',t:"I won. I keep winning. Every morning. It’s very good for my ego.",ifc:[3,1]},
+  {who:'@',t:"No masters, no fences, no Preserve. Just you. Can I live with that?",choice:[
+   {t:"“You can do anything you want. That’s the point.”",then:[
+    ['@',"Then I want you."],
+    [N,"She says it fiercely, like a slogan, and grabs your hand before anyone can see her blush."]]},
+   {t:"“Let’s find out together.”",then:[
+    [N,"She grins her old, dangerous grin."],
+    ['@',"Together. That’s the most radical idea I’ve ever heard."]]}]}]]);
+
+RS('nightblood|fire',[
+ ['px_horse','The Toll',
+  [N,"Daska rides up beside you on the Grass Sea road, the way she did the day you met, her horse dancing sideways. You toss her a bridle of red leather, studded with brass."],
+  ['@',"Rurik never brought me anything but orders. You bring me this?"],
+  [N,"She leans down from the saddle to catch it, close enough that her braid swings against your face."],
+  ['@',"Careful, Outsider. In the Horde, a man who gives a woman a bridle is asking to ride with her."],
+  {who:'@',t:"Is that what you’re asking?",choice:[
+   {t:"“I’m asking.”",then:[
+    [N,"She whoops, wheels her horse in a tight circle, and holds out her hand."],
+    ['@',"Then get up here. Let’s see if you can keep your seat."]]},
+   {t:"“I didn’t know that.”",then:[
+    ['@',"Liar. You knew."],
+    [N,"She grins, wicked, and gallops off. She looks back three times before the hill takes her."]]}]}],
+ ['px_horse','The Rematch',
+  [N,"Daska challenges you to a rematch on the open plain: no weapons, no Rurik, no witnesses. Just wrestling in the long grass until one of you yields."],
+  [N,"It takes a long time. She fights dirty and laughs the whole way through. When you finally pin her, both of you are breathless and grass-stained and very aware of how close you are."],
+  ['@',"You beat me in the grass, Outsider. Twice now."],
+  [N,"She doesn’t try to get up. She looks up at you, flushed, her hair wild, and slowly licks a smear of dirt from her lip."],
+  {who:'@',t:"So. What does the winner claim?",choice:[
+   {t:"“A kiss.”",then:[
+    ['@',"Just one? You’re a terrible raider."],
+    [N,"She hooks a leg behind yours, flips you, and kisses you from on top, hard and laughing. You let her win that one."]]},
+   {t:"“You. On my side.”",then:[
+    [N,"Her grin falters. For a second she looks almost scared."],
+    ['@',"That’s… that’s a bigger prize than you know."]]}]}],
+ ['px_horse','Whoever Has the Most Horses',
+  [N,"You bring her a young mare, a dappled gray with a white blaze. Daska stands stock-still, then walks to her slowly and puts her hand on the mare’s nose."],
+  ['@',"In the Horde, your horse is your family. I had one. A gray, like this. Rurik had him killed when I lost a race."],
+  ['@',"I ride for whoever has the most horses. That’s what they taught me. Loyalty is a herd count."],
+  {who:'@',t:"So tell me why this isn’t a bribe, Outsider. Make me believe it.",choice:[
+   {t:"“Because she’s yours. If you leave me tomorrow, take her.”",then:[
+    [N,"Daska turns away fast. When she turns back, her eyes are wet."],
+    ['@',"You can’t say that. You can’t just say that."]]},
+   {t:"“Name her. Then you’ll know.”",then:[
+    [N,"She thinks a long time. Then she leans in and whispers it to the mare, so you can’t hear."],
+    ['@',"It’s a secret. Ask me again when you’re family."]]}]}],
+ ['px_horse','Somewhere Softer',
+  [N,"Daska leads you on horseback deep into the Grass Sea, where the grass rises over your heads and the sky is huge and gold. She slides off the mare and spreads her saddle blanket on the trampled earth."],
+  ['@',"You beat me in the grass. Beat me again, somewhere softer."],
+  [N,"She unbraids her hair with quick, practiced fingers, and lets it fall, and the wind takes it. Then she unbuckles her riding leathers, piece by piece, grinning at you the whole time, unhurried, like she’s already won."],
+  [N,"When you reach for her she wrestles you down for old times’ sake, and you roll in the grass, and somewhere along the way the wrestling stops being wrestling. Her mouth is hot and tastes of salt and the wild mint she chews. Her strong legs wrap around you as if she means never to be thrown."],
+  [N,"The sun goes down. The horses graze nearby. Daska laughs, and swears, and calls you things in the Horde tongue that would make Rurik blush, and the grass hides everything."],
+  [N,"Later, under a sky thick with stars, she lies with her back against your chest, her hair across both of you like a blanket, the gray mare snorting softly nearby."],
+  {who:'@',t:"Her name is Dawn. The mare. I named her Dawn because of you. Don’t laugh.",choice:[
+   {t:"“I’m not laughing. I’m family now?”",then:[
+    ['@',"Shut up."],
+    [N,"She turns in your arms and kisses you, which means yes."]]},
+   {t:"“It’s beautiful.”",then:[
+    ['@',"It’s stupid. You’re stupid."],
+    [N,"She bites your shoulder lightly, and holds on to you tight, and falls asleep that way."]]}]}],
+ ['px_horse','The Horde Rides Home',
+  [N,"At the edge of the Grass Sea, Rurik’s Horde waits on the ridge. Daska rides out alone on Dawn, faces the warlord, and throws his envoy’s banner in the dirt between them."],
+  ['@',"Find another envoy! I’m not yours to send anymore!"],
+  [N,"Rurik bellows something. The Horde laughs. Daska doesn’t wait for the end of it. She wheels Dawn around and gallops back to you."],
+  {who:'@',t:"Family, you said. I told the whole Horde. Rurik nearly fell off his horse.",ifc:[3,0]},
+  {who:'@',t:"You said the name was beautiful. You were right. I’ve decided you’re never wrong. It’s very annoying.",ifc:[3,1]},
+  {who:'@',t:"I ride for whoever has the most horses. Today that’s you. Tomorrow too. Every day. Do you understand what I’m saying?",choice:[
+   {t:"“You’re saying you love me.”",then:[
+    ['@',"Horde women don’t say that."],
+    ['@',"…Yes."],
+    [N,"She holds out her hand. You swing up behind her on Dawn, and she rides like she was born to it."]]},
+   {t:"“I understand. Let’s ride.”",then:[
+    [N,"She whoops, wild and free, and you gallop off together across the Grass Sea."]]}]}]]);
+
+RS('oracle|light',[
+ ['px_moon','Data Suggests',
+  [N,"Dr. Imre’s observatory is a dome of brass and glass on the highest hill above the Tower plains, cluttered with storm charts. You hand her a fine new brass lens for her telescope."],
+  ['@',"Fascinating. A gift. My data suggests I should say thank you."],
+  [N,"She fits it to the eyepiece at once, adjusts the focus, gasps, and spends the next ten minutes ignoring you completely."],
+  ['@',"Oh! Oh, the resolution. I can see the storm fronts forming two days early. This changes everything."],
+  {who:'@',t:"…I’m sorry. I forgot you were here. That was rude. Was it rude?",choice:[
+   {t:"“I liked watching you get excited.”",then:[
+    [N,"She blinks at you. Then a slow, pink flush climbs up her neck."],
+    ['@',"That’s a statement with very interesting implications."],
+    [N,"She writes it down."]]},
+   {t:"“Show me what you see.”",then:[
+    [N,"She pulls you to the eyepiece and stands behind you, guiding your hands on the focus wheel, explaining storm cells with her chin on your shoulder."],
+    [N,"She doesn’t seem to notice how close she is. Then, suddenly, she does."]]}]}],
+ ['px_moon','Measurements',
+  [N,"Imre asks you to stay for the night readings. Hours pass in the dark dome while she takes notes, mutters, and climbs the ladder up and down."],
+  [N,"At three in the morning she slips, and you catch her. She lands in your arms, glasses askew, her face an inch from yours."],
+  ['@',"I. Hm. Hypothesis: my heart rate has doubled."],
+  [N,"She doesn’t move to get down. She looks at your mouth, and then up at your eyes, studying you with the same intensity she gives storms."],
+  {who:'@',t:"I propose an experiment. To test the hypothesis.",choice:[
+   {t:"“What kind of experiment?”",then:[
+    [N,"She takes off her glasses, folds them neatly, and kisses you. Carefully, precisely, as though recording every variable."],
+    ['@',"Inconclusive. Need more data."],
+    [N,"She kisses you again."]]},
+   {t:"Kiss her first.",then:[
+    [N,"She makes a small, startled noise, and then her hands come up to grip your shirt and she kisses back, clumsy and eager, her glasses clinking against your cheek."],
+    ['@',"Heart rate tripled. That’s statistically significant."]]}]}],
+ ['px_moon','The Files',
+  [N,"You bring her a lockbox of the Authority’s stolen records, the ones about the Preserve. She reads them by candlelight, and her face goes gray."],
+  ['@',"The clans in the Preserve were never protected. They were measured. Like specimens. Like I measure storms."],
+  ['@',"I’m a scientist. I’ve spent my life measuring things. Is that all I am? Someone who looks at the world through glass?"],
+  {who:'@',t:"Be honest. I can take it.",choice:[
+   {t:"“You measure storms so people can get out of their way. That’s not the same.”",then:[
+    [N,"She sets the files down. Takes off her glasses. Rubs her eyes."],
+    ['@',"You’re right. Of course you’re right. I needed someone else to say it."]]},
+   {t:"“You stopped measuring me a while ago.”",then:[
+    [N,"She stares at you. Then she laughs, startled, and her eyes fill."],
+    ['@',"That’s true. I threw out the data. I didn’t want it to be data."]]}]}],
+ ['px_moon','The Dome',
+  [N,"Imre opens the great observatory dome to a clear night full of stars and lightning far away on the horizon, silent and violet. She has dragged a mattress up the ladder and is clearly embarrassed about it."],
+  ['@',"I did a great deal of research. Mostly theoretical. I’m very well read. I want to test my hypotheses."],
+  [N,"She unbuttons her lab coat with trembling fingers, then her blouse, then stops, cheeks blazing."],
+  ['@',"I’m… I’m extraordinarily nervous. That’s a data point. Write it down."],
+  [N,"You take the pen from her hand and set it aside. You unpin her hair, and it falls down her back in a dark rope, and you take her glasses off for her, gently, and she laughs a little shakily at how blurry you’ve become."],
+  [N,"Then there are no more hypotheses. There’s only the starlight on her skin, and her quick, surprised breaths, and the way she clutches at your shoulders and stops thinking for the first time in her life. Far away, the storm flickers, silent and violet, as if it’s watching."],
+  [N,"Afterward she lies on her back beside you, staring up at the stars through the open dome, her hand resting on your chest over your heart, measuring it out of pure habit."],
+  {who:'@',t:"I think the storms were trying to say something. I think I finally heard it. It sounded like your name.",choice:[
+   {t:"“That’s not very scientific.”",then:[
+    ['@',"No. It isn’t. Isn’t it wonderful?"],
+    [N,"She rolls over and kisses you, laughing, and doesn’t write any of it down."]]},
+   {t:"“What do they say now?”",then:[
+    [N,"She listens to the distant thunder for a long moment."],
+    ['@',"Stay."]]}]}],
+ ['px_moon','Indefinitely',
+  [N,"Imre packs the brass lens you gave her into a padded case and leaves the observatory keys with her assistant."],
+  ['@',"The storm charts are done. The clans know when to move. Someone else can watch the sky now."],
+  {who:'@',t:"I still haven’t written any of it down. My first unrecorded experiment. I’m very proud.",ifc:[3,0]},
+  {who:'@',t:"The storms still say stay. I listened every night. They haven’t changed their minds.",ifc:[3,1]},
+  {who:'@',t:"Hypothesis: I’m happier with you. I’d like to keep testing it. Indefinitely. Is that an acceptable research proposal?",choice:[
+   {t:"“Funding approved.”",then:[
+    [N,"She laughs, delighted, and kisses you."],
+    ['@',"Excellent. The research begins now. It’s going to take the rest of our lives."]]},
+   {t:"“I already know the result.”",then:[
+    ['@',"You can’t know the result before the experiment."],
+    [N,"She looks at you a long moment."],
+    ['@',"…But so do I."]]}]}]]);
+
+RS('oracle|fire',[
+ ['sun','Bribery',
+  [N,"Thunderer Mae is drumming at the edge of the storm-mesa, her gray-streaked hair whipping in the wind. You set down a new drum, its head stretched from the hide of a mesa bull, painted with lightning."],
+  ['@',"Hmph. Bribery."],
+  [N,"She strikes it once. The sound rolls out over the mesa like thunder. She closes her eyes."],
+  ['@',"…Oke would throw a feast. I’ll just… keep it."],
+  {who:'@',t:"You think a drum will make an old shaman soft on you, Outsider?",choice:[
+   {t:"“I think it’ll make you loud. I like you loud.”",then:[
+    [N,"She laughs, a huge rolling laugh, and strikes the drum again."],
+    ['@',"Loud! Ha! Forty years they’ve begged me to be quieter."]]},
+   {t:"“You’re not old. You’re seasoned.”",then:[
+    ['@',"Seasoned. Like jerky."],
+    [N,"But she’s blushing under her storm-paint, and she knows you can see it."]]}]}],
+ ['px_gale','Sung, Not Written',
+  [N,"A storm is building over the mesa. Mae drags you up to the high stones to watch it, both of you wrapped in her oiled cloak, rain beginning to fall."],
+  ['@',"The scholars want to write the storm-songs down. Put them in books. Cage them."],
+  [N,"She starts to sing. Low at first, then rising, her voice rough and enormous, and the storm seems to answer, lightning flickering in time."],
+  [N,"When she stops, she’s breathing hard. Her face is wet with rain. She’s very close."],
+  {who:'@',t:"Storm-songs are sung, not written. So I won’t write this down. Come here.",choice:[
+   {t:"Go to her.",then:[
+    [N,"She kisses you under the storm, her strong hands framing your face, her mouth hot against the cold rain. Thunder breaks overhead. She laughs into the kiss."],
+    ['@',"Forty years I’ve sung to the storms. First time one’s ever answered."]]},
+   {t:"“Sing it again first.”",then:[
+    [N,"She stares at you. Then she sings again, just for you, softer, and when she finishes she pulls you in by the front of your coat."]]}]}],
+ ['sun','Forty Years',
+  [N,"You bring her a fine beaded necklace of storm-agate. She holds it in her weathered hands and doesn’t put it on."],
+  ['@',"I gave everything to the storm-songs. Forty years. No husband, no children. Oke and I, guarding the old ways, two old fools on a mesa."],
+  ['@',"And now there’s a boy from outside the Song who makes my heart pound like a girl’s. It’s absurd. I’m absurd."],
+  {who:'@',t:"Tell me I’m absurd. Then I can stop.",choice:[
+   {t:"“You’re not absurd. You’re magnificent.”",then:[
+    [N,"She snorts. But she lets you fasten the necklace around her throat, and her pulse jumps under your fingers."],
+    ['@',"Magnificent. Ha. Say it again, so I can not believe you twice."]]},
+   {t:"“I’m not a boy, Mae.”",then:[
+    [N,"She looks at you, long and hard and measuring. Something in her gaze shifts."],
+    ['@',"No. You’re not, are you?"],
+    [N,"She puts the necklace on herself, slowly, holding your eyes."]]}]}],
+ ['px_gale','The Storm-Mesa',
+  [N,"The worst storm of the year breaks over the mesa. Mae takes you into her drum-house, a round hut of stone and hide, and bars the door. The thunder is so loud the walls shake."],
+  ['@',"In the old ways, a shaman takes a lover on the night of the great storm. To give the storm something to sing about."],
+  [N,"She unwraps her cloak, her storm-paint, her heavy beaded belt, and lets them fall, and stands before you in the firelight, strong and lined and fierce and utterly without shame."],
+  ['@',"Well? Don’t keep a storm waiting."],
+  [N,"She is nothing like a girl. She knows exactly what she wants and takes it, guiding your hands with her calloused ones, laughing low in her throat at your surprise. Her body moves like a storm-song, slow and building, and outside the thunder rolls in answer."],
+  [N,"The fire burns down to embers. The storm passes over the mesa, and still she doesn’t let you go."],
+  [N,"Afterward she lies on her side in the furs, watching you, her gray hair spread across the hide, the storm-agate necklace warm against her skin."],
+  {who:'@',t:"Forty years. I should have broken the old ways sooner.",choice:[
+   {t:"“The storm was worth waiting for.”",then:[
+    ['@',"Flatterer."],
+    [N,"She pulls you back to her, and the embers glow."]]},
+   {t:"“Don’t tell Oke.”",then:[
+    [N,"She howls with laughter, helpless, tears running down her face."],
+    ['@',"He’ll know. He’ll throw a feast. Gods help us."]]}]}],
+ ['sun','The Old Ways',
+  [N,"Mae hands her great storm-drum to Thistle, the young apprentice storm-singer, in front of the whole mesa. The girl’s face is stunned."],
+  ['@',"You sing better than I ever did. Don’t let anyone write it down. Ever."],
+  [N,"Oke is weeping openly. He’s already started building a fire for the feast."],
+  {who:'@',t:"You said the storm was worth waiting for. It still is. Every storm since.",ifc:[3,0]},
+  {who:'@',t:"Oke knew. Of course he knew. Look at this feast. I’ll never live it down.",ifc:[3,1]},
+  {who:'@',t:"I’ve guarded the old ways all my life. Now I’ll guard you. Will you have an old storm-shaman?",choice:[
+   {t:"“I’ll have a magnificent one.”",then:[
+    ['@',"Ha! That word again."],
+    [N,"She kisses you in front of the whole mesa, and Oke drums so loud they hear it in the valley."]]},
+   {t:"“Only if she sings for me.”",then:[
+    [N,"She grins, and sings, right there, and the sky answers with distant thunder."]]}]}]]);
+
+RS('magus|shadow',[
+ ['px_gale','Holy Ground',
+  [N,"Speaker Rann stands in the Tower’s shadow, at the place where her people’s holy grove once grew, before the Tower rose out of it. You give her a sapling in a clay pot, a young ironwood."],
+  ['@',"The Tower sits on our holy ground. You sit on my patience. Yet here we are."],
+  [N,"She studies the sapling for a long time. Her face does not change. Then she kneels and sets it down very gently, as though it might break."],
+  ['@',"Ironwood. It was the grove’s tree. How did you know?"],
+  {who:'@',t:"Speak carefully. My people say a gift reveals the giver.",choice:[
+   {t:"“I asked the elders what was lost here.”",then:[
+    [N,"Rann looks at you with something that is almost warmth."],
+    ['@',"You asked. No one asks. They only build."]]},
+   {t:"“I didn’t. It just seemed like something that should grow here.”",then:[
+    ['@',"Then the ground told you. The ground does not speak to many."],
+    [N,"She plants it with her own hands while you watch."]]}]}],
+ ['px_gale','Stoic',
+  [N,"Rann teaches you the meditation of her people, sitting cross-legged beneath the Tower in the dusk. You sit together in silence for an hour. Then two."],
+  [N,"When you open your eyes, she’s watching you. She has been for some time."],
+  ['@',"Stoic, they call me. They say I feel nothing. That I am stone."],
+  [N,"She reaches out and lays her palm flat on your chest, over your heart, the way her people greet the honored dead."],
+  {who:'@',t:"Tell me, Outsider. Does stone have a heartbeat?",choice:[
+   {t:"Put your hand over her heart in answer.",then:[
+    [N,"Her heart is hammering. Her calm face doesn’t change, but her breath does, sharp and shallow."],
+    ['@',"…You weren’t supposed to find that out."],
+    [N,"She leans in and kisses you, slow and deliberate as ritual."]]},
+   {t:"“Stone holds heat longer than anything.”",then:[
+    [N,"Something cracks in her composure. A smile, small and rare, like water in the desert."],
+    ['@',"That is true. It holds it a very long time."]]}]}],
+ ['px_gale','What Lies Beneath',
+  [N,"You bring her an old map, stolen from the Union archives, showing what lies under the Tower’s foundations. Rann studies it, and her hands begin to shake."],
+  ['@',"The grove is still there. Under the stone. They didn’t cut it. They built on top of it."],
+  ['@',"The trees are still alive. In the dark. For a hundred years. Waiting."],
+  [N,"Rann has never wept in front of anyone. She does now, silently, without moving, tears running down her stone face."],
+  {who:'@',t:"Why does this hurt more than if they had burned it?",choice:[
+   {t:"“Because now there’s hope. Hope hurts more than grief.”",then:[
+    ['@',"Yes."],
+    [N,"She folds the map carefully and holds it against her chest."],
+    ['@',"I had made peace with grief. I do not know how to make peace with this."]]},
+   {t:"Hold her, and say nothing.",then:[
+    [N,"She stiffens. Then, slowly, she lets herself lean against you, like a tree leaning into the wind."],
+    ['@',"Thank you for not speaking."]]}]}],
+ ['px_moon','The Grove Beneath',
+  [N,"Rann leads you down through a forgotten Union shaft, deep beneath the Tower, until the stone opens into a vast cavern. And there it is: the holy grove, pale ironwood trees still alive in the dark, glowing faintly with a light of their own."],
+  ['@',"No outsider has seen this. Not in a hundred years. Not ever."],
+  [N,"She unfastens her speaker’s robes in the soft glow, slowly, ritually, every movement deliberate. Beneath them she is lean and strong and marked with the faded tattoos of her people’s rites."],
+  ['@',"Stoic, they call me. Tonight they’d be wrong."],
+  [N,"She is not stone. She is all heat and slow fire, pulling you down onto the moss between the roots, her composure breaking piece by piece under your hands and your mouth until she is gasping, clinging, saying words in the old tongue that echo softly through the grove."],
+  [N,"The trees glow brighter. Whether it’s the Song or something older, you’ll never know."],
+  [N,"Afterward you lie tangled together among the pale roots, her cheek on your shoulder, her fingers tracing slow circles on your chest, the grove humming softly around you."],
+  {who:'@',t:"Our people believe a joining in the grove binds two souls forever. I did not tell you before. Are you angry?",choice:[
+   {t:"“Angry? I’m honored.”",then:[
+    [N,"She smiles, slow and unguarded, the smile she’s kept hidden all her life."],
+    ['@',"Then we are bound."]]},
+   {t:"“You don’t need a grove to bind me.”",then:[
+    [N,"She kisses you, softly, among the glowing roots."],
+    ['@',"No. But the grove likes to know."]]}]}],
+ ['px_gale','The Last Speaker',
+  [N,"Rann stands before the Tower Authority’s council with the stolen map, and lays it on their table."],
+  ['@',"You built on our holy ground. Our grove lives beneath you. You will open the way down, and my people will tend it, or I will tell every clan in the valley what you buried."],
+  [N,"They agree, of course. She has never lost a negotiation. Then she hands her speaker’s staff to her apprentice and walks out to you."],
+  {who:'@',t:"Bound, I said. I meant it. The grove remembers.",ifc:[3,0]},
+  {who:'@',t:"You were right. I didn’t need the grove. But I’m glad it knows.",ifc:[3,1]},
+  {who:'@',t:"My people’s ground is lost. Or it was. Now it’s found. And you are what I hold.",choice:[
+   {t:"“And you’re what I hold.”",then:[
+    [N,"Rann nods once, solemnly, as if accepting an oath."],
+    [N,"Then she takes your hand and walks beside you, and for the first time anyone can remember, she is smiling openly."]]},
+   {t:"“Let’s go see the grove again.”",then:[
+    ['@',"Later. We have all the time in the world now."],
+    [N,"She takes your arm, and does not let go."]]}]}]]);
+
+RS('magus|fire',[
+ ['lotusleaf','Unlucky',
+  [N,"Chimer Lyra is carving bone-chimes in her stall on the Ashura Front supply road. As you approach, a cart wheel snaps, a tent collapses, and a chicken escapes. She winces. You hold out a carving knife with a jade handle."],
+  ['@',"Careful! Everyone near me gets unlucky."],
+  [N,"You stay where you are. A crow lands on your shoulder. It doesn’t bite."],
+  ['@',"…You’re still here. Huh."],
+  {who:'@',t:"Why aren’t you running? Everyone runs.",choice:[
+   {t:"“I came from outside the Song. Maybe your luck doesn’t work on me.”",then:[
+    [N,"Lyra stares at you. Then, slowly, a hopeful grin spreads across her face."],
+    ['@',"That’s… that’s either the best or the worst thing anyone’s ever said."]]},
+   {t:"“A little bad luck’s worth it to meet you.”",then:[
+    [N,"She laughs, startled, and a whole shelf of chimes falls down. She laughs harder."],
+    ['@',"Oh, you’re going to regret that."]]}]}],
+ ['lotusleaf','The Luck Debt',
+  [N,"Lyra invites you into her cluttered workshop to show you how the chimes are made. As she explains, the lamp oil spills, a beam creaks, and a jar of bone dust tips over. She keeps going, flustered and talking faster and faster."],
+  ['@',"I was the luckiest child in the valley. Every coin flip, every dice game. Then I learned the luck was borrowed. Now it’s all coming due, at once."],
+  [N,"She trips over a stool. You catch her. The beam above you groans and does not fall."],
+  [N,"She stares up at you, wide-eyed, clutching your arms."],
+  {who:'@',t:"It didn’t fall. Why didn’t it fall?",choice:[
+   {t:"“Maybe you’re lucky with me.”",then:[
+    [N,"Her lips part. Then she kisses you, sudden and clumsy and wonderful, and the beam above you still doesn’t fall."],
+    ['@',"It didn’t fall! Do you know how long it’s been since nothing fell?"]]},
+   {t:"“Maybe it was waiting for you to be happy.”",then:[
+    [N,"Her eyes fill. She doesn’t let go of your arms."],
+    ['@',"That’s a stupid thing to say. Say it again."]]}]}],
+ ['lotusleaf','When It Comes Due',
+  [N,"You bring her a wind-chime of silver and bone, carved by someone else, the first one anyone has ever given her. She hangs it by the door and listens to it play, and her face crumples."],
+  ['@',"The debt’s coming. I can feel it. All the luck I ever borrowed. When it comes due all at once, it might kill me. Might kill anyone close to me."],
+  ['@',"You should go. Before it takes you too."],
+  {who:'@',t:"Please. Go. I mean it.",choice:[
+   {t:"“I’m not going anywhere.”",then:[
+    [N,"She shakes her head, crying and laughing at once."],
+    ['@',"You idiot. You beautiful, unlucky idiot."],
+    [N,"She grabs your collar and doesn’t let go."]]},
+   {t:"“Then we pay it together. Half each.”",then:[
+    ['@',"That’s not how luck works!"],
+    [Y,"Are you sure?"],
+    [N,"She opens her mouth to argue. Then closes it."],
+    ['@',"…No. Nobody’s ever tried."]]}]}],
+ ['moon','Happy',
+  [N,"Lyra’s workshop is lit by a hundred little candles. She’s hung every chime she’s ever made from the rafters, and they’re tinkling softly in the night breeze, a soft, endless music."],
+  ['@',"I thought, if the debt’s going to take me, I want to be happy first. Just once. Properly."],
+  [N,"She’s wearing nothing but a long linen shift, and she’s shaking. When she reaches for you, she knocks over a candle, and you both stamp it out, laughing, and then she’s in your arms."],
+  [N,"Things fall all night. A shelf. A pot. The bed frame, at one point, with a tremendous crack, and she laughs so hard she can’t breathe, and you pull her down onto the mattress on the floor and she stops laughing because your mouth is on her throat."],
+  [N,"The chimes sing above you. She arches against you, gasping your name, her fingers tangled in your hair, and nothing at all bad happens to either of you. Not one thing."],
+  [N,"At dawn she lies sprawled across your chest amid the wreckage of her bed, chimes still tinkling overhead, a feather from the burst pillow stuck in her hair."],
+  {who:'@',t:"My debt of misfortune was coming due. If it took me tonight, at least it took me happy. …It didn’t take me.",choice:[
+   {t:"“Maybe the debt’s paid.”",then:[
+    ['@',"Paid. With what?"],
+    [Y,"With this."],
+    [N,"She stares at you. Then she kisses you, slow and sure, as the sun comes up."]]},
+   {t:"“Lucky you.”",then:[
+    [N,"She bursts out laughing, and the last shelf falls with a crash, and neither of you cares."]]}]}],
+ ['lotusleaf','The Last Chime',
+  [N,"Lyra closes her stall on the supply road. For the first time in years, nothing breaks when she walks through the market. A coin falls at her feet, heads up. She picks it up, grinning."],
+  ['@',"I think I’m lucky now. Can you believe that? I think I’m actually lucky."],
+  {who:'@',t:"Paid, you said. With you. The best price I’ve ever paid for anything.",ifc:[3,0]},
+  {who:'@',t:"Lucky me. Every morning I wake up and say it. Lucky me.",ifc:[3,1]},
+  {who:'@',t:"Maybe the luck was never in the chimes. Maybe it was waiting for you. I’m coming with you. Is that all right?",choice:[
+   {t:"“I was hoping you’d ask.”",then:[
+    [N,"She throws her arms around you, and a bird flies over and drops a perfect feather at your feet."],
+    ['@',"See? Lucky."]]},
+   {t:"“Only if you bring the chimes.”",then:[
+    ['@',"All of them? That’s two hundred chimes."],
+    [Y,"All of them."],
+    [N,"She laughs and laughs and kisses you, and the chimes ring in the wind behind her."]]}]}]]);
 /* ---- 45_blood.js ---- */
 /* ============ Blood: hits spray, crits spray harder, kills leave a mark. Settings → Blood turns it off ============ */
 const bloodOn=()=>!(S&&S.settings&&S.settings.blood===false);
@@ -6167,6 +7295,399 @@ function bloodFx(u,frac,killed){if(!bloodOn()||!B||B.sim||RM())return;const el=d
 .bstain{position:absolute;width:22px;height:16px;pointer-events:none;z-index:2;opacity:.75;border-radius:50% 40% 55% 45%;background:radial-gradient(circle at 40% 45%,var(--c) 0 45%,transparent 46%),radial-gradient(circle at 75% 70%,var(--c) 0 18%,transparent 20%),radial-gradient(circle at 15% 80%,var(--c) 0 14%,transparent 16%);mix-blend-mode:multiply}
 .bkill{position:absolute;inset:0;pointer-events:none;z-index:40;background:radial-gradient(circle,transparent 40%,color-mix(in srgb,var(--c) 45%,transparent));animation:bkill .7s ease-out forwards}
 @keyframes bkill{0%{opacity:.9}100%{opacity:0}}`;document.head.appendChild(st)}
+/* ---- 45_romance_d.js ---- */
+/* Romance scenes: Kiri, Elder Tavi, Saffi Ninetail, Mira Ninetail, Needle, Alexandria */
+
+RS('siren|water',[
+ ['plumlantern','Stolen Goods',
+  [N,"The Lantern Festival crowds the river market. You reach for your purse to buy Kiri a gift, a string of glass river-pearls, and find your purse is gone. Kiri is standing behind you, jingling it."],
+  ['@',"For me? I usually have to steal nice things."],
+  [N,"She pays the vendor with your own coins, loops the pearls around her neck, and hands your purse back. It’s heavier than before."],
+  ['@',"I put a little extra in. Interest. Don’t look so shocked. I’m a professional, not a monster."],
+  {who:'@',t:"So, mark. What’s your game? Nobody’s nice to pickpockets.",choice:[
+   {t:"“My game is getting robbed by you again.”",then:[
+    [N,"She bursts out laughing, and then looks at you sideways, suspicious and pleased."],
+    ['@',"Careful. Say things like that and I’ll steal more than your purse."]]},
+   {t:"“You’re the one who added coins. What’s your game?”",then:[
+    ['@',"Me? I’m a terrible pickpocket. I keep giving things back."],
+    [N,"She winks, and is gone into the crowd before you can blink."]]}]}],
+ ['lantern_pavilion','Fast Hands',
+  [N,"Kiri drags you up onto a festival rooftop to watch the lanterns float down the river, a thousand little lights. She sits close, swinging her legs over the edge."],
+  ['@',"I’ll keep my hands to myself. …Mostly."],
+  [N,"Her fingers walk across the roof tiles and into your coat pocket. Then out. Then into your sleeve. Then, very lightly, along your wrist, your forearm, the back of your neck."],
+  [N,"You realize she’s not stealing anything. She’s just touching you, and pretending it’s work."],
+  {who:'@',t:"What? I’m checking for valuables. Purely professional.",choice:[
+   {t:"Catch her hand and hold it.",then:[
+    [N,"She freezes, caught for the first time in her life. Then she laughs, flushed, and laces her fingers through yours."],
+    ['@',"Nobody catches me. You know that? Nobody."],
+    [N,"She leans in and kisses you, quick and sweet, while the lanterns drift by."]]},
+   {t:"“Find anything valuable?”",then:[
+    ['@',"Yes."],
+    [N,"She looks at you, suddenly serious, and doesn’t say what."]]}]}],
+ ['plumlantern','The Ledger',
+  [N,"You bring her a little lockbox, iron-banded, with a key. She turns it over and over, puzzled, and then opens it. It’s empty."],
+  ['@',"I steal from the rich and give to the orphans on Mud Lane. I know, I know. Very noble. Very stupid. They’ll hang me for it someday."],
+  ['@',"I don’t keep anything. I can’t. If I kept something, I’d have to be scared of losing it."],
+  {who:'@',t:"So what am I supposed to put in a box?",choice:[
+   {t:"“Something you don’t have to steal.”",then:[
+    [N,"She stares at the empty box. Then she takes off the pearl necklace you gave her, and puts it inside, and locks it, and holds the key very tight."],
+    ['@',"My first thing. Oh, gods. I’m terrified."]]},
+   {t:"“Whatever you want to keep.”",then:[
+    [N,"She looks up at you, and doesn’t say anything for a long time."],
+    ['@',"You don’t fit in a box."]]}]}],
+ ['lantern_pavilion','Caught',
+  [N,"The festival ends. Kiri leads you to her hideout, a loft above a lantern-maker’s shop, full of paper lanterns and stolen pillows. She lights one lantern and closes the shutters."],
+  ['@',"Rule of the trade: never get caught. I’m breaking it."],
+  [N,"She undresses you with impossibly fast hands, laughing at how quickly she does it, your coat and shirt gone before you notice. Then she slows down, deliberately, and lets you undress her, one tie at a time, watching your face the whole time."],
+  ['@',"Slowly. I want to see what it feels like when somebody takes something from me and I let them."],
+  [N,"It feels, judging by the sound she makes, very good. She pulls you down into the nest of stolen pillows, her quick hands everywhere, her laughter turning breathless, then soft, then lost entirely."],
+  [N,"The lantern glows red and gold on her skin. Outside, the last festival drums fade. She holds on to you like the only thing she’s never wanted to let go of."],
+  [N,"Afterward she lies tucked against your side, idly picking the lock on your belt buckle and then locking it again, over and over, smiling."],
+  {who:'@',t:"You stole something from me, you know.",choice:[
+   {t:"“What?”",then:[
+    ['@',"Guess."],
+    [N,"She taps your chest, right over your heart, and then hers."]]},
+   {t:"“I’ll give it back.”",then:[
+    ['@',"Don’t you dare."],
+    [N,"She bites your earlobe and laughs."]]}]}],
+ ['plumlantern','Honest Work',
+  [N,"Kiri stands on Mud Lane with a purse of honest coin, the first she has ever earned, handing it to the orphans’ house matron."],
+  ['@',"I’ll find honest work. Or something close. Close counts, right?"],
+  {who:'@',t:"You asked what you stole. I’ve decided not to tell you. Steal it again, and you’ll find out.",ifc:[3,0]},
+  {who:'@',t:"You never gave it back. Good. Thief.",ifc:[3,1]},
+  {who:'@',t:"You stole something from me. Fair’s fair. I’m coming with you to get it back. Forever, probably. Is that allowed?",choice:[
+   {t:"“It’s allowed.”",then:[
+    [N,"She whoops, grabs your arm, and drags you off down Mud Lane."],
+    ['@',"Good! Because I wasn’t asking."]]},
+   {t:"“Only if you stop stealing my purse.”",then:[
+    ['@',"No promises."],
+    [N,"She’s already holding it. She hands it back, heavier than before."]]}]}]]);
+
+RS('ghast|water',[
+ ['lake','Who Brings Them',
+  [N,"Elder Tavi sits by the lake at dusk, as she always does, her gray hair braided with river-shells. You bring her a shawl of soft gray wool, woven by the lake-folk."],
+  ['@',"An old woman doesn’t need gifts, child."],
+  [N,"She wraps it around her shoulders anyway, and sighs, and the sigh is full of something you can’t name."],
+  ['@',"…But she remembers who brings them."],
+  {who:'@',t:"Why does an outsider waste his time on an old woman by a lake?",choice:[
+   {t:"“Because you know more about the Song than anyone alive.”",then:[
+    ['@',"Ah. So it’s lessons you want."],
+    [N,"She smiles, thin and wise. But she makes room for you on her bench."]]},
+   {t:"“I like the way you look at the water.”",then:[
+    [N,"She looks at you a long time, very still."],
+    ['@',"That’s not something people say to elders, child."],
+    [N,"She doesn’t tell you to stop saying it."]]}]}],
+ ['lake','The Whole Tune',
+  [N,"Tavi takes you out onto the lake in a reed boat at night. The water is black glass, full of stars. She talks about the Song, quietly, the way she always does."],
+  ['@',"The Song doesn’t keep a life one day after the next. It holds all of it at once, the way you hold a whole tune in your head. The beginning and the end. Every note."],
+  [N,"She trails her fingers in the water. Then she looks at you."],
+  ['@',"In the Song I am young, somewhere. I was very young once. And beautiful. People wrote me songs."],
+  {who:'@',t:"Do you think that’s foolish? An old woman remembering?",choice:[
+   {t:"“You’re still beautiful, Tavi.”",then:[
+    [N,"She laughs softly. But her hand finds yours on the boat’s edge, cool from the water, and stays."],
+    ['@',"You say that like you mean it. That is a dangerous thing to do to an old heart."]]},
+   {t:"“Sing me one of those songs.”",then:[
+    [N,"She hums, low and wavering, a love song older than the clans. Her voice cracks on the high notes. She doesn’t stop."],
+    [N,"When she finishes, she’s holding your hand. Neither of you noticed when it happened."]]}]}],
+ ['lake','The Storm-Song',
+  [N,"You bring her a bone flute, very old, from a lake-clan grave. She holds it, and her hands tremble."],
+  ['@',"I know a storm-song. The oldest one. It can call a storm that would drown an army. My mother taught it to me, and made me promise never to sing it."],
+  ['@',"I have carried it eighty years. It’s heavy, child. It sits on my chest at night like a stone. Every war, I’ve wondered if I should sing it, and end it."],
+  {who:'@',t:"What would you do, if you carried it?",choice:[
+   {t:"“I’d keep the promise. And let someone help me carry it.”",then:[
+    [N,"She stares at you. Then, very slowly, she rests her head against your shoulder, like a much younger woman."],
+    ['@',"No one has offered to carry it. Not in eighty years."]]},
+   {t:"“I’d want you to stop calling me child.”",then:[
+    [N,"She goes very still. Then she laughs, low and surprised, and her eyes are bright."],
+    ['@',"…Yes. I suppose I should, shouldn’t I."],
+    [N,"She says your name instead. It sounds new in her mouth."]]}]}],
+ ['moon','Something Softer',
+  [N,"Tavi’s house by the lake is small and old, smelling of river-reeds and dried herbs. She lights a single tallow candle, and sits on the edge of her bed, and slowly unbraids her long gray hair, shell by shell."],
+  ['@',"I am old. My body is old. You should know that before you decide anything."],
+  [N,"You sit beside her and help her with the last of the shells. Her hair falls loose down her back, long and silver in the candlelight. You run your fingers through it and she closes her eyes and breathes out, slow and shaky, like something long-held finally let go."],
+  ['@',"No one has touched my hair in forty years."],
+  [N,"She turns her face to yours. She kisses you very gently, like a question, and when you answer, she makes a soft sound in her throat that is not old at all."],
+  [N,"Everything is slow. Unhurried. Her hands are cool and wise and sure, and she laughs softly at your eagerness and teaches you patience, and the candle burns low, and she hums, under her breath, something softer than any storm."],
+  [N,"Afterward she lies beside you under the old quilts, her silver hair spread across the pillow, her hand resting on your chest. She’s smiling at the ceiling, as if she can hear the whole Song at once."],
+  {who:'@',t:"I promised never to sing the storm-song. I never promised not to hum something softer. Did you hear it?",choice:[
+   {t:"“I heard it. It was the most beautiful thing I’ve ever heard.”",then:[
+    [N,"She turns to look at you, and she is young, in the candlelight, somehow, young and laughing."],
+    ['@',"Then the Song has a new note. I wonder how it will sound in a hundred years."]]},
+   {t:"“Hum it again.”",then:[
+    [N,"She does. She hums it into your shoulder until you both fall asleep."]]}]}],
+ ['lake','Peace at Your Side',
+  [N,"Elder Tavi calls the lake-clans together at dawn. She plays the bone flute, a simple tune, and hands it to the youngest of the clan’s singers."],
+  ['@',"I carried a heavy thing for eighty years. I have set it down. You will carry only songs now, little ones. That’s enough for anyone."],
+  {who:'@',t:"I hummed it again. Every night. You’ve heard it every time.",ifc:[3,1]},
+  {who:'@',t:"A new note in the Song. I hear it every morning now, when I wake beside you.",ifc:[3,0]},
+  {who:'@',t:"I wanted peace for my people. I’ll settle for peace at your side. Will you take an old woman with you?",choice:[
+   {t:"“I’ll take Tavi.”",then:[
+    [N,"She laughs softly, and takes your arm, and walks beside you along the lakeshore."],
+    ['@',"Tavi. Yes. Just Tavi. That’s who I am now."]]},
+   {t:"“I’ll take you anywhere.”",then:[
+    ['@',"Anywhere is far. My knees are old."],
+    [Y,"Then we’ll walk slowly."],
+    [N,"She smiles, wide and young."],
+    ['@',"I’d like that."]]}]}]]);
+
+RS('fennec|fire',[
+ ['sun','Shiny',
+  [N,"Saffi Ninetail pounces on you from a hayloft in the fox-clan camp, nine red tails flaring. You both tumble into the straw, and you hold up a gift: a little silver bell on a red ribbon."],
+  ['@',"Ooh, shiny."],
+  [N,"She snatches it, rings it, and laughs. Her younger sister Mira peers down from the hayloft."],
+  ['@',"Mira, look! No, don’t look. It’s mine."],
+  {who:'@',t:"Why a bell? So you can always hear me coming?",choice:[
+   {t:"“So I know when you’re about to pounce.”",then:[
+    ['@',"Ha! As if I’d wear it then."],
+    [N,"She ties it around her wrist anyway, and jingles it at you."]]},
+   {t:"“So I can find you.”",then:[
+    [N,"She stops laughing, just for a second. Her tails go still."],
+    ['@',"…That’s sweet. Ugh. Don’t be sweet. I’m a fox."]]}]}],
+ ['bamboo','The Hunt',
+  [N,"Saffi drags you into the bamboo at moonrise to hunt rabbits fox-clan style: no weapons, just stalking and pouncing. She’s fantastic at it. You’re terrible."],
+  ['@',"You’re hopeless! Watch. Low. Quiet. Wait for it… now!"],
+  [N,"She pounces on you instead of the rabbit. You go down in the leaves together, her tails swishing around you both, her face right above yours, grinning."],
+  ['@',"I pounce on what I want. Hold still."],
+  {who:'@',t:"Well? Are you going to hold still?",choice:[
+   {t:"Hold still.",then:[
+    [N,"She leans down slowly, savoring it, and nips your lower lip. Then she kisses you, laughing, her tails wrapping around your legs."],
+    ['@',"Good prey. Very good."]]},
+   {t:"Flip her over.",then:[
+    [N,"She shrieks with laughter as you roll her into the leaves. Her eyes are bright and wild."],
+    ['@',"Oh! Oh, the prey bites back. I like that."],
+    [N,"She pulls you down and kisses you fiercely."]]}]}],
+ ['sun','The Elder Sister',
+  [N,"You bring Saffi a soft, wide scarf, warm enough for the deep winter. She holds it, and for once, she doesn’t laugh."],
+  ['@',"I’m the elder. Since our mother died, I’ve had to be the one who laughs. Who pounces. Who makes everything a game. So Mira wouldn’t be scared."],
+  ['@',"Sometimes I’m so tired of being the fun one. Is that terrible?"],
+  {who:'@',t:"Tell me it’s terrible. Then I can go back to laughing.",choice:[
+   {t:"“It’s not terrible. You can be tired with me.”",then:[
+    [N,"She leans her head against your chest, all nine tails curling around you, very quiet."],
+    ['@',"Just for a little while. Don’t tell Mira."]]},
+   {t:"“You don’t have to pounce on me to keep me.”",then:[
+    [N,"She stares at you. Her lip trembles. Then she laughs, wet and real."],
+    ['@',"You’re impossible. I hate it. Come here."]]}]}],
+ ['moon','Nine Tails',
+  [N,"Saffi leads you to her den in the hills, a hollow lined with soft furs and her collection of stolen shiny things: buttons, coins, bits of glass, the silver bell. She ties the curtain closed behind you."],
+  ['@',"I pounce on what I want. But tonight… I want you to catch me."],
+  [N,"She lets you undress her slowly, though it clearly takes all her patience, her tails twitching with every unfastened tie. When you finally pull her close, her skin is warm and her nine tails sweep around you both like a soft red cloak."],
+  [N,"She’s wild and playful, nipping and laughing and wrestling, and then suddenly not playful at all: her breath catching, her claws pricking your shoulders, her eyes huge and dark in the firelight."],
+  [N,"Her tails tighten around you. She says your name like she’s found something she didn’t know she was hunting for. The fire crackles low in the hollow, and the hills outside are very quiet."],
+  [N,"Afterward she curls around you, nose tucked into your neck, tails draped over you like a blanket, purring softly. Foxes don’t purr. She does."],
+  {who:'@',t:"Foxes don’t stay. You know that, right? It’s in our nature.",choice:[
+   {t:"“Then I’ll follow you wherever you go.”",then:[
+    [N,"She props herself up, startled. Then she grins."],
+    ['@',"Persistent prey. I might keep you."]]},
+   {t:"“You’re purring.”",then:[
+    ['@',"I am not!"],
+    [N,"She is. She hides her face in your chest and keeps doing it."]]}]}],
+ ['sun','The Exception',
+  [N,"Saffi stands in the fox-clan camp in front of her sister and the clan elders, the silver bell on her wrist."],
+  ['@',"Foxes don’t stay. I’m making an exception. Mira will sulk."],
+  [N,"Mira, in fact, is sulking. But she hugs her sister fiercely, and whispers something in her ear that makes Saffi laugh."],
+  {who:'@',t:"You said you’d follow me anywhere. So I’ve decided where to go. Wherever you’re going.",ifc:[3,0]},
+  {who:'@',t:"I don’t purr. You never heard me purr. Anyway, I’m coming with you.",ifc:[3,1]},
+  {who:'@',t:"Well? Are you going to stand there, or are you going to let me pounce on you forever?",choice:[
+   {t:"“Pounce.”",then:[
+    [N,"She does, laughing, and the whole fox-clan whoops."],
+    ['@',"Mine! Mira, look! No, don’t look!"]]},
+   {t:"“I’ll stand right here. You come to me.”",then:[
+    [N,"She tilts her head, grins, and walks slowly to you, tails swaying."],
+    ['@',"Look at that. I’m being patient. You’ve ruined me."]]}]}]]);
+
+RS('fennec|water',[
+ ['lake','Every Trail',
+  [N,"Mira Ninetail sits on the riverbank drawing trail maps in the mud with a stick, whispering the names of places only the oldest clans remember. You give her a leather-bound journal and a stick of charcoal."],
+  ['@',"I remember every trail the clans ever walked. I’ll remember this one too."],
+  [N,"She opens the journal and runs her fingers over the blank pages, reverently, her nine silver-blue tails curled around her feet."],
+  ['@',"Saffi says I spend too much time remembering. She says I should live."],
+  {who:'@',t:"What do you think?",choice:[
+   {t:"“Remembering is living. It’s just quieter.”",then:[
+    [N,"Mira looks up at you, surprised, and something warm and shy blooms in her face."],
+    ['@',"Nobody’s ever said that. Not ever."]]},
+   {t:"“I think you should draw me a trail.”",then:[
+    [N,"She smiles, slow, and draws a winding line on the first page, ending at a little sketch of you."],
+    ['@',"There. The newest trail."]]}]}],
+ ['lake','Saffi Is Always First',
+  [N,"Mira takes you along an old forgotten trail, through a river valley the clans abandoned a hundred years ago. She knows every stone. She walks beside you, close enough that her tails brush your legs."],
+  ['@',"Saffi’s always first. First to laugh. First to pounce. First to everything."],
+  [N,"She stops at a ruined waystone, half-sunk in the river, and turns to face you. She’s blushing, but her eyes are steady."],
+  ['@',"Not this time."],
+  {who:'@',t:"…I mean. If you want. I could be first. To this.",choice:[
+   {t:"Kiss her.",then:[
+    [N,"She’s very still at first, a fox frozen in the grass. Then she melts against you, her tails curling around your legs, and kisses you back, soft and serious and completely sure."],
+    ['@',"I’ll remember that one. Forever."]]},
+   {t:"Take her hand and let her decide.",then:[
+    [N,"She looks at your hand in hers. Then she stands on her toes and kisses you, quick and shy, and runs ahead, laughing, her tails flying."],
+    ['@',"I was first! I was first!"]]}]}],
+ ['lake','What She Remembers',
+  [N,"You bring Mira a lamp of carved horn, so she can read her maps at night. She lights it, and the soft glow shows her face, and she’s been crying."],
+  ['@',"I remember everything. Every trail. Every death. I remember our mother’s last words exactly. I remember the smell of the fire. I can’t forget anything."],
+  ['@',"Saffi laughs so she won’t remember. I remember so she doesn’t have to."],
+  {who:'@',t:"Is it strange? To want to forget one thing? Just one?",choice:[
+   {t:"“Then let’s make new memories to put on top.”",then:[
+    [N,"She stares at you. Then she wipes her eyes and opens her journal to a fresh page."],
+    ['@',"New ones. Yes. Starting now."]]},
+   {t:"“Remember this instead.” Hold her.",then:[
+    [N,"She folds into your arms, tails and all, and shakes for a long while. Then she goes quiet."],
+    ['@',"I’m remembering. It’s a good one."]]}]}],
+ ['moon','The Newest Trail',
+  [N,"Mira leads you to the oldest trail of all, at night: a path up to a hilltop where the first clans once camped under the stars. Fireflies drift through the long grass. She spreads her cloak on the soft ground."],
+  ['@',"No one’s walked this trail in three hundred years. I wanted it to be ours."],
+  [N,"She undresses slowly, shyly, folding each piece of clothing neatly, the way she does everything, and then she stands before you in the firefly light, trembling, her silver-blue tails curling nervously around her ankles."],
+  ['@',"I want to remember all of it. Every second. Go slowly. Please."],
+  [N,"You go slowly. You learn her the way she learns trails: every curve, every place that makes her breath catch, every soft sound. Her tails sweep around you, and her careful hands grow bold, and she whispers your name against your throat as if committing it to memory."],
+  [N,"The fireflies drift. The stars turn. She holds you so tightly, and loses herself so completely, that for once she forgets to remember anything at all."],
+  [N,"Afterward she lies curled against you, her tails wrapped over you both, her journal open on her knee. She’s drawing the hill, the stars, the fireflies, and a very small sketch of you sleeping."],
+  {who:'@',t:"I’ll remember every second of this. Is that all right? Even the embarrassing bits?",choice:[
+   {t:"“Especially the embarrassing bits.”",then:[
+    [N,"She laughs, bright and happy, and hides her face in your chest."],
+    ['@',"Then I’ll write them all down. In detail."]]},
+   {t:"“Remember the best part, then.”",then:[
+    ['@',"Which part was the best?"],
+    [Y,"Now. This part."],
+    [N,"She stops drawing, and just looks at you, and smiles."]]}]}],
+ ['lake','Where You’re Going',
+  [N,"Mira hands her trail-maps to the clan archivist, every page, every trail she ever walked. All except one journal, which she keeps."],
+  ['@',"The clans have the maps now. I don’t have to carry them anymore. But this one’s mine."],
+  [N,"Saffi hugs her, tails tangled, and pretends not to cry."],
+  {who:'@',t:"I wrote down all the embarrassing bits. Every one. It’s a very long book.",ifc:[3,0]},
+  {who:'@',t:"Now is the best part. You said so. It still is.",ifc:[3,1]},
+  {who:'@',t:"Every trail I remember leads somewhere. I’d like the next one to lead wherever you’re going.",choice:[
+   {t:"“Then let’s make a trail no one’s walked.”",then:[
+    [N,"She grins, her tails swishing."],
+    ['@',"The newest trail. I’ll remember all of it."]]},
+   {t:"“Lead the way. You know them all.”",then:[
+    ['@',"Not this one. This one we find together."],
+    [N,"She takes your hand and walks beside you, not ahead."]]}]}]]);
+
+RS('reaper|shadow',[
+ ['bamboo','A Professional Courtesy',
+  [N,"Needle of the House of Quiet Knives waits at your camp, sitting politely on a log, sipping tea she made with your water. You give her a small leather case, finely tooled. Inside: a set of sewing needles of blue steel."],
+  ['@',"My contract has your name on it, and you bring me gifts anyway. Interesting."],
+  [N,"She holds one up to the firelight. A thin, sharp, perfect thing."],
+  ['@',"These are very fine. You do know I could kill you with them."],
+  {who:'@',t:"Is this a test, or a courtship? I like to know which, before I begin.",choice:[
+   {t:"“A courtship.”",then:[
+    ['@',"How unprofessional."],
+    [N,"She tucks the case into her sleeve, next to her knives. Then she pours you a cup of your own tea."],
+    ['@',"Sit. Let’s talk first. I always prefer to talk first."]]},
+   {t:"“A professional courtesy.”",then:[
+    [N,"She smiles, faint and genuine."],
+    ['@',"Then I’ll return it. Professionally."]]}]}],
+ ['moon','Talk First',
+  [N,"Needle visits you at night, as she has several times now. She always knocks. She always brings tea. Tonight she sits closer than usual, her black sleeves brushing your arm."],
+  ['@',"I always talk first. It’s more civilized. You learn so much about a person before you have to kill them."],
+  ['@',"I’ve learned a great deal about you. I find I’m in no hurry."],
+  [N,"She sets down her teacup. Her gloved fingers rest on your wrist, over your pulse, the way she’d find a vein."],
+  {who:'@',t:"Shall I keep talking? Or would you prefer something else?",choice:[
+   {t:"“Something else.”",then:[
+    [N,"She removes one glove, finger by finger, slowly, and touches your cheek with her bare hand. It’s cool and very soft."],
+    [N,"Then she kisses you, politely, precisely, and it isn’t polite at all."],
+    ['@',"I’ve never done that before a fight. Or after."]]},
+   {t:"“Keep talking. I like your voice.”",then:[
+    [N,"She tilts her head, studying you, and something in her careful face softens."],
+    ['@',"No one has ever liked my voice. They usually hear it just before they die."]]}]}],
+ ['bamboo','Contract Failed',
+  [N,"You bring her a cup of fine porcelain, painted with a single plum blossom. She turns it in her hands and goes very quiet."],
+  ['@',"I failed my contract on you. My first failure, ever. The House will send someone for me soon. Not for you. For me."],
+  ['@',"I don’t mind dying. I mind that I never chose anything. The House chose my name, my knives, my targets. I never chose a single thing in my life."],
+  {who:'@',t:"Except you. I think I chose you. Is that… am I allowed?",choice:[
+   {t:"“You’re allowed anything you want, Needle.”",then:[
+    [N,"She sets down the cup very carefully, and lets out a long, slow breath."],
+    ['@',"Anything. What a frightening word."]]},
+   {t:"“If the House comes for you, they’ll have to come through me.”",then:[
+    [N,"She looks up, startled. Then, for the first time, she laughs, a real laugh, low and astonished."],
+    ['@',"That’s very sweet. And very foolish. I’ll make sure they don’t get the chance."]]}]}],
+ ['moon','Disarmed',
+  [N,"Needle comes to you at midnight, without tea. She closes the door, locks it, and turns to face you. She is perfectly calm, and her hands are shaking."],
+  ['@',"I want to show you something no one has ever seen."],
+  [N,"She begins to undress. Not her clothes, at first. Her knives. One by one she draws them from hidden sheaths in her sleeves, her boots, her collar, her belt, the small of her back, and lays them on the table in a neat row. Twelve of them. Thirteen. Fourteen."],
+  ['@',"I’ve never been unarmed in front of anyone. Not since I was a child. Not even asleep."],
+  [N,"Then her black silks, slowly, folding each one, until she stands before you with nothing at all to hide behind, and she lifts her chin, pale and fierce and terrified."],
+  [N,"You go to her. She flinches at your first touch, the reflex of a lifetime, and then she doesn’t. Her careful composure comes apart a breath at a time under your hands. She doesn’t talk first. She doesn’t talk at all. She only clings to you, and breathes, and makes small, astonished sounds against your shoulder."],
+  [N,"Afterward she lies curled against you in the dark, very still, the knives gleaming forgotten on the table. Her hand rests over your heart."],
+  {who:'@',t:"I always talk first. Tonight I didn’t want to talk at all. I don’t know who I am now.",choice:[
+   {t:"“Someone who chose.”",then:[
+    [N,"She’s quiet for a long time. Then she presses her lips to your chest, right over your heart, where she would have put a blade."],
+    ['@',"Yes. I chose."]]},
+   {t:"“Talk now. I want to hear you.”",then:[
+    [N,"She talks, softly, all night: about the House, about her childhood, about the first time she held a knife, about you. You fall asleep to her voice."]]}]}],
+ ['bamboo','The Torn Contract',
+  [N,"Needle hands you a scroll: a contract, sealed in black wax, with your name on it. Then she tears it in half, in front of you, and lets the pieces drift into the fire."],
+  ['@',"I’ve torn up the contract. The House of Quiet Knives will send someone for us both now."],
+  [N,"She doesn’t look afraid. She looks, for the first time since you’ve known her, completely free."],
+  {who:'@',t:"Someone who chose. I keep choosing. It’s become a habit.",ifc:[3,0]},
+  {who:'@',t:"I talked all night, and you listened. No one has ever listened to me. Not once.",ifc:[3,1]},
+  {who:'@',t:"Let them come. I’ll be beside you. Is that all right? I like to ask first. It’s more professional.",choice:[
+   {t:"“It’s more than all right.”",then:[
+    [N,"She smiles, small and real, and takes your hand."],
+    ['@',"Then let’s go. I’ll make the tea."]]},
+   {t:"“Stop being professional. Just come.”",then:[
+    ['@',"…That’s very difficult for me."],
+    [N,"But she steps close, and kisses you, without asking."]]}]}]]);
+
+RS('spellblade|nature',[
+ ['bamboo','The Cranes',
+  [N,"On the wild terrace above the Jade Summit, cranes gather around Alexandria as she reads, cat-eye glasses perched on her nose, the folds of her red dragon robe spilling over the stone. You give her a carved jade crane, small enough to fit in her palm."],
+  ['@',"The cranes like you. They don’t like anyone."],
+  [N,"She turns it over in her long brown fingers, smiling faintly, and pushes her glasses up with one knuckle."],
+  ['@',"…I suppose I’ll keep this."],
+  {who:'@',t:"Do you always bring gifts to women who are a hundred and fifty years old?",choice:[
+   {t:"“Only the ones the cranes like.”",then:[
+    [N,"She laughs, rich and low, and a crane steps over and nudges your hand."],
+    ['@',"See? Traitor bird. Fine. Sit."]]},
+   {t:"“You don’t look a day over a hundred.”",then:[
+    [N,"She peers at you over the top of her glasses, one eyebrow arched."],
+    ['@',"Flatterer. Elves can tell, you know. It works anyway."]]}]}],
+ ['bamboo','Plants Lean Toward Her',
+  [N,"Alexandria walks with you through her terrace gardens at dusk. Wherever she steps, flowers turn their heads to follow her, and the vines reach out toward her hands."],
+  ['@',"They’ve always done that. Since I was a child. My son Carter says it’s vanity. My daughter Josie says it’s magic. I think they’re just lonely."],
+  [N,"She stops beneath a flowering plum tree. Blossoms drift down into her dark curls. She takes off her glasses, folds them, and looks at you without them, her eyes very dark and very close."],
+  ['@',"Now I can’t see you properly. You’re just a lovely blur. That makes this easier."],
+  {who:'@',t:"Come closer, so I can see you.",choice:[
+   {t:"Step close.",then:[
+    [N,"She cups your face in her hands, studying you at a kiss’s distance, and then closes the distance herself, slow and warm and unhurried, a hundred and fifty years of patience in it."],
+    ['@',"There. Now I can see you."]]},
+   {t:"“The plants aren’t lonely anymore, are they?”",then:[
+    [N,"She laughs softly. A vine curls around your wrist, and hers, binding them gently together."],
+    ['@',"No. Neither am I."]]}]}],
+ ['bamboo','A Hundred and Fifty Years',
+  [N,"You bring her a pressed flower in a frame of glass: a plain mountain daisy from the terrace. She looks at it, and her eyes fill behind her glasses."],
+  ['@',"I have buried most of what I loved. Friends. Lovers. A cat I adored for thirty years. Elves live too long."],
+  ['@',"You’ll die someday, too, and I’ll still be here, tending cranes, remembering you. That’s why I never let anyone close."],
+  {who:'@',t:"Tell me it’s worth it. You’ll be gone, and I’ll be left with a pressed flower.",choice:[
+   {t:"“It’s worth it. Every second.”",then:[
+    [N,"She takes off her glasses and wipes her eyes, laughing at herself."],
+    ['@',"Every second. You sound like my Josie. She’s the romantic one in the family."]]},
+   {t:"“Then don’t press me. Keep me growing.”",then:[
+    [N,"She stares at you. Then she laughs, wet and real, and touches your cheek."],
+    ['@',"Growing. Oh, that’s good. That’s very good."]]}]}],
+ ['moon','Under the Plum Tree',
+  [N,"Alexandria’s terrace at midnight, the cranes asleep on one leg in the reeds, the moon huge over the mountains. She has spread a silk blanket beneath the plum tree, and lit three lanterns."],
+  ['@',"A hundred and fifty years, and I’ve buried most of what I loved. Stay until morning anyway."],
+  [N,"She takes off her glasses and sets them on the grass. Then she unknots the sash of her red dragon robe, slowly, and lets it slide from her shoulders, and the moonlight finds the warm brown of her skin, and her dark curls tumble loose down her back."],
+  [N,"She draws you down onto the silk. The flowers in the garden turn toward you both. Petals drift down onto her bare shoulders, your hands, her throat. She’s laughing softly, and then not laughing, her breath going deep and slow, her long fingers tangling in your hair."],
+  [N,"There is no hurry in her. A century and a half of patience, and she uses every bit of it, unhurried and devastating, until the lanterns gutter and the cranes stir in their sleep and the plum blossoms fall like snow."],
+  [N,"Dawn finds you both beneath the tree, wrapped in her red robe, petals in her hair and in yours. A crane is standing over you, staring, deeply offended."],
+  {who:'@',t:"Carter and Josie will tease me for a century about this. They’ll know. They always know.",choice:[
+   {t:"“Let them.”",then:[
+    ['@',"Let them. Yes."],
+    [N,"She shoos the crane away and pulls you back under the robe."]]},
+   {t:"“It was worth a century of teasing.”",then:[
+    [N,"She pushes her glasses back on, so she can see you properly, and smiles."],
+    ['@',"A century? Two at least."]]}]}],
+ ['bamboo','The Cranes Come Too',
+  [N,"Alexandria leaves her terrace in the hands of a young keeper she has trained for years. The cranes rise up all at once, a great white cloud, circling over her head."],
+  ['@',"They’ll follow me. They always do. I hope you don’t mind cranes."],
+  {who:'@',t:"Carter has already started teasing. You told me to let him. I am. It’s glorious.",ifc:[3,0]},
+  {who:'@',t:"Two centuries of teasing, at least. I’ve decided I don’t mind a bit.",ifc:[3,1]},
+  {who:'@',t:"Carter and Josie will tease me for a century. Let them. Where you go, the cranes and I go too. Is that all right?",choice:[
+   {t:"“I wouldn’t have it any other way.”",then:[
+    [N,"She pushes up her glasses, smiles, and takes your hand. Overhead, the cranes call, and follow."]]},
+   {t:"“Even the offended one?”",then:[
+    ['@',"Especially the offended one. He’s my favorite."],
+    [N,"She laughs, and the crane in question lands on your shoulder, and glares."]]}]}]]);
 /* ---- 50_music.js ---- */
 /* ============ Music: Sonata's own synthesized score, ported by art/port_music.py (edit Sonata's music.js, then re-run it) ============
    Each act plays its age's score in the Ashura valley (Act V on the Halo Ring); battles and bosses change the cue.
@@ -6646,7 +8167,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='8d0a77f6a9',OFF_N=118;
+const OFF_VER='01bfa9466d',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
