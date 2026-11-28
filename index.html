@@ -8370,7 +8370,7 @@ KD('grizzlord',{s:[{name:'Maul',mult:3.4,scale:'hp'},{name:'Hibernate',cd:4,targ
   {name:'Earthshaker Roar',cd:5,target:'allEnemies',mult:3.0,scale:'hp',eff:[stun(25),ad(40)]}],
  e1:{fire:[burn(30)],water:[slow(30)],nature:[stun(20)],light:[stun(20)],shadow:[dd(25)]},
  p:{els:['nature'],name:'Thick Fur',pv:{type:'endure',val:25}}});
-KD('harpy',{s:[{name:'Rake',mult:2.8,scale:'spd',hits:2},{name:'Gale Dive',cd:3,target:'enemy',mult:4.0,scale:'spd',self:[bu(15)]}],
+KD('harpy',{s:[{name:'Rake',mult:2.8,scale:'spd',hits:2},{name:'Gale Dive',cd:3,target:'enemy',mult:4.0,scale:'spd',self:[bu(20)]}],
  e1:{fire:[burn(25)],water:[ab(30,10)],nature:[slow(25)],light:[ab(30,10)],shadow:[mark(30)]},twice:'Twin Talons'});
 KD('golemite',{s:[{name:'Stone Fist',mult:3.4,scale:'def'},{name:'Bulwark',cd:4,target:'self',eff:[guard(2),shield(20)]},
   {name:'Seismic Slam',cd:5,target:'allEnemies',mult:3.4,scale:'def',eff:[dd(40),slow(40)]}],
@@ -8537,7 +8537,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='7fa94257f6',OFF_N=118;
+const OFF_VER='ea1ee2ef35',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
