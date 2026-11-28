@@ -6110,6 +6110,7 @@ function personRow(k){const [fk,el]=k.split('|'),way=wayOf(k),st=ST(),dead=isDea
   else if(way==='stake')status=st.table&&st.table.k===k?`<span class="small plus">At the Dice Hall’s high table now</span>`:`<span class="muted small">Plays for high stakes at the Dice Hall, some nights</span>`;
   else if(way==='story'||way==='kin')status=`<span class="muted small">Joins you in ${esc(JOIN_AT[k]||'the story')}</span>`;
   if(way==='romance'&&typeof romMomentsBtn==='function')acts+=romMomentsBtn(k);
+  if(way==='stake'&&typeof stkTalkBtn==='function')acts+=stkTalkBtn(k);
   if(way==='stake'&&!dead&&!joined&&st.table&&st.table.k===k)acts+=`<button class="btn sm gold" onclick="openStake()">🎲 Sit down</button>`;
   if(canKill(k))acts+=`<button class="btn sm danger" onclick="killArm(this,'${k}')">☠ Kill</button>`;
   const wi={romance:'💞',stake:'🎲',story:'📜',kin:'🎵'}[way]||'';
@@ -7688,6 +7689,579 @@ RS('spellblade|nature',[
    {t:"“Even the offended one?”",then:[
     ['@',"Especially the offended one. He’s my favorite."],
     [N,"She laughs, and the crane in question lands on your shoulder, and glares."]]}]}]]);
+/* ---- 47_stake_scenes.js ---- */
+/* ============ The high table: who they are (2026-11-28) ============
+   Each of the 13 stake players gets their own table talk, so you learn who they are before you win them:
+   · meet: the first time you sit at their table (an A/B choice);
+   · again: the second time (an A/B choice);
+   · later visits: one line of table talk in the stake note;
+   · win: why they follow you (remembers your first choice), then they join;
+   · lose: they take the pot, and you learn a little more.
+   Story → People of the valley → 🎲 Table talk replays what you've seen. Scenes are in 48_stake_scenes_*.js. */
+const STX={};
+function stkFix(L,k,tag){if(Array.isArray(L))return L.map((x,i)=>i===0&&x==='@'?k:x);const o={...L};if(o.who==='@')o.who=k;
+  if(o.ifc){const [t,i]=o.ifc;o.if=()=>ST().ch[`stk|${k}|${t}`]===i;delete o.ifc}
+  if(o.choice){o.id=`stk|${k}|${tag}`;o.choice=o.choice.map(c=>({...c,then:(c.then||[]).map(x=>stkFix(x,k,tag))}))}return o}
+function SX(k,d){STX[k]=d}
+const stkLines=(k,tag)=>{const L=(STX[k][tag]||[]).map(x=>stkFix(x,k,tag));
+  /* the high table's oldest rule: whoever loses the last throw signs their life to the winner */
+  if(tag==='meet')L.splice(1,0,[SK.CHI,`The high table has one rule older than this hall, ${kname(k)}. Lose the last throw, and you sign your life to the winner. The gems are just the ante.`],[k,'I know the rule. I wouldn’t be sitting here if I didn’t.']);
+  if(tag==='again')L.splice(0,0,[N,`Chi lays the high-table book beside the dice: every name ever lost to this table, in the loser’s own hand. ${kname(k)} looks at it, and away.`]);
+  if(tag==='win')L.splice(1,0,[N,`Chi opens the high-table book. ${kname(k)} takes the pen, and signs: a name freely given, a life bound to yours.`]);
+  return L};
+function stkPlay(k,tag,done,replay){const d=STX[k];if(!d||!d[tag])return done&&done();
+  const T={meet:'the high table',again:'a second hand',win:'paid in full',lose:'the house takes it'}[tag];
+  playScene(stkLines(k,tag),{bg:d.bg||'lantern_pavilion',title:`🎲 ${kname(k)} · ${T}`,replay:!!replay,done:()=>{const st=ST();st.stks=st.stks||{};(st.stks[k]=st.stks[k]||{})[tag]=1;persist();done&&done()}})}
+/* sitting down: the first two times, a scene; after that, table talk in the stake note */
+{const base=openStake;openStake=function(){const t=ST().table;if(!t||!STX[t.k])return base();const st=ST(),k=t.k;st.stks=st.stks||{};const seen=st.stks[k]||{};
+  const tag=!seen.meet?'meet':!seen.again?'again':null;if(!tag)return base();closeAll();stkPlay(k,tag,()=>base())}}
+{const base=duelPrep;duelPrep=function(){let h=base();if(!(DUELQ&&DUELQ.stake&&STX[DUELQ.stake]))return h;const k=DUELQ.stake,d=STX[k],st=ST();
+  const idle=d.idle||[];if(!idle.length)return h;st.stkIdle=(st.stkIdle||0)+1;const line=idle[st.stkIdle%idle.length];
+  return h.replace('<p class="small stakenote">',`<p class="small stakeq"><i>“${esc(line)}”</i> · ${esc(kname(k))}</p><p class="small stakenote">`)}}
+/* after the duel: the winner's scene or the loser's */
+{const base=duelOver;duelOver=function(){const stake=D&&D.info&&D.info.stake;base();if(stake&&STX[stake])ST().stkPend={k:stake,won:!!D.won}}}
+{const base=endBattle;endBattle=function(){base();const st=S&&ST();const p=st&&st.stkPend;if(!p)return;st.stkPend=null;persist();setTimeout(()=>stkPlay(p.k,p.won?'win':'lose',()=>refresh()),250)}}
+/* replay from the People list */
+function stkTalkBtn(k){const s=(ST().stks||{})[k];return STX[k]&&s&&Object.keys(s).length?`<button class="btn sm" onclick="openTableTalk('${k}')">🎲 Table talk</button>`:''}
+function openTableTalk(k){openModal(()=>{const s=(ST().stks||{})[k]||{};const rows=[['meet','The first hand'],['again','A second hand'],['win','Paid in full'],['lose','The house takes it']].filter(([t])=>s[t]);
+  return `<h3>🎲 ${esc(kname(k))}</h3><p class="muted small" style="margin-top:-4px">What passed between you at the high table. It replays as you chose.</p>
+   <div style="display:flex;flex-direction:column;gap:8px">${rows.map(([t,n])=>`<button class="btn" style="text-align:left" onclick="closeAll();stkPlay('${k}','${t}',()=>refresh(),true)">${n}</button>`).join('')}</div>
+   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Close</button></div>`})}
+{const st=document.createElement('style');st.textContent=`html body .stakeq{margin:0 0 4px;color:#e6cfa0}`;document.body.appendChild(st)}
+/* ---- 48_stake_scenes_a.js ---- */
+/* High-table scenes: Uriah, Chief Warden Saal, Elder Jin, Old Thunder, Sergeant Halloway, Baron Krell, Tallyman Grieve.
+   Each carries one side of gambling: what it gives them, and what it costs. */
+
+SX('archon|shadow',{bg:'lantern_pavilion',idle:["Roll. I am told to roll, so I roll.","The dice don’t care about rank. That is the only thing I like about them.","My hand is steady. My stomach isn’t. Ignore my stomach."],
+ meet:[
+  [N,"Uriah sits at the high table in full Legion armor, helm under one arm, as if the Dice Hall were a court-martial. Chi deals him in and he stares at the cards like orders he can’t read."],
+  [N,"On the felt beside his gems lies his commission pin, the silver wing of a Legion lieutenant. He means to lose it, or keep it, by the dice."],
+  ['@',"I have never placed a wager in my life. Everything I have done was decided above me. The river crossing. The levies. All of it written down before I arrived."],
+  ['@',"Here, nobody decides for me. The dice fall, and whatever happens is mine. It is… terrifying. I can’t stop coming back."],
+  [N,"His hand trembles as he pushes his stake forward. Then, for one moment, when the dice leave his fingers, his whole face goes still and almost peaceful."],
+  {who:'@',t:"Tell me honestly. Is this madness, or is this what choosing feels like?",choice:[
+   {t:"“That’s what choosing feels like. It’s supposed to scare you.”",then:[
+    ['@',"Supposed to. Then the fear is correct. I find that very comforting."],
+    [N,"He loses the hand. He laughs, short and startled, like a man hearing his own voice for the first time."]]},
+   {t:"“It’s madness. You’re handing your choices to dice instead of orders.”",then:[
+    [N,"He goes rigid. Then his shoulders drop."],
+    ['@',"…Yes. I traded one master for another. How efficient of me."]]}]}],
+ again:[
+  [N,"Uriah again. He has lost the helm somewhere. His stack of gems is smaller than last time."],
+  ['@',"I was ahead, after you left. Far ahead. I should have stopped. I knew I should have stopped. I could feel the exact moment."],
+  ['@',"And I kept going, because stopping was also a choice, and I wanted the dice to make it."],
+  {who:'@',t:"How do men walk away from a winning table?",choice:[
+   {t:"“They decide the win is enough before they sit down.”",then:[
+    ['@',"Before. A plan. An order I give myself."],
+    [N,"He writes a number on the back of a Legion requisition slip and tucks it under his gems."]]},
+   {t:"“Most don’t. That’s why the house always wins.”",then:[
+    [N,"Across the room, Chi raises his cup to you both, grinning."],
+    ['@',"Then I am most men. I had hoped to be something better."]]}]}],
+ win:[
+  [N,"The last die settles. Uriah stares at it a long time, then slides his stake across the felt to you."],
+  ['@',"Lost. All of it. And I chose every throw myself."],
+  {who:'@',t:"Strange. It doesn’t feel like defeat. It feels like I finally signed my own name to something.",ifc:['meet',0]},
+  {who:'@',t:"You told me I’d traded one master for another. You were right. I would rather follow someone I chose.",ifc:['meet',1]},
+  {who:'@',t:"Will you have a soldier who has stopped waiting to be told what to do?",choice:[
+   {t:"“Yes. Your orders come from you now.”",then:[
+    ['@',"From me. Then my first order: follow the statue."],
+    [N,"He almost smiles. He stands, and leaves the dice on the table."]]},
+   {t:"“Only if you stop gambling.”",then:[
+    ['@',"I lost the last stake I will ever place to you. It was a good one."],
+    [N,"He pockets nothing. He follows you out."]]}]}],
+ lose:[
+  [N,"Uriah wins, and doesn’t celebrate. He stacks your gems in perfect, regulation rows."],
+  ['@',"I won. I keep waiting to feel that I deserved it. It never comes."]]});
+
+SX('archon|water',{bg:'lantern_pavilion',idle:["Probability is just fate that hasn’t been properly organized.","I’ve calculated this hand. Do sit down.","Every loss is a lesson. I have learned a great many lessons."],
+ meet:[
+  [N,"Chief Warden Saal plays with a notebook open beside his cards, columns of numbers in tidy pencil. He looks up and smiles like a kindly uncle."],
+  [N,"Beside the notebook lies the Preserve’s charter, the Authority’s right to keep the clans behind its fences. He has staked it on his system."],
+  ['@',"Ah, the Outsider. Come, sit. I’m conducting an experiment. Everyone thinks dice are chaos. They’re not. Chaos is only order nobody has bothered to measure."],
+  ['@',"I measured the clans, you know. For their own good. I can measure luck too. I’m very close to a system."],
+  [N,"He loses the hand. He makes a small, careful note, and his smile doesn’t move at all."],
+  ['@',"An outlier. You see? The system is sound. The dice simply haven’t caught up to it yet."],
+  {who:'@',t:"You don’t believe me. Most people don’t. Do you think there’s a system?",choice:[
+   {t:"“No. The dice don’t know you’re measuring them.”",then:[
+    [N,"For a heartbeat, something frightened shows under the kindly face."],
+    ['@',"Then nothing I do matters to them. What an unbearable idea. Shall we play?"]]},
+   {t:"“Maybe. Show me your numbers.”",then:[
+    [N,"He turns the notebook toward you eagerly. Page after page of losses, each one labeled an outlier."],
+    ['@',"You see it, don’t you? It’s right there. It’s almost there."]]}]}],
+ again:[
+  [N,"The notebook is thicker. Saal’s cuffs are frayed. He has sold the Warden’s silver pin."],
+  ['@',"I had a run of bad variance. Statistically, a correction is due. Overdue, in fact. Any hand now."],
+  ['@',"I can’t stop now. If I stop now, every loss was for nothing. If I keep going, they were tuition."],
+  {who:'@',t:"You understand, don’t you? You can’t walk away from an investment.",choice:[
+   {t:"“The money’s gone either way. Only the next bet is still yours.”",then:[
+    [N,"He opens his mouth to argue, and nothing comes out. His pencil trembles over the page."],
+    ['@',"…That is the cruelest arithmetic I’ve ever heard. And it balances."]]},
+   {t:"“The correction will come. Keep going.”",then:[
+    ['@',"Yes. Yes! Thank you. Finally, someone who sees the pattern."],
+    [N,"Chi, dealing, gives you a long, flat look you won’t forget."]]}]}],
+ win:[
+  [N,"Saal reads the dice, closes the notebook, and sets his pencil down beside it."],
+  ['@',"The system said I would win this one. It has said that every night for a year."],
+  {who:'@',t:"You said the dice don’t know I’m measuring them. I think I have finally believed you.",ifc:['meet',0]},
+  {who:'@',t:"You looked at my numbers. You’re the only one who ever looked. Look what they add up to.",ifc:['meet',1]},
+  {who:'@',t:"I was so certain I knew what was best for everyone. Even for the dice. What do I do with myself now?",choice:[
+   {t:"“Come with me. Help people who ask for it.”",then:[
+    ['@',"Who ask for it. A novel method. I’ll take notes."],
+    [N,"He leaves the notebook on the table. He doesn’t look back at it."]]},
+   {t:"“Burn the notebook first.”",then:[
+    [N,"He holds it over a lamp. His hand hesitates a long time. Then it catches, and he watches every page go."],
+    ['@',"…Lighter than I expected. Lead on."]]}]}],
+ lose:[
+  [N,"Saal wins and writes it down with trembling delight."],
+  ['@',"Confirmed! You see? It works. Come back tomorrow. I’ll prove it again."]]});
+
+SX('chronos|water',{bg:'lantern_pavilion',idle:["Time is the only true stake. Everything else is decoration.","I have years to spare. Do you?","Your hands shake. Mine never do. Consider why."],
+ meet:[
+  [N,"Elder Jin plays in silence, sleeves perfectly still, pushing stakes forward without looking at them. His face is too young for his eyes."],
+  [N,"His stake is a jade slip in his own hand, naming how many of his own years he wagers tonight. It reads: ten."],
+  ['@',"You wonder why an elder of the Summit sits at a dice table. Because nothing else excites me anymore. I have lived too long and felt too little."],
+  ['@',"When I lose here, I feel nothing. The gems were never really mine. Neither is the time I spend. Neither is the qi in my veins."],
+  [N,"He loses a vast stack and doesn’t blink. The disciple serving him flinches instead."],
+  {who:'@',t:"Gambling with another’s years. Is that so different from what every king does?",choice:[
+   {t:"“It’s worse. They feel the losses. You never do.”",then:[
+    [N,"For the first time, his eyes move. They settle on you, cold and interested."],
+    ['@',"Then perhaps I am here to find out what losing feels like. Deal me in, statue."]]},
+   {t:"“Bet your own years, then. See if it still bores you.”",then:[
+    [N,"Something flickers across the young face, almost hunger."],
+    ['@',"My own. …Now that would be a wager."]]}]}],
+ again:[
+  [N,"This time Jin sits forward. There is color in his cheeks, borrowed or not."],
+  ['@',"I staked a year of my own life last night. Against a farmer. I lost. Do you know what I felt?"],
+  ['@',"My heart hammered. My palms sweated. For one moment I was terrified, and alive, and young in a way the stolen qi never made me."],
+  {who:'@',t:"Now I want it again. Is that what all of you feel, every night?",choice:[
+   {t:"“Yes. And it’s never enough. That’s the trap.”",then:[
+    ['@',"A trap. I set traps for disciples for a hundred years. How fitting to walk into one."],
+    [N,"He stares at his hands, very still."]]},
+   {t:"“Some of us feel it. Some of us just feel the debt.”",then:[
+    ['@',"The debt. Yes. The disciples are waking. I can feel every one of them taking back what was theirs."],
+    [N,"He doesn’t sound angry. He sounds relieved."]]}]}],
+ win:[
+  [N,"Jin loses the final throw and laughs, a real laugh, startled out of a very old man."],
+  ['@',"I lost. My own stake, my own years. It hurts. Statue, it actually hurts."],
+  {who:'@',t:"You said I never feel the losses. I feel this one. Thank you.",ifc:['meet',0]},
+  {who:'@',t:"My own years, you told me. I bet them, and lost them, and I have never felt more mine.",ifc:['meet',1]},
+  {who:'@',t:"The Summit has no use for a man who has learned to lose. Will you?",choice:[
+   {t:"“Come. Spend what years you have left on something real.”",then:[
+    ['@',"Real. A dangerous word, at my age."],
+    [N,"He rises, and for once he moves like an old man, slowly, carefully, and gladly."]]},
+   {t:"“Give back what you took first.”",then:[
+    ['@',"Already done. The last of it went home tonight. That is why I’m so tired."],
+    [N,"He follows you out, and the disciples watch him go with something close to pity."]]}]}],
+ lose:[
+  [N,"Jin takes the pot without looking at it."],
+  ['@',"Ah. Nothing again. You will have to try harder to make me feel something, statue."]]});
+
+SX('chronos|nature',{bg:'lantern_pavilion',idle:["Every throw is a little storm.","Ha! Roll it like you mean it, child.","I’ve bet everything I own on the sky. This is small change."],
+ meet:[
+  [N,"Old Thunder is wrapped in three blankets and still shivering, but his eyes blaze. He rattles the dice in a cupped hand like thunder rolling down a mesa."],
+  [N,"His stake sits on the felt: his last drum, the small one he still beats at dawn so the sky remembers his name."],
+  ['@',"The last storm-shaman, they call me. Last of anything is a gambler, child. You bet you’ll outlive the rest, and one day you do, and it’s a lonely prize."],
+  ['@',"So now I bet for fun. Small stakes, big noise. The sky doesn’t answer me anymore, but the dice always do."],
+  [N,"He throws. Double sixes. He whoops so loudly Chi drops a card."],
+  {who:'@',t:"Feel that? That’s lightning in a cup. Tell me you feel it too.",choice:[
+   {t:"“I feel it. It’s like the second before a storm breaks.”",then:[
+    ['@',"Ha! A storm-heart! I knew you had one."],
+    [N,"He thumps the table with a frozen fist and grins like a boy."]]},
+   {t:"“I feel the cold. You should be by a fire.”",then:[
+    ['@',"A fire! Bah. Fires are for people who expect to see the morning."],
+    [N,"But he pulls a blanket tighter, and lets you pour him something hot."]]}]}],
+ again:[
+  [N,"Thunder’s voice is quieter tonight. He rolls the dice slowly, listening to them as if they were the sky."],
+  ['@',"I lost my last good drum on a bet. Did you know? Forty years old, that drum. Bet it on a single throw because the throw felt like a storm coming."],
+  ['@',"I’d do it again. That’s the sickness of it. The losing doesn’t teach you. The almost-winning does, and it teaches you wrong."],
+  {who:'@',t:"Would you have stopped me, if you’d been there?",choice:[
+   {t:"“I’d have bet beside you.”",then:[
+    ['@',"Ha! A partner in ruin. That’s the best kind."],
+    [N,"He laughs until he coughs, and keeps laughing."]]},
+   {t:"“I’d have held the drum till morning.”",then:[
+    [N,"He goes quiet. His frozen fingers tap the table, a slow, old rhythm."],
+    ['@',"Morning. Hm. I never once waited for morning in my life."]]}]}],
+ win:[
+  [N,"You win, and Thunder roars with laughter as if he’d won himself."],
+  ['@',"Beaten fair! Beaten loud! That’s the way to lose, child!"],
+  {who:'@',t:"You’ve a storm-heart. I said it. Let’s go find a sky worth singing at.",ifc:['meet',0]},
+  {who:'@',t:"You poured me something hot, the first night. Nobody’s done that in twenty years.",ifc:['meet',1]},
+  {who:'@',t:"One last storm, I’ve been saving. Want to spend it together?",choice:[
+   {t:"“Let’s spend it.”",then:[
+    [N,"He throws off two of the three blankets and stands, swaying, grinning."],
+    ['@',"Ha! Still singing!"]]},
+   {t:"“Save it a little longer. With me.”",then:[
+    ['@',"Longer. Hm. For you, I’ll risk it."]]}]}],
+ lose:[
+  [N,"Thunder wins and pounds the table, scattering your gems like hail."],
+  ['@',"HA! The sky still loves me! A little! Sometimes!"]]});
+
+SX('spellblade|fire',{bg:'lantern_pavilion',idle:["Cut the deck. Twice. Don’t ask.","Lucky dice. Pell’s. Don’t touch ’em.","Deal fast. I don’t like long silences."],
+ meet:[
+  [N,"Sergeant Halloway plays like he’s in a trench: back to the wall, cards close, eyes on the door. A pair of bone dice sits by his elbow that he never throws."],
+  [N,"Tonight, for the first time, Pell’s dice are in the pot. He keeps glancing at them like a man watching a friend walk out into the wire."],
+  ['@',"Trench rule: you play cards between shellings, or you go mad listening for the next one. I haven’t been in a trench for a year. Still can’t stop."],
+  ['@',"Those? Pell’s dice. Corporal Pell. Lucky little sod, till he wasn’t. I don’t throw ’em. I just like ’em watching."],
+  [N,"He taps the table three times before every hand, then knocks the deck twice. When you notice, his ears go red."],
+  {who:'@',t:"Go on. Tell me luck isn’t real. Everyone does.",choice:[
+   {t:"“Luck’s real. Ask anyone who came home.”",then:[
+    ['@',"…Yeah. That’s what I keep telling myself. Then I wonder why it picked me and not him."],
+    [N,"He knocks the deck again. Harder."]]},
+   {t:"“The tapping doesn’t change the cards, Sergeant.”",then:[
+    ['@',"I know. Course I know. If I stop, though, and something goes wrong…"],
+    [N,"He doesn’t finish. He taps three times."]]}]}],
+ again:[
+  [N,"Halloway is drunk, a little. Pell’s dice are in his fist now."],
+  ['@',"I keep playing because when the cards are going, my head’s quiet. No wire. No whistles. Just the next hand."],
+  ['@',"Then the game ends and it all comes back louder. So I deal again."],
+  {who:'@',t:"Is that what you lot call a habit, where you’re from?",choice:[
+   {t:"“We call it running. You’re allowed to stop running, Sergeant.”",then:[
+    [N,"He stares at the dice in his fist for a long time."],
+    ['@',"Allowed. Nobody ever told me I was allowed."]]},
+   {t:"“We call it surviving. Deal me in.”",then:[
+    ['@',"Ha. Right. Surviving. Good word for it. Better than the real one."],
+    [N,"He deals, and for a few hands, his shoulders come down."]]}]}],
+ win:[
+  [N,"You take the last hand. Halloway sits back, and for once he doesn’t reach for the deck."],
+  ['@',"Beat me fair. Haven’t been beat fair since the war."],
+  {who:'@',t:"You said luck’s real. Mine just walked in and took my money. Reckon I’ll follow it.",ifc:['meet',0]},
+  {who:'@',t:"Played a whole hand without tapping. Didn’t even notice. That’s your fault.",ifc:['meet',1]},
+  {who:'@',t:"Need a sergeant? I come with a squad’s worth of bad habits.",choice:[
+   {t:"“Bring the habits. And Pell’s dice.”",then:[
+    [N,"He pockets the bone dice gently, like something alive."],
+    ['@',"He’d have liked you. Don’t tell the lads I said that."]]},
+   {t:"“Leave the cards here.”",then:[
+    [N,"He looks at the deck a long time, then pushes it across to Chi."],
+    ['@',"…Right. Fresh start. Go on, before I change my mind."]]}]}],
+ lose:[
+  [N,"Halloway takes the pot and doesn’t smile."],
+  ['@',"Same time tomorrow. Has to be. I don’t know what else to do with the nights."]]});
+
+SX('colossus|fire',{bg:'lantern_pavilion',idle:["Big pots, small talk!","Double it. Always double it. Fortune favors furnaces.","Your gems, my gems. Soon to be my gems."],
+ meet:[
+  [N,"Baron Krell takes up two chairs and half the high table, furs steaming, a cigar the size of a crawler piston clamped in his grin. He bets by shoving whole stacks without counting."],
+  [N,"His stake: the deed to the eastern crawler yards, every engine and every worker in them."],
+  ['@',"The famous statue! Sit, sit! You know what I love about dice? They’re honest. They don’t pretend the world is fair, and neither do I."],
+  ['@',"Small stakes are for small men. I bet crawlers, mines, whole valleys. The bigger the pot, the more alive I feel. My heart’s like a boiler right now. Listen!"],
+  [N,"He wins a huge hand, roars with laughter, and immediately pushes all of it back in."],
+  {who:'@',t:"Why stop when you’re winning? That’s when the fire’s hottest!",choice:[
+   {t:"“Because the fire burns somebody. It always does, with you.”",then:[
+    [N,"The grin stays, but his eyes go flat and cold."],
+    ['@',"Somebody always burns, statue. The trick is making sure it’s never you."]]},
+   {t:"“Then let’s make it hotter. Double.”",then:[
+    ['@',"HA! A real player! I knew it!"],
+    [N,"He slams the table so hard the dice jump. Somewhere behind his laughter is something hungry."]]}]}],
+ again:[
+  [N,"Krell is losing tonight. His furs are off. Sweat runs down his neck. He keeps doubling."],
+  ['@',"I’m due. A man like me is always due. I’ve bet the eastern yards. Next hand, I bet the western ones."],
+  ['@',"You know how I got rich? I never once walked away. Every man who walks away is a man who could have won."],
+  {who:'@',t:"Tell me to stop and I’ll double just to spite you.",choice:[
+   {t:"“Then I won’t say a word. Lose it all.”",then:[
+    [N,"He blinks, thrown. Then he laughs, too loud."],
+    ['@',"Clever. Clever statue. I won’t lose it all. I never lose it all."],
+    [N,"He doubles anyway. His hands are shaking."]]},
+   {t:"“The clans you burned didn’t get to walk away either.”",then:[
+    [N,"The table goes silent. Even Chi stops dealing."],
+    ['@',"…Deal, damn you. Deal."]]}]}],
+ win:[
+  [N,"Krell loses the final throw. He stares at the empty felt where his fortune used to be."],
+  ['@',"Gone. All of it. The yards, the crawlers, the furnaces. I bet them on dice with a statue."],
+  {who:'@',t:"You said somebody always burns. Tonight it was me. It’s… oddly cold.",ifc:['meet',0]},
+  {who:'@',t:"You doubled me. You actually doubled me. Nobody’s ever matched me before.",ifc:['meet',1]},
+  {who:'@',t:"I don’t know how to be a man without a fortune to throw. What’s left of me?",choice:[
+   {t:"“Two strong arms. Use them to build something you don’t burn.”",then:[
+    ['@',"Build. Hah. I suppose I know how engines work."],
+    [N,"He shrugs on his furs, lighter by a fortune, and follows you out."]]},
+   {t:"“A debt. You’ll pay it back to the clans.”",then:[
+    [N,"He looks at you for a long moment, then, surprisingly, nods."],
+    ['@',"A debt. Fine. I always pay my debts. Eventually."]]}]}],
+ lose:[
+  [N,"Krell sweeps your gems into his furs with both arms, roaring."],
+  ['@',"HA! The fire’s hot tonight! Come back when you’ve got something worth burning!"]]});
+
+SX('drakeling|fire',{bg:'plumlantern',idle:["Your odds are noted.","Every hand is a line item. Please proceed.","The ledger balances eventually. It always does."],
+ meet:[
+  [N,"Tallyman Grieve sits very straight, ledger open beside his cards, and writes down every hand anyone plays at the table, including the ones he isn’t in."],
+  [N,"His stake is a page torn from his ledger: twelve living names the Ledger wants closed. Lose it, and he can no longer protect them."],
+  ['@',"Good evening, {name}. I don’t gamble, strictly. I record. But the Dice Hall is the most efficient place in the valley to study loss."],
+  ['@',"Every player here is keeping a second ledger in their head. Wins in big letters. Losses in very small ones. I find it fascinating, and a little sad."],
+  [N,"He places a small, precise bet, and loses it, and writes it down in large, clear letters."],
+  {who:'@',t:"Why do you think people hide their losses from themselves?",choice:[
+   {t:"“Because if they wrote them down honestly, they’d have to stop.”",then:[
+    ['@',"Correct. And stopping would make every loss final. Unbearable, to a gambler."],
+    [N,"He underlines his own loss twice."]]},
+   {t:"“Because hope is cheaper than arithmetic.”",then:[
+    ['@',"Noted. Hope is the most expensive line item in the valley, and nobody ever invoices it."],
+    [N,"He writes your words down, carefully."]]}]}],
+ again:[
+  [N,"Grieve’s ledger is open to a page that isn’t about the table. A list of names. Some of them crossed out."],
+  ['@',"I gamble now, actually. Not for gems. I bet against my own ledger. Every name I keep alive past its date is a wager the Ledger says I will lose."],
+  ['@',"I have never felt anything like it. The fear. The hope. I think I understand the people at this table now. I am one of them."],
+  {who:'@',t:"Is it wrong to enjoy the risk, if the stake is other people’s lives?",choice:[
+   {t:"“It’s only wrong if you’d stop caring when you won.”",then:[
+    ['@',"I would not stop. I checked. I check every night."],
+    [N,"He closes the book gently, like a door on a sleeping room."]]},
+   {t:"“That’s not gambling, Grieve. That’s mercy.”",then:[
+    [N,"He stares at you. Then, very slowly, he writes the word at the top of the page."],
+    ['@',"Mercy. A new column. I will have to reorganize everything."]]}]}],
+ win:[
+  [N,"Grieve loses the final hand and writes it down without hesitation."],
+  ['@',"Account closed, in your favor. I always pay my accounts, {name}."],
+  {who:'@',t:"You said they’d have to stop if they wrote it honestly. I have. I’m stopping. With you.",ifc:['meet',0]},
+  {who:'@',t:"Hope is the most expensive line item. I’ve decided to keep paying it.",ifc:['meet',1]},
+  {who:'@',t:"I resign from the high table. Effective now. Shall we?",choice:[
+   {t:"“We shall.”",then:[
+    [N,"He tucks the ledger under his arm and stands, perfectly composed."],
+    ['@',"I will record our journey. Every line of it. In large letters."]]},
+   {t:"“Leave the ledger behind.”",then:[
+    ['@',"…I can’t. It has living names in it. Someone has to keep them alive."],
+    [N,"You let him keep it. He looks at you as if you’ve paid off something enormous."]]}]}],
+ lose:[
+  [N,"Grieve takes the pot and records it, neat and small."],
+  ['@',"In my favor. Please don’t hide it in your head. Write it down. It helps."]]});
+/* ---- 48_stake_scenes_b.js ---- */
+/* High-table scenes: Agent Moss, Scholar Venn, Agent Silt, Shaw of the Wolves, Ambra Lark, The Merchant.
+   Each one wagers something that matters more to them than gems, and the scene makes you feel it. */
+
+SX('drakeling|shadow',{bg:'lantern_pavilion',idle:["Payment plans available. For you, a very gentle rate.","Every loser at this table has my card in his pocket.","I don’t mind losing. I mind owing."],
+ meet:[
+  [N,"Agent Moss of the Ledger sits at the high table with a stack of little cards: loan offers, each one beautifully printed. He hands them out to the losers as they stand up."],
+  ['@',"I’m not here to win, friend. I’m here for the people who lose. A man at the bottom of his purse will sign anything. I make sure he has something to sign."],
+  [N,"Tonight his own stake sits apart from the gems: a folded paper with a Ledger seal. His contract. Seven more years of service, written in his own hand."],
+  ['@',"Oh, that. The Ledger owns me too, you see. I lost everything at a table like this one, a long time ago. They paid my debts. I’ve been paying them back with other people ever since."],
+  ['@',"If I win tonight, I buy back a year. If I lose, I serve another. That’s what makes it sweet. That’s what makes it… awful."],
+  {who:'@',t:"You’ll think I’m a monster. Most do. Do you?",choice:[
+   {t:"“I think you’re a man still paying for one bad night.”",then:[
+    [N,"His pleasant smile cracks, just at one corner."],
+    ['@',"One bad night. Yes. And every night after it has been the same night, wearing different clothes."]]},
+   {t:"“You trap desperate people. That’s monstrous enough.”",then:[
+    ['@',"It is. I know it is. I tell myself they’d find someone worse."],
+    [N,"He slides one of his cards to you anyway, out of pure habit, then takes it back."]]}]}],
+ again:[
+  [N,"Moss again. The contract is thinner by one page, and he can’t stop touching it."],
+  ['@',"I won a year back last night. A whole year. I should have walked out free and light. Instead I stayed, and staked it again, and lost it by dawn."],
+  ['@',"Do you know the worst part? Losing it felt almost like relief. Like I’d been put back where I belong."],
+  {who:'@',t:"Why does losing feel safer than winning, for people like me?",choice:[
+   {t:"“Because winning means you’d have to decide what to do with yourself.”",then:[
+    [N,"He stares at the contract for a long time."],
+    ['@',"Free and nowhere to go. Yes. The Ledger at least tells me where to stand."]]},
+   {t:"“Because the Ledger taught you that you’re worth what you owe.”",then:[
+    ['@',"…That’s their oldest trick. I use it on others every day. I never noticed it on myself."],
+    [N,"He folds the contract very small."]]}]}],
+ win:[
+  [N,"You take the last throw. Moss slides his contract across the felt to you with both hands."],
+  ['@',"Seven years. They’re yours now, not the Ledger’s. Do whatever you like with them."],
+  {who:'@',t:"One bad night, you said. I think it’s finally morning.",ifc:['meet',0]},
+  {who:'@',t:"You called me monstrous. You weren’t wrong. Let me be something else for a while.",ifc:['meet',1]},
+  {who:'@',t:"What will you do with them? The seven years?",choice:[
+   {t:"Tear the contract in half.",then:[
+    [N,"The paper parts. Moss makes a small, strangled sound, half laugh, half sob."],
+    ['@',"Nobody… nobody’s ever forgiven a debt in front of me. I’ll follow you anywhere. No interest."]]},
+   {t:"“Spend them helping the people you trapped.”",then:[
+    ['@',"Payment plans, in reverse. I can do that. I know all their names."],
+    [N,"He pockets his little cards, and you watch him tear the first one up."]]}]}],
+ lose:[
+  [N,"Moss wins, looks at your gems, and then at his contract."],
+  ['@',"I won. I’ll stake it again tomorrow. Here, take my card. Just in case."]]});
+
+SX('lich|water',{bg:'lantern_pavilion',idle:["I’ve worked out the odds! Probably!","Fascinating. Did you see how that die bounced?","Hold on, I’m writing that down."],
+ meet:[
+  [N,"Scholar Venn has never sat at a dice table before, and it shows. He has three notebooks open, a pencil behind each ear, and a look of total joy."],
+  ['@',"Did you know the clans have forty-one dice games and no two count the same way? I’m recording all of them. Before they vanish!"],
+  [N,"His stake tonight: not gems. A bundle of pages tied with string. The storm-songs he copied down, the ones Thunderer Mae told him to put away."],
+  ['@',"The only copies in the world. I’m betting them because I’m sure I’ll win. I’ve been winning all night! I think I’ve found the pattern."],
+  [N,"He wins a small hand and nearly knocks his notebooks over, grinning like a boy."],
+  {who:'@',t:"That’s beginner’s luck, isn’t it? Or is it skill? Tell me it’s skill.",choice:[
+   {t:"“It’s luck, Venn. Don’t bet the songs on it.”",then:[
+    [N,"His face falls. Then he clutches the bundle a little tighter."],
+    ['@',"But it feels like skill. It feels so much like skill."]]},
+   {t:"“It’s skill. Ride it.”",then:[
+    ['@',"I knew it! I knew it!"],
+    [N,"He pushes the bundle further into the pot. Chi’s eyebrows go up very slowly."]]}]}],
+ again:[
+  [N,"Venn is pale tonight. The bundle is smaller. Some of the pages are missing."],
+  ['@',"I lost a third of the songs to a caravan cook. A cook! He uses the pages to wrap fish."],
+  ['@',"I was so sure. I could feel the win coming. And when it didn’t come, I had to win it back. Mae was right. I’m breaking everything I touch."],
+  {who:'@',t:"How do I stop? I don’t know how to stop.",choice:[
+   {t:"“Stop trying to win them back. Just protect what’s left.”",then:[
+    [N,"He looks at the thin bundle. His hands tremble."],
+    ['@',"What’s left. Yes. What’s left is still something."]]},
+   {t:"“Go to Mae. Sing them to her, and let her keep them.”",then:[
+    ['@',"Sing them. Not write them. …Oh. Oh, that’s what she meant all along."],
+    [N,"He laughs, shaky and wet-eyed."]]}]}],
+ win:[
+  [N,"Venn loses the last throw and, for once, doesn’t reach for a pencil."],
+  ['@',"The bundle is yours now. The songs. Please, please don’t let anyone wrap fish in them."],
+  {who:'@',t:"You told me it was luck. You were right. I’m done betting on luck.",ifc:['meet',0]},
+  {who:'@',t:"You told me to ride it. I rode it right off a cliff. I don’t blame you. I wanted someone to say it.",ifc:['meet',1]},
+  {who:'@',t:"May I come with you? I’d like to learn things without breaking them.",choice:[
+   {t:"“Come. And give the songs back to the clans.”",then:[
+    ['@',"Back. Yes. They were never mine to bet."],
+    [N,"He ties the string around the bundle very carefully, and follows you."]]},
+   {t:"“Keep the songs. Just never bet them again.”",then:[
+    ['@',"Never. I’ll sleep on them. I’ll guard them with my life. My terrible, clumsy life."]]}]}],
+ lose:[
+  [N,"Venn wins, and nearly faints with delight."],
+  ['@',"I won! Again! The pattern holds! I’m writing this down immediately!"]]});
+
+SX('lich|shadow',{bg:'lantern_pavilion',idle:["Rates are very reasonable tonight!","Everyone owes someone. I just keep better track.","Smile! It’s only money. Mostly yours."],
+ meet:[
+  [N,"Agent Silt plays with a beaming smile and an open ledger, the same one he waved on floor sixty-one. On the table beside his gems: a stack of debt markers. The Union climbers’ rescue fees."],
+  ['@',"The famous rescuer! Sit! Those? Kessa’s climbers. Every one of them owes the Ledger for being saved. I thought I’d play for them tonight. Win, and the markers are yours to tear up."],
+  ['@',"Lose, and the fees double. Isn’t that exciting? Their whole lives, riding on your dice. I do love a meaningful stake."],
+  [N,"He shuffles the markers like cards. You recognize names. People you pulled off the Tower."],
+  {who:'@',t:"Oh, don’t look at me like that. Would you rather I played for nothing?",choice:[
+   {t:"“I’d rather you didn’t play with people’s lives.”",then:[
+    ['@',"But that’s the only game worth playing! Gems are so… impersonal."],
+    [N,"He smiles wider. Under it, for a heartbeat, something looks hollow."]]},
+   {t:"“Fine. Deal. I’m taking every marker.”",then:[
+    ['@',"Splendid! A player with conviction! The best kind to bankrupt."],
+    [N,"He fans the markers out on the felt like a winning hand."]]}]}],
+ again:[
+  [N,"Silt again, smiling, though his ledger is open to a page that is entirely blank."],
+  ['@',"Do you know what frightens me, rescuer? Not losing. I lose all the time, cheerfully. It’s being owed nothing. A page with no names."],
+  ['@',"When everyone has paid, who am I? A man with an empty book. So I gamble. If they owe me, they need me."],
+  {who:'@',t:"Tell me I’m wrong. Go on. It’s free. Swearing is free.",choice:[
+   {t:"“You’re wrong. People can need you without owing you.”",then:[
+    [N,"The smile flickers, and for a moment he looks very small."],
+    ['@',"I’ve never… had the chance to test that."]]},
+   {t:"“You’re right. That’s why nobody will mourn you.”",then:[
+    ['@',"Ha! Brutal! Marvelous!"],
+    [N,"But he closes the blank page very quietly."]]}]}],
+ win:[
+  [N,"You take the final throw. Silt looks at the markers, then pushes them across the felt to you."],
+  ['@',"All paid. Every climber, free and clear. My book is empty. How… light it is."],
+  {who:'@',t:"You said I shouldn’t play with lives. I’ve just lost every one of them. And I feel better than I have in years.",ifc:['meet',0]},
+  {who:'@',t:"You took every marker, like you said you would. A player with conviction. I could learn from that.",ifc:['meet',1]},
+  {who:'@',t:"May I follow you? I’d like to be needed by someone who owes me nothing.",choice:[
+   {t:"Tear up the markers in front of him.",then:[
+    [N,"Paper falls like snow. Silt watches, and laughs, and for once it isn’t a salesman’s laugh."],
+    ['@',"Pleasure doing business! Truly, this time."]]},
+   {t:"“Come on. You can keep my accounts. Honest ones.”",then:[
+    ['@',"Honest ledgers! What a novel product. I accept."]]}]}],
+ lose:[
+  [N,"Silt wins, and doubles every marker with a flourish of his pen."],
+  ['@',"Interest, naturally! Don’t worry. I’ll give them your regards."]]});
+
+SX('lycan|shadow',{bg:'lantern_pavilion',idle:["Roll. My people are waiting.","The pack eats tonight, or it doesn’t.","I don’t bet small. Small doesn’t bring anyone home."],
+ meet:[
+  [N,"Shaw of the Wolves crouches on his chair like a wolf on a rock, unblinking, a tattered war-band banner folded across his lap."],
+  ['@',"My people were pushed off the old range three winters ago. The Horde holds the pass now. They’ll sell it back, for a price I’ll never earn honest."],
+  [N,"His stake tonight is the banner itself. The clan’s name, its right to gather. Lose it, and his war-band is just scattered men."],
+  ['@',"So I bet. Everything, every time. One win and my people walk home. One loss and…"],
+  [N,"He doesn’t finish. His hand grips the banner until the knuckles go white."],
+  {who:'@',t:"You think I’m a fool, betting my clan on dice.",choice:[
+   {t:"“I think you’re desperate. That’s different from a fool.”",then:[
+    [N,"He looks at you, wolf-eyed and exhausted."],
+    ['@',"Desperate men win sometimes. Fools only think they will. I hope I’m the first."]]},
+   {t:"“There are other ways home, Shaw. Ways that don’t need luck.”",then:[
+    ['@',"Name one. I’ve walked every trail Mira Ninetail knows."],
+    [N,"He waits. When you have no answer, he nods slowly, without anger, and rolls."]]}]}],
+ again:[
+  [N,"Shaw’s eyes are hollow. The banner is still in his lap, but a corner of it is torn away."],
+  ['@',"I lost a piece of it. A piece of my clan’s name, to a merchant who’ll hang it on his wall as a curiosity."],
+  ['@',"And still, when the dice roll, I feel it. That hope. Like the whole range opening in front of me. I would sell my teeth for that feeling."],
+  {who:'@',t:"Is it the hope that’s killing me, or the dice?",choice:[
+   {t:"“The hope. You’ve put it all in one place.”",then:[
+    ['@',"One place. A cup of bone. My people deserve a better home for their hope than that."],
+    [N,"He stays seated, but he stops reaching for the dice."]]},
+   {t:"“Neither. The Horde is. Fight them, not the dice.”",then:[
+    [N,"Something old and fierce wakes in his face."],
+    ['@',"Fight. …I’d forgotten I was a warband chief, not a gambler."]]}]}],
+ win:[
+  [N,"You take the last throw. Shaw stares at the banner on the felt, then folds it and holds it out to you."],
+  ['@',"It’s yours. My clan’s name. Keep it better than I did."],
+  {who:'@',t:"You said I was desperate, not a fool. Then let me be desperate at your side. That’s a better bet.",ifc:['meet',0]},
+  {who:'@',t:"Other ways home, you said. I didn’t believe you. I think you might be one.",ifc:['meet',1]},
+  {who:'@',t:"Will you carry it? And let me walk beside it?",choice:[
+   {t:"Give the banner back to him.",then:[
+    [N,"He takes it with both hands, and something in his shoulders unlocks."],
+    ['@',"Then the pack follows you. All of us. Home, wherever that is."]]},
+   {t:"“I’ll carry it until we take the pass.”",then:[
+    ['@',"Until the pass. A promise. Wolves remember promises."]]}]}],
+ lose:[
+  [N,"Shaw wins, and grips your gems like meat. For a moment he looks almost hopeful, and that’s the worst part."],
+  ['@',"One more win. One more, and I can buy the pass. I can feel it."]]});
+
+SX('siren|fire',{bg:'plumlantern',idle:["Ah, the hum! Can you hear it? Right before the dice land!","Wagers keep the road interesting.","I never bet more than I can lose. Usually."],
+ meet:[
+  [N,"Ambra Lark is the brightest thing at the high table: gold rings, a laugh you can hear across the hall, and a caravan-master’s ledger of routes tucked under her elbow."],
+  ['@',"The Outsider! You won me three days on the Waystone Plains, and I paid you in sigils. Now, sit. My turn to get you back."],
+  [N,"Her stake tonight is a route-charter: next season’s road through the Grass Sea. Forty wagons. Forty families who ride with the Wayfarers and trust her to pick the way."],
+  ['@',"Oh, I know, it’s reckless. But do you hear that? That hum, right before the dice land? Nothing in the world feels like it. Not love. Not gold. Nothing."],
+  [N,"She closes her eyes as the dice tumble, and smiles like someone listening to music."],
+  {who:'@',t:"Tell me you hear it too. Everyone pretends they don’t.",choice:[
+   {t:"“I hear it. It sounds like the road before dawn.”",then:[
+    ['@',"Yes! Exactly! You understand wayfarers!"],
+    [N,"She claps your shoulder, delighted, and pushes the charter further in."]]},
+   {t:"“I hear forty families, riding on your dice.”",then:[
+    [N,"Her smile holds. Her eyes don’t."],
+    ['@',"…That’s a cruel thing to hear, Outsider. And a fair one."]]}]}],
+ again:[
+  [N,"Lark is quieter tonight. Her rings are fewer."],
+  ['@',"I lost a caravan once. Years ago. Not to bandits, not to weather. To a bet. A route I wagered and shouldn’t have, and the families who rode it went a worse way, and not all of them arrived."],
+  ['@',"I swore I’d never bet a route again. And here I am, with a charter on the table. Because the hum is louder than the memory."],
+  {who:'@',t:"Why can’t I hear the memory over the hum?",choice:[
+   {t:"“Because the hum promises. The memory only remembers.”",then:[
+    [N,"She turns a ring on her finger, slowly."],
+    ['@',"Promises. Yes. And I’ve always been a fool for a promise."]]},
+   {t:"“Put the charter away, and I’ll still play you for gems.”",then:[
+    [N,"She stares at you. Then, deliberately, she slides the charter back into her ledger."],
+    ['@',"For gems, then. Just the hum, and nobody else riding on it."]]}]}],
+ win:[
+  [N,"You take the final throw. Lark laughs, the real laugh, loud and warm, and slaps the table."],
+  ['@',"Beaten! By the Outsider! The Wayfarers will tell this one for years."],
+  {who:'@',t:"You heard the road before dawn. Let’s go hear it together.",ifc:['meet',0]},
+  {who:'@',t:"You heard the forty families. I’m glad someone did. They’ll ride safe this season, because I lost.",ifc:['meet',1]},
+  {who:'@',t:"Well? A caravan-master with nothing to bet but herself. Are you taking wagers?",choice:[
+   {t:"“I’ll take you. No wager.”",then:[
+    ['@',"No wager! Scandalous! …I think I like that."],
+    [N,"She tucks the ledger under her arm and follows you out, humming."]]},
+   {t:"“Bet me you’ll never bet a route again.”",then:[
+    ['@',"Done. And that’s one wager I fully intend to lose."]]}]}],
+ lose:[
+  [N,"Lark wins, scoops your gems, and kisses the dice."],
+  ['@',"The hum never lies! Well. It lies constantly. But tonight it told the truth!"]]});
+
+SX('hexling|shadow',{bg:'lantern_pavilion',idle:["Everything has a price. Even you.","A very good deal. For one of us.","I never lose. I only invest in your future disappointment."],
+ meet:[
+  [N,"The Merchant sits at the high table without a face, only a smooth mask and a voice like velvet. He doesn’t touch the dice. He doesn’t need to."],
+  ['@',"Outsider. Such a pleasure. I once offered you a way home. You declined. I took that personally. So tonight, a gentler offer."],
+  [N,"He sets a small brass key on the felt. You know it at once. A door. The way back. Earth, and your old life, exactly as you left it."],
+  ['@',"Win, and the key is yours, no Fragments required. Lose, and you stay in the valley forever. That is the only stake that has ever mattered to you, isn’t it?"],
+  [N,"Your heart is pounding. You realize you want the key more than you’ve wanted anything since you woke among the clans."],
+  {who:'@',t:"Do you want to go home, Outsider? Be honest. The dice will know if you aren’t.",choice:[
+   {t:"“…Yes. Some nights, more than anything.”",then:[
+    ['@',"There it is. The oldest bet in the world: the one roll that fixes everything."],
+    [N,"His mask doesn’t smile. You feel it smile anyway."]]},
+   {t:"“The valley is home now.”",then:[
+    [N,"A long silence. The mask tilts, curious."],
+    ['@',"Then you’ll play for a key you don’t want. How very interesting. Nobody has ever done that."]]}]}],
+ again:[
+  [N,"The Merchant again. The key again. It seems to catch the light even when there isn’t any."],
+  ['@',"You know what I truly sell, Outsider? Not goods. Not doors. Hope, in a very small, very expensive box."],
+  ['@',"Every gambler in this hall is buying it from me, one throw at a time. The hope that the next roll will change everything. You’re buying it now."],
+  {who:'@',t:"Tell me, do you still feel it? The pull of the key?",choice:[
+   {t:"“I feel it. That’s why I’m going to beat you.”",then:[
+    ['@',"Splendid. Desire makes such interesting mistakes."]]},
+   {t:"“I feel it less every time I look at the people I’ve met here.”",then:[
+    [N,"The mask is still for a long moment."],
+    ['@',"Then I am losing a customer. How… unusual."]]}]}],
+ win:[
+  [N,"You take the final throw. The Merchant slides the brass key across the felt to you, slowly."],
+  ['@',"Yours. The way home. You won it fair, which I find deeply unsettling."],
+  {who:'@',t:"You wanted it more than anything, you said. Now it is in your hand. Do you still?",ifc:['meet',0]},
+  {who:'@',t:"You played for a key you didn’t want, and beat me. I have never lost to someone who didn’t want the prize.",ifc:['meet',1]},
+  {who:'@',t:"I have never lost a deal before. I would like to see what else you do that I can’t predict. May I come along?",choice:[
+   {t:"Keep the key in your pocket, and say yes.",then:[
+    [N,"It sits warm against your leg. Not tonight. Maybe never. But it’s there."],
+    ['@',"Wise. Hope is best kept, not spent. I would know."]]},
+   {t:"Give the key back. “I’m staying.” And say yes.",then:[
+    [N,"He takes it. For the first time, his velvet voice falters."],
+    ['@',"Nobody… has ever given me back the thing they wanted most. I will follow you, if only to understand why."]]}]}],
+ lose:[
+  [N,"The Merchant wins. The key goes back into his coat with a soft click."],
+  ['@',"Another night in the valley, then. Don’t worry. I’ll offer it again. I always do."]]});
 /* ---- 50_music.js ---- */
 /* ============ Music: Sonata's own synthesized score, ported by art/port_music.py (edit Sonata's music.js, then re-run it) ============
    Each act plays its age's score in the Ashura valley (Act V on the Halo Ring); battles and bosses change the cue.
@@ -9089,7 +9663,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='4f05014920',OFF_N=118;
+const OFF_VER='7f2a9bf05c',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
