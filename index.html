@@ -5161,7 +5161,7 @@ const KIN_SK={
 {const st=document.createElement('style');st.textContent=`.modal>.iconbtn.x{z-index:20}.modal>.iconbtn.x::after{content:"";position:absolute;inset:-6px}`;document.head.appendChild(st)}
 /* ---- 15_guy_skills.js ---- */
 /* ============ Guy's Song-kin kit, made stronger (the user's design, 2026-11-26) ============
-   Off-Key Note   2 hits; slows (2 turns) and pushes the target's Attack Bar back 25%.
+   Off-Key Note   2 hits; slows (2 turns) and pushes the target's Attack Bar back 25%. Scales with Speed (ATK × SPD/100).
    Hum Along      an attack: 3 hits, each on a random enemy, scaled on Guy's max HP, ignoring Defense (awakening adds its usual +15% power).
    Between the Notes  all allies: Attack Bar +25%, a shield worth 20% of GUY's max HP for 2 turns, cleanse.
    Déjà Vu        passive: the old chance of an extra turn, plus Immunity for all allies for 1 turn at the start of every battle.
@@ -8348,8 +8348,6 @@ function kitOf(f,el){const d=KDEF[f.key];
   if(tw){L.length=Math.min(L.length,2);L.push({name:tw,passive:true,target:'self',pv:{type:'twice'}})}
   const p=!tw&&d.p&&d.p[el];if(p){const pv={...p.pv};if(pv.val!=null&&pv.grow==null){const neg=pv.type==='endure';pv.grow=neg?-1:Math.max(1,Math.round(pv.val*.1));pv.awv=neg?-2:Math.max(1,Math.round(pv.val*.2))}
     L.push({name:p.name,passive:true,target:'self',pv})}
-  /* Guy's Light Chrono Sage: his first skill isn't Speed-scaled */
-  if(f.key==='chronos'&&el==='light')L[0].scale='atk';
   return L}
 const E5=(fi,wa,na,li,sh)=>({fire:fi,water:wa,nature:na,light:li,shadow:sh});
 {const {burn,stun,slow,dd,ad,mark,ab,strip,seal,sil,blk,steal,drain,heal,regen,shield,imm,au,du,su,cu,cl,bu,cdd,refl,taunt,guard}=X;
@@ -8725,7 +8723,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='3893aa23e7',OFF_N=118;
+const OFF_VER='ec71ab1390',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
