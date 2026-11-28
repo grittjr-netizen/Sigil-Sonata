@@ -8153,6 +8153,374 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
  const base=skillTagsOf;skillTagsOf=function(fk,el){const t=base(fk,el);if(t._cd)return t;t._cd=1;
   buildSkills(FAM[fk],el,false).forEach(s=>{if(s.passive)return;[...(s.eff||[]),...(s.self||[])].forEach(e=>{if(e.t==='cdDown')t.add('cdDown');if(e.t==='seal')t.add('seal')})});
   return t}}
+/* ---- 75_mechanics.js ---- */
+/* ============ New battle mechanics (2026-11-28) ============
+   Harmful: Silence (only the first skill), Buff Block (no new beneficial effects).
+   Beneficial: Reflect (sends a share of each hit back), Threat (the next enemy to act must hit this monster with its
+   first skill), Defend (a guardian takes that ally's hits at half damage and strikes back with its first skill).
+   Effects: steal (takes beneficial effects), atbSteal (drains Attack Bar into the caster's), demi (a quarter of current HP).
+   Skills: scale:'spd' (ATK damage multiplied by SPD/100), team:true (every ally follows up with its first skill), encore:true.
+   Passives: rally, adapt, momentum, endure, curse, twice, despair, thief, and the Song-kin's anchor, purify,
+   critGuard and showstop. Kits that use them are in 76_kits.js and 77_songkin.js. */
+DEB.push('silence','block');
+Object.assign(EFFN,{silence:'Silence',block:'Buff Block',reflect:'Reflect',threat:'Threat',defend:'Defend',steal:'Steal',atbSteal:'Attack Bar drain',demi:'Demi'});
+Object.assign(EFFD,{silence:'can only use its first skill',block:'cannot gain beneficial effects',reflect:'sends damage back to the attacker',
+ threat:'the next enemy to act must attack it with its first skill',defend:'a guardian takes its hits at half damage and strikes back'});
+Object.assign(STL,{silence:'MUTE',block:'⛔',reflect:'RFL',threat:'TAUNT',defend:'GRD'});
+const BUFFK=['atkUp','defUp','spdUp','crUp','shield','regen','immune','reflect','threat','defend'];
+const SPD_REF=100;   /* Speed-scaled skills deal ATK damage multiplied by SPD/100 */
+const foesOf=u=>u.side==='a'?B.enemies:B.allies,matesOf=u=>u.side==='a'?B.allies:B.enemies;
+/* in a Dice Hall duel only the two duelists take part; the benched teams never join in */
+const inPlay=u=>!B||!B.duel||u===B.da||u===B.de;
+/* a monster strikes with its first skill (counters, team attacks): k scales the power */
+function strikeS1(u,t,k){const b0=u.skills[0];if(!b0||!b0.mult||!t||t.dead||u.dead)return 0;const hits=b0.hits||1;let landed=false,d=0;
+  for(let h=0;h<hits;h++){if(t.dead)break;const x=hit(u,t,b0,b0.mult*(k||1)/hits);if(x>0)landed=true;d+=x}
+  if(landed&&!t.dead)b0.eff.forEach(e=>applyEff(u,t,e));return d}
+function counterS1(u,t){if(B.countering)return;B.countering=true;floatT(u,'Counter!','fx');strikeS1(u,t,1);B.countering=false}
+
+/* ---- effects ---- */
+{const base=putDebuff;putDebuff=function(t,k,turns){base(t,k,turns);if(B)(B.seenD=B.seenD||new Set()).add(k)}}
+{const base=applyEff;applyEff=function(src,t,e,sk){if(!t||t.dead||!e)return base(src,t,e,sk);const k=e.t;
+  const harmful=DEB.includes(k)||['atbDown','strip','seal','steal','atbSteal'].includes(k),foe=src&&src.side!==t.side;
+  /* Adapt: a harmful effect it has already suffered can't land again; it bounces back */
+  if(harmful&&foe&&t._adapt&&t._adapt[k]&&passOf(t,'adapt')){if(!B._adRefl){B._adRefl=1;floatT(t,'Adapted','res');applyEff(t,src,{...e,ch:100},sk);B._adRefl=0}return}
+  if(BUFFK.includes(k)&&t.debuffs.block){floatT(t,'Blocked','res');return}
+  if(k==='steal'||k==='atbSteal'){if(e.ch!=null&&R()*100>=e.ch)return;if(k==='atbSteal'&&t.buffs.immune){floatT(t,'Immune','res');return}
+    const resist=clamp(t.res-src.acc,15,100);if(R()*100<resist){floatT(t,'Resisted','res');sfx('resist');return}
+    if(k==='atbSteal'){const amt=Math.min(t.atb,(e.val||20)*10);t.atb-=amt;src.atb+=amt;floatT(t,'Attack Bar drained','fx');statusFx(t,'atbDown');return}
+    const ks=Object.keys(t.buffs).filter(b=>b!=='defend').slice(0,e.val||1);if(!ks.length)return;
+    ks.forEach(b=>{const v=t.buffs[b];delete t.buffs[b];let sh=0;if(b==='shield'){sh=t.shield;t.shield=0}
+      if(!src.debuffs.block&&!src.dead){src.buffs[b]={...v};if(b==='shield')src.shield=Math.max(src.shield,sh)}});
+    floatT(src,'Stole '+ks.map(b=>EFFN[b]).join(', '),'heal');statusFx(t,'strip');return}
+  if(k==='demi'){const d=Math.max(1,Math.round(t.hp*(e.val||25)/100*(t.boss||t.titan?.2:1)));t.hp-=d;floatT(t,'Demi '+dmgN(d),'crit');bstat(src,'dmg',d);
+    if(B.trial&&t.side==='e')trialDmg(t,d);if(t.hp<=0)kill(t);return}
+  if(k==='reflect'){t.buffs.reflect={turns:e.turns+(t===src?1:0),val:e.val||50};statusFx(t,'shield');sfx('buff');(B.seenB=B.seenB||new Set()).add(k);return}
+  if(k==='defend'){const w=alive(matesOf(src)).filter(x=>x!==src&&inPlay(x)).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];if(!w)return;
+    if(w.debuffs.block){floatT(w,'Blocked','res');return}w.buffs.defend={turns:e.turns,by:src};floatT(w,'Defended','heal');statusFx(w,'defUp');sfx('buff');return}
+  const had=harmful&&t.debuffs[k];base(src,t,e,sk);
+  if(BUFFK.includes(k)&&t.buffs[k])(B.seenB=B.seenB||new Set()).add(k);
+  if(DEB.includes(k)&&foe&&t.debuffs[k]&&!had&&passOf(t,'adapt')){t._adapt=t._adapt||{};if(!t._adapt[k]){t._adapt[k]=1;base(t,t,{t:'defUp',turns:2});floatT(t,'Adapting','heal')}}}}
+
+/* ---- hits ---- */
+{const base=guardMult;guardMult=function(t){let g=base(t);const an=passOf(t,'anchor');if(an)g*=1-an.val/100;return g}}
+{const base=passMult;passMult=function(a,t){let k=base(a,t);const dp=passOf(a,'despair');
+  if(dp){const n=alive(matesOf(a)).reduce((s,x)=>s+Object.keys(x.debuffs).length,0);k*=1+Math.min(dp.cap||60,n*dp.val)/100}return k}}
+function momo(u,p){const key='_b_'+p.stat;if(u[key]==null)u[key]=u[p.stat];const b0=u[key];if(u[p.stat]>=b0*3)return;u[p.stat]=Math.min(b0*3,u[p.stat]+b0*p.val/100)}
+{const base=hit;hit=function(a,t,s,m){if(!a||!t||t.dead||!B)return base(a,t,s,m);const foe=a.side!==t.side;
+  /* Defend: the guardian takes the hit at half damage and strikes back */
+  const df=t.buffs&&t.buffs.defend;
+  if(foe&&df&&df.by&&!df.by.dead&&df.by!==t&&!B._redir&&inPlay(df.by)){B._redir=1;const g=df.by,d=hit(a,g,s,m*.5);B._redir=0;
+    if(!g.dead&&!a.dead&&g._ctr!==B.turns&&!B.countering){g._ctr=B.turns;counterS1(g,a)}return d}
+  if(s&&s.scale==='spd'){s=Object.assign({},s,{scale:'atk'});m=m*eSpd(a)/SPD_REF}
+  const en=foe&&passOf(t,'endure');let buf=0;const hp0=t.hp;if(en){buf=t.maxHp*10;t.hp+=buf}
+  /* someone who answers crits on t's team: roll the crit here so it can be seen */
+  const cg=foe&&!B.countering?alive(matesOf(t)).find(x=>x!==t&&inPlay(x)&&passOf(x,'critGuard')):null;let forced=null;
+  if(cg){const adv=ADV[a.el]===t.el;forced=R()*100<eCr(a)+(adv?15:0);a.cr+=forced?1000:-1000}
+  let d;try{d=base(a,t,s,m)}finally{if(forced!==null)a.cr-=forced?1000:-1000;if(buf){const lost=hp0+buf-t.hp,cap=Math.round(t.maxHp*en.val/100);
+    t.hp=hp0-Math.min(lost,cap);if(lost>cap)floatT(t,'Endured','res');if(t.hp<=0&&!t.dead)kill(t)}}
+  if(!foe)return d;
+  if(d>0&&t.buffs&&t.buffs.reflect&&!a.dead&&!B._refl){B._refl=1;const r=Math.max(1,Math.round(d*t.buffs.reflect.val/100));a.hp-=r;floatT(a,'Reflected '+dmgN(r),'crit');bstat(t,'dmg',r);
+    if(B.trial&&a.side==='e')trialDmg(a,r);if(a.hp<=0)kill(a);B._refl=0}
+  if(d>0){const mo=passOf(a,'momentum');if(mo&&mo.stat!=='def')momo(a,mo);const mt=!t.dead&&passOf(t,'momentum');if(mt&&mt.stat==='def')momo(t,mt)}
+  if(!a.dead&&!t.dead){const cu=passOf(t,'curse');if(cu&&a._curseT!==B.turns){a._curseT=B.turns;applyEff(t,a,{t:cu.eff,ch:cu.val,turns:cu.eff==='stun'?1:2,val:20})}
+    const an=passOf(t,'anchor');if(an&&a._anchT!==B.turns){a._anchT=B.turns;applyEff(t,a,{t:'stun',ch:an.ch,turns:1})}}
+  if(!t.dead&&!a.dead&&s===a.skills[0]){const th=passOf(a,'thief');if(th&&t._thT!==B.turns){t._thT=B.turns;applyEff(a,t,{t:'steal',ch:th.val,val:1})}}
+  if(cg&&forced&&!cg.dead&&!a.dead&&cg._cgT!==B.turns){cg._cgT=B.turns;const p=passOf(cg,'critGuard');cg.atb+=p.val*10;const c0=cg.cr;cg.cr+=1000;floatT(cg,'Every word cuts!','fx');counterS1(cg,a);cg.cr=c0}
+  return d}}
+
+/* ---- skills: team attacks, encores, rallies, attacking twice ---- */
+function encoreFx(u){const foes=alive(foesOf(u)).filter(inPlay),mates=alive(matesOf(u)).filter(inPlay);
+  [...(B.seenD||[])].forEach(k=>foes.forEach(t=>{if(!t.buffs.immune)putDebuff(t,k,1)}));
+  [...(B.seenB||[])].filter(k=>k!=='defend'&&k!=='threat').forEach(k=>mates.forEach(t=>{if(t.debuffs.block)return;
+    if(k==='shield'){t.buffs.shield={turns:2};t.shield=Math.max(t.shield,Math.round(t.maxHp*.15))}else if(k==='reflect')t.buffs.reflect={turns:2,val:30};else t.buffs[k]={turns:2}}));
+  floatT(u,'Encore!','heal')}
+{const base=doSkill;doSkill=function(u,i,target){const s=u.skills[i];base(u,i,target);if(!B||B.over||!u||u.dead||!s)return;
+  const foes=foesOf(u),tg=target&&!target.dead&&target.side!==u.side?target:null;
+  if(s.encore)encoreFx(u);
+  if(s.team){floatT(u,'Together!','fx');alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun).forEach(x=>{const t2=tg&&!tg.dead?tg:pickFoe(x,alive(foes));if(t2)strikeS1(x,t2,s.teamK||.5)})}
+  if(i===0&&!B._rally){const ra=passOf(u,'rally');if(ra&&R()*100<ra.val){const ms=alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun),x=ms[Math.floor(R()*ms.length)],t2=tg&&!tg.dead?tg:pickFoe(u,alive(foes));
+    if(x&&t2){B._rally=1;floatT(x,'Joins in!','fx');strikeS1(x,t2,.7);B._rally=0}}}
+  if(!B._twice&&passOf(u,'twice')&&alive(foes).length&&!u.dead){B._twice=1;const t2=tg&&!tg.dead?tg:pickFoe(u,alive(foes));floatT(u,'Again!','fx');base(u,0,t2);B._twice=0}}}
+
+/* ---- Threat and Silence decide what a monster may do ---- */
+const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
+{const base=act;act=function(u,i,target){if(B&&!B.over&&u&&!u.dead){const tk=taunter(u);
+  if(tk){i=0;target=tk;delete tk.buffs.threat;floatT(u,'Taunted','fx');if(!B.sim)updUnit(tk)}
+  else if(u.debuffs.silence&&i>0&&u.skills[i]&&!u.skills[i].passive){i=0;if(!target||target.side===u.side)target=null}}
+  return base(u,i,target)}}
+{const base=aiChoose;aiChoose=function(u){const tk=taunter(u);if(tk)return {i:0,t:tk};
+  if(u.debuffs.silence)return {i:0,t:pickFoe(u,alive(foesOf(u)))};return base(u)}}
+{const base=showSkills;showSkills=function(u,locked){const tk=B&&u&&u.side==='a'&&!locked&&taunter(u),sil=B&&u&&u.side==='a'&&!locked&&u.debuffs.silence;
+  if(tk||sil)B.sel=0;base(u,locked);if(!(tk||sil)||B.sim)return;
+  const bar=document.getElementById('skbar');if(bar)[...bar.querySelectorAll('.skb')].forEach((b,j)=>{if(j>0)b.disabled=true});
+  if(tk){clearTargets();const te=document.getElementById('u-'+tk.bid);if(te)te.classList.add('tg')}
+  const d=document.getElementById('skdesc');if(d)d.textContent=(tk?`Taunted by ${tk.name}: it must use its first skill on it. `:'Silenced: only its first skill. ')+d.textContent}}
+
+/* ---- at the start of a monster's turn (Song-kin passives) ---- */
+{const base=bulwarkProc;bulwarkProc=function(u){base(u);if(!B||!u||u.dead)return;
+  const pu=passOf(u,'purify');if(pu){let n=0;alive(matesOf(u)).filter(inPlay).forEach(x=>{const ks=Object.keys(x.debuffs);if(ks.length){delete x.debuffs[ks[0]];n++;floatT(x,'Steadied','heal')}});
+    if(n)alive(matesOf(u)).filter(inPlay).forEach(x=>heal(x,Math.round(x.maxHp*pu.val*n/100),u))}
+  const sh=passOf(u,'showstop');if(sh)alive(foesOf(u)).filter(inPlay).forEach(x=>{const ks=Object.keys(x.buffs).filter(b=>b!=='defend');if(!ks.length)return;
+    const resist=clamp(x.res-u.acc,15,100);if(R()*100<resist){floatT(x,'Resisted','res');return}
+    const b=ks[0];delete x.buffs[b];if(b==='shield')x.shield=0;x.atb=Math.max(0,x.atb-300);if(!x.buffs.immune)putDebuff(x,'stun',1);floatT(x,'Showstopper!','fx');statusFx(x,'stun')})}}
+
+/* ---- words ---- */
+{const base=effText;effText=function(e,onEnemy){const c=e.ch&&e.ch<100?e.ch+'% chance to ':'';
+  switch(e.t){
+   case 'steal':return `${c}steal ${e.val>1?e.val+' beneficial effects':'a beneficial effect'} for itself`;
+   case 'atbSteal':return `${c}drain ${e.val}% of its Attack Bar into this monster’s`;
+   case 'demi':return `Demi: cut its HP by ${e.val===25?'a quarter':e.val+'%'} of what it has left (bosses: a fifth as much)`;
+   case 'reflect':return `Reflect for ${e.turns} turn${e.turns>1?'s':''} (${e.val}% of each hit taken goes back to the attacker)`;
+   case 'threat':return `Threat for ${e.turns} turn${e.turns>1?'s':''} (the next enemy to act must attack this monster with its first skill)`;
+   case 'defend':return `Defend the ally with the lowest HP for ${e.turns} turns (this monster takes that ally’s hits at half damage and strikes back with its first skill)`}
+  return base(e,onEnemy)}}
+{const base=descSkill;descSkill=function(s){if(!s)return '';let t;
+  if(s.scale==='spd'&&s.mult){t=base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by SPD/100: the faster it is, the harder it hits)')}else t=base(s);
+  if(s.team)t+=` Then every ally strikes the same target with its first skill (at ${Math.round((s.teamK||.5)*100)}% power).`;
+  if(s.encore)t+=' Then the encore: every harmful effect seen in this battle hits all enemies for 1 turn, and every beneficial effect seen goes to all allies for 2 turns.';
+  return t}}
+{const base=passiveText;passiveText=function(p){switch(p.type){
+  case 'rally':return `Passive. When it uses its first skill, ${p.val}% chance that a random ally joins in with its own first skill (70% power).`;
+  case 'adapt':return 'Passive. When a harmful effect lands on it, it gains Defense Up for 2 turns and can never suffer that effect again this battle; later attempts bounce back onto the attacker.';
+  case 'momentum':return p.stat==='def'?`Passive. Every hit it takes raises its DEF by ${p.val}% of its base, up to +200%.`:`Passive. Every hit it lands raises its ${STATN2[p.stat]} by ${p.val}% of its base, up to +200%.`;
+  case 'endure':return `Passive. No single hit can take more than ${p.val}% of its max HP.`;
+  case 'curse':return `Passive. Each enemy that attacks it has a ${p.val}% chance to suffer ${EFFN[p.eff]}${p.eff==='atbDown'?' (−20%)':''}.`;
+  case 'twice':return 'Passive. Attacks twice: after every skill it uses, it strikes again with its first skill.';
+  case 'despair':return `Passive. Deals ${p.val}% more damage for every harmful effect on its team, itself included (up to +${p.cap||60}%).`;
+  case 'thief':return `Passive. Its first skill has a ${p.val}% chance to steal a beneficial effect from the target.`;
+  case 'anchor':return `Passive. Takes ${p.val}% less damage, and each enemy that attacks her has a ${p.ch}% chance to be Stunned for 1 turn.`;
+  case 'purify':return `Passive. At the start of each of her turns, removes 1 harmful effect from every ally, then heals all allies ${p.val}% of max HP for each one removed.`;
+  case 'critGuard':return `Passive. When an enemy lands a critical hit on an ally, his Attack Bar fills by ${p.val}% and he strikes that attacker with his first skill, which always crits.`;
+  case 'showstop':return 'Passive. At the start of each of her turns, removes 1 beneficial effect from every enemy. Each enemy that loses one also loses 30% Attack Bar and is Stunned for 1 turn.'}
+  return base(p)}}
+/* Codex search tags for the new mechanics */
+Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔','debuff'],reflect:['Reflect','🪞','buff'],threat:['Threat (taunt)','📣','buff'],defend:['Defend an ally','🤝','buff'],
+ steal:['Steal buffs','🫳','other'],atbSteal:['Attack Bar drain','🌀','other'],demi:['Demi','➗','other'],team:['Team attack','👥','other'],spdScale:['Scales with SPD','👟','other'],
+ twice:['Attacks twice','⏭️','other'],endure:['Hit cap (endure)','🪨','other'],adapt:['Adapts to debuffs','🦎','other'],curse:['Curses attackers','🌵','other'],momentum:['Grows with each hit','📈','other'],despair:['Stronger when afflicted','🩸','other']});
+{const base=skillTagsOf;skillTagsOf=function(fk,el){const t=base(fk,el);if(t._nm)return t;t._nm=1;
+  buildSkills(FAM[fk],el,false).forEach(s=>{if(s.passive){const p=s.pv;if(!p)return;
+      if(['twice','endure','adapt','curse','momentum','despair'].includes(p.type))t.add(p.type);if(p.type==='rally')t.add('team');if(p.type==='thief')t.add('steal');
+      if(p.type==='anchor')t.add('stun');if(p.type==='purify'){t.add('cleanse');t.add('healAlly')}if(p.type==='critGuard')t.add('passive');if(p.type==='showstop'){t.add('strip');t.add('stun')}return}
+    if(s.scale==='spd'&&s.mult)t.add('spdScale');if(s.team)t.add('team');
+    [...(s.eff||[]),...(s.self||[]),...(s.pre||[])].forEach(e=>{if(['silence','block','reflect','threat','defend','steal','atbSteal','demi'].includes(e.t))t.add(e.t)})});
+  return t}}
+/* ---- 76_kits.js ---- */
+/* ============ Family kits (2026-11-28) ============
+   Every family has its own skill set, built from what it is: its race, its monster type and its role in the valley.
+   No two families share a skill. Each element changes the basic attack's effect (e1), and sometimes more (e2, e3).
+   3★ families have a signature passive on one element, 4★ on two, 5★ on fire/water/nature (light and shadow keep
+   their legendary passives). Families with 'twice' attack twice instead of having a third skill.
+   The Veilwarden and Spellblade keep their own per-element kits; the Song-kin's signatures are in 77_songkin.js. */
+const X={burn:(c,t=2)=>({t:'burn',ch:c,turns:t}),stun:(c,t=1)=>({t:'stun',ch:c,turns:t}),slow:(c,t=2)=>({t:'slow',ch:c,turns:t}),dd:(c,t=2)=>({t:'defDown',ch:c,turns:t}),
+ ad:(c,t=2)=>({t:'atkDown',ch:c,turns:t}),mark:(c,t=2)=>({t:'mark',ch:c,turns:t}),ab:(c,v)=>({t:'atbDown',ch:c,val:v}),strip:(c,v=1)=>({t:'strip',ch:c,val:v}),seal:c=>({t:'seal',ch:c}),
+ sil:(c,t=1)=>({t:'silence',ch:c,turns:t}),blk:(c,t=2)=>({t:'block',ch:c,turns:t}),steal:(c,v=1)=>({t:'steal',ch:c,val:v}),drain:(c,v)=>({t:'atbSteal',ch:c,val:v}),
+ heal:v=>({t:'heal',val:v}),regen:(t=2)=>({t:'regen',turns:t}),shield:(v,t=2)=>({t:'shield',val:v,turns:t}),imm:(t=1)=>({t:'immune',turns:t}),au:(t=2)=>({t:'atkUp',turns:t}),
+ du:(t=2)=>({t:'defUp',turns:t}),su:(t=2)=>({t:'spdUp',turns:t}),cu:(t=2)=>({t:'crUp',turns:t}),cl:()=>({t:'cleanse'}),bu:v=>({t:'atbUp',val:v}),cdd:(v=1)=>({t:'cdDown',val:v}),
+ refl:(v,t=2)=>({t:'reflect',val:v,turns:t}),taunt:(t=1)=>({t:'threat',turns:t}),guard:(t=2)=>({t:'defend',turns:t})};
+const KDEF={};
+function KD(key,d){KDEF[key]=d}
+function kitOf(f,el){const d=KDEF[f.key];
+  const L=d.s.map((s,i)=>{const o=clone(s);if(!o.target)o.target='enemy';const ex=d['e'+(i+1)]&&d['e'+(i+1)][el];if(ex){if(Array.isArray(ex))o.eff=(o.eff||[]).concat(clone(ex));else Object.assign(o,clone(ex))}return o});
+  if(d.twice)L.splice(2,9,{name:d.twice,passive:true,target:'self',pv:{type:'twice'}});
+  if(d.p&&d.p.els.includes(el)){const pv={...d.p.pv};if(pv.val!=null&&pv.grow==null){const neg=pv.type==='endure';pv.grow=neg?-1:Math.max(1,Math.round(pv.val*.1));pv.awv=neg?-2:Math.max(1,Math.round(pv.val*.2))}
+    L.push({name:d.p.name,passive:true,target:'self',pv})}
+  return L}
+{const {burn,stun,slow,dd,ad,mark,ab,strip,seal,sil,blk,steal,drain,heal,regen,shield,imm,au,du,su,cu,cl,bu,cdd,refl,taunt,guard}=X;
+
+/* ---- 1★ ---- */
+KD('glob',{s:[{name:'Splat',mult:3.4,scale:'hp'},{name:'Absorb',cd:3,target:'enemy',mult:4.0,scale:'hp',drain:30,eff:[steal(60)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[ad(30)],light:[dd(25)],shadow:[blk(30)]}});
+KD('puffcap',{s:[{name:'Spore Puff',mult:3.3},{name:'Soothing Spores',cd:3,target:'allAllies',eff:[heal(12),regen(2)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[sil(20)],light:[ad(30)],shadow:[mark(30)]}});
+KD('scuttler',{s:[{name:'Pinch',mult:3.4,scale:'def',hits:2},{name:'Shell Up',cd:4,target:'self',eff:[refl(50),du(2)]}],
+ e1:{fire:[burn(25)],water:[dd(25)],nature:[slow(25)],light:[ad(25)],shadow:[dd(30)]}});
+KD('batling',{s:[{name:'Nip',mult:3.6,hits:2,drain:25},{name:'Sonic Shriek',cd:3,target:'allEnemies',mult:2.4,eff:[sil(35)]}],
+ e1:{fire:[burn(20)],water:[slow(20)],nature:[ad(20)],light:[dd(20)],shadow:[mark(25)]}});
+KD('pebblet',{s:[{name:'Pebble Toss',mult:3.4,scale:'def'},{name:'Rockslide',cd:4,target:'allEnemies',mult:2.4,scale:'def',eff:[ab(40,20)]}],
+ e1:{fire:[burn(25)],water:[slow(25)],nature:[stun(15)],light:[stun(15)],shadow:[dd(25)]}});
+KD('wisp',{s:[{name:'Flicker',mult:3.3},{name:'Kindle',cd:3,target:'ally',eff:[bu(30),cu(2),au(2)]}],
+ e1:{fire:[burn(35)],water:[ab(40,15)],nature:[slow(30)],light:[ab(40,15)],shadow:[ad(30)]}});
+
+/* ---- 2★ ---- */
+KD('hexling',{s:[{name:'Pitchfork',mult:3.7,hits:2},{name:'Hex Bolt',cd:3,target:'enemy',mult:4.6,eff:[blk(60)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[dd(30)],light:[ad(30)],shadow:[dd(35)]}});
+KD('owlet',{s:[{name:'Talon',mult:3.2,scale:'spd'},{name:'Night Hymn',cd:4,target:'allEnemies',mult:2.0,scale:'spd',eff:[sil(30)]}],
+ e1:{fire:[burn(25)],water:[slow(30)],nature:[slow(30)],light:[ab(40,15)],shadow:[ad(30)]}});
+KD('fennec',{s:[{name:'Foxfire Bite',mult:3.6,scale:'spd'},{name:'Trickster Dash',cd:3,target:'enemy',mult:4.4,scale:'spd',eff:[steal(70)],self:[bu(20)]}],
+ e1:{fire:[burn(35)],water:[slow(30)],nature:[ad(30)],light:[dd(30)],shadow:[mark(30)]}});
+KD('shellback',{s:[{name:'Shell Bash',mult:3.6,scale:'def'},{name:'Fortify',cd:4,target:'self',eff:[guard(2),imm(1)]}],
+ e1:{fire:[burn(25)],water:[ad(30)],nature:[ad(30)],light:[stun(15)],shadow:[dd(25)]}});
+KD('hopper',{s:[{name:'Tongue Lash',mult:3.4,scale:'hp',eff:[drain(50,15)]},{name:'Croak',cd:3,target:'allEnemies',mult:2.6,scale:'hp',eff:[slow(40)]}],
+ e1:{fire:[burn(20)],water:[],nature:[ad(20)],light:[dd(20)],shadow:[mark(20)]}});
+KD('beetle',{s:[{name:'Horn Charge',mult:3.6,scale:'def'},{name:'Carapace',cd:4,target:'self',eff:[taunt(1),du(2),shield(15)]}],
+ e1:{fire:[burn(25)],water:[slow(25)],nature:[stun(20)],light:[stun(20)],shadow:[dd(25)]}});
+KD('mothseer',{s:[{name:'Dust Wing',mult:3.3},{name:'Moonlit Veil',cd:4,target:'allAllies',eff:[imm(1),su(2)]}],
+ e1:{fire:[burn(25)],water:[slow(30)],nature:[ad(30)],light:[sil(20)],shadow:[ad(30)]}});
+KD('goblin',{s:[{name:'Shank',mult:3.8,hits:2},{name:'Ambush',cd:4,target:'enemy',mult:3.0,team:true,teamK:.4,eff:[ab(50,20)]}],
+ e1:{fire:[burn(25)],water:[ab(30,10)],nature:[slow(25)],light:[dd(25)],shadow:[mark(30)]}});
+KD('snaketail',{s:[{name:'Venom Fang',mult:3.6},{name:'Constrict',cd:3,target:'enemy',mult:4.4,eff:[drain(80,25),slow(50)]}],
+ e1:{fire:[burn(35)],water:[slow(30)],nature:[burn(35)],light:[ad(30)],shadow:[burn(30)]}});
+KD('sproutling',{s:[{name:'Vine Whip',mult:3.4,scale:'hp',drain:30},{name:'Photosynth',cd:3,target:'allAllies',eff:[regen(2)],self:[heal(20)]}],
+ e1:{fire:[burn(20)],water:[slow(25)],nature:[slow(25)],light:[ad(25)],shadow:[dd(20)]}});
+
+/* ---- 3★ ---- */
+KD('grizzlord',{s:[{name:'Maul',mult:3.4,scale:'hp'},{name:'Hibernate',cd:4,target:'self',eff:[heal(25),taunt(1),du(2)]},
+  {name:'Earthshaker Roar',cd:5,target:'allEnemies',mult:3.0,scale:'hp',eff:[stun(25),ad(40)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[stun(20)],light:[stun(20)],shadow:[dd(25)]},
+ p:{els:['nature'],name:'Thick Fur',pv:{type:'endure',val:25}}});
+KD('harpy',{s:[{name:'Rake',mult:3.0,scale:'spd',hits:2},{name:'Gale Dive',cd:3,target:'enemy',mult:4.8,scale:'spd',self:[bu(25)]}],
+ e1:{fire:[burn(25)],water:[ab(30,10)],nature:[slow(25)],light:[ab(30,10)],shadow:[mark(30)]},twice:'Twin Talons'});
+KD('golemite',{s:[{name:'Stone Fist',mult:3.4,scale:'def'},{name:'Bulwark',cd:4,target:'self',eff:[guard(2),shield(20)]},
+  {name:'Seismic Slam',cd:5,target:'allEnemies',mult:3.4,scale:'def',eff:[dd(40),slow(40)]}],
+ e1:{fire:[burn(25)],water:[slow(25)],nature:[stun(20)],light:[stun(20)],shadow:[dd(25)]},
+ p:{els:['light'],name:'Granite Body',pv:{type:'momentum',stat:'def',val:10}}});
+KD('siren',{s:[{name:'Tide Lash',mult:3.3},{name:'Lullaby',cd:4,target:'allEnemies',mult:2.0,eff:[sil(50),ab(40,15)]},
+  {name:'Ocean Chorus',cd:5,target:'allAllies',eff:[heal(20),refl(25)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[ad(30)],light:[dd(25)],shadow:[mark(30)]},
+ p:{els:['water'],name:'Sticky Fingers',pv:{type:'thief',val:35}}});
+KD('lycan',{s:[{name:'Rend',mult:3.8,hits:2},{name:'Blood Howl',cd:4,target:'allAllies',eff:[au(2)],self:[su(2)]},
+  {name:'Moon Frenzy',cd:5,target:'enemy',mult:3.2,team:true,teamK:.55,eff:[dd(50)]}],
+ e1:{fire:[burn(25)],water:[slow(25)],nature:[dd(30)],light:[ad(25)],shadow:[dd(35)]},
+ p:{els:['shadow'],name:'Pack Instinct',pv:{type:'rally',val:30}}});
+KD('tusker',{s:[{name:'Gore',mult:3.4,scale:'hp',hits:2},{name:'Thick Hide',cd:4,target:'self',eff:[taunt(1),refl(40,1)]},
+  {name:'Stampede',cd:5,target:'allEnemies',mult:3.0,scale:'hp',pre:[cdd(1)]}],
+ e1:{fire:[burn(25)],water:[slow(25)],nature:[ad(30)],light:[ad(30)],shadow:[dd(25)]},
+ p:{els:['nature'],name:'Bristleback',pv:{type:'curse',eff:'defDown',val:35}}});
+KD('wrapped',{s:[{name:'Grasp',mult:3.4,scale:'hp'},{name:'Ancient Rot',cd:3,target:'enemy',mult:4.2,scale:'hp',eff:[blk(60),ad(50)]},
+  {name:'Tomb Curse',cd:5,target:'allEnemies',mult:3.0,scale:'hp',eff:[mark(50),sil(30)]}],
+ e1:{fire:[burn(25)],water:[slow(30)],nature:[ad(25)],light:[dd(25)],shadow:[blk(30)]},
+ p:{els:['shadow'],name:'Undying Patience',pv:{type:'despair',val:10,cap:50}}});
+KD('lampbound',{s:[{name:'Wish Bolt',mult:3.9},{name:'Mirage',cd:4,target:'self',eff:[refl(100,1)],self:[bu(20)]},
+  {name:'Three Wishes',cd:5,target:'enemy',mult:6.0,hits:3,eff:[steal(80,3)]}],
+ e1:{fire:[burn(30)],water:[ab(35,15)],nature:[slow(30)],light:[dd(30)],shadow:[ad(30)]},
+ p:{els:['light'],name:'Granted',pv:{type:'extraTurn',val:10}}});
+KD('unicorn',{s:[{name:'Horn Strike',mult:3.2,scale:'spd',drain:20},{name:'Prism Blessing',cd:4,target:'allAllies',eff:[cl(),su(2)]},
+  {name:'Radiant Gallop',cd:5,target:'allEnemies',mult:2.7,scale:'spd',pre:[bu(20)]}],
+ e1:{fire:[burn(25)],water:[slow(25)],nature:[ad(25)],light:[dd(25)],shadow:[mark(25)]},
+ p:{els:['light'],name:'Pure Heart',pv:{type:'adapt'}}});
+KD('octomancer',{s:[{name:'Ink Jet',mult:3.5,hits:2,eff:[drain(40,15)]},{name:'Eight-Arm Ward',cd:4,target:'allAllies',eff:[cdd(1),bu(15),heal(10)]},
+  {name:'Abyssal Rite',cd:5,target:'allAllies',eff:[cdd(1),au(2),su(2),heal(12)]}],
+ e1:{fire:[burn(20)],water:[slow(20)],nature:[ad(20)],light:[dd(20)],shadow:[mark(20)]},
+ p:{els:['water'],name:'Ink Cloud',pv:{type:'curse',eff:'slow',val:40}}});
+KD('scorpion',{s:[{name:'Stinger',mult:3.6},{name:'Pincer Lock',cd:3,target:'enemy',mult:4.6,eff:[strip(70),stun(40)]},
+  {name:'Death Sting',cd:4,target:'enemy',mult:6.2,eff:[burn(100,3),mark(60)]}],
+ e1:{fire:[burn(35)],water:[slow(30)],nature:[burn(35)],light:[ad(30)],shadow:[burn(30)]},
+ p:{els:['fire'],name:'Barbed Tail',pv:{type:'curse',eff:'burn',val:50}}});
+KD('ghast',{s:[{name:'Chill Touch',mult:3.6},{name:'Haunt',cd:3,target:'enemy',mult:4.2,eff:[sil(55),slow(40)]},
+  {name:'Phantom Wail',cd:5,target:'allEnemies',mult:3.2,eff:[ad(45),ab(40,20)]}],
+ e1:{fire:[burn(25)],water:[slow(30)],nature:[ad(30)],light:[dd(25)],shadow:[ad(35)]},
+ p:{els:['water'],name:'Restless',pv:{type:'undying',val:20}}});
+KD('magus',{s:[{name:'Arcane Bolt',mult:3.7},{name:'Ward Break',cd:3,target:'enemy',mult:4.4,eff:[strip(80),blk(70)]},
+  {name:'Meteor Call',cd:5,target:'allEnemies',mult:3.4,hits:2,eff:[burn(40)]}],
+ e1:{fire:[burn(35)],water:[slow(30)],nature:[ad(30)],light:[dd(30)],shadow:[mark(30)]},
+ p:{els:['fire'],name:'Arcane Surge',pv:{type:'momentum',stat:'atk',val:8}}});
+
+/* ---- 4★ ---- */
+KD('ranger',{s:[{name:'Piercing Arrow',mult:3.8},{name:'Volley',cd:3,target:'allEnemies',mult:2.4,hits:2,eff:[mark(40)]},
+  {name:'Starfall Shot',cd:4,target:'enemy',mult:7.0,ignoreDef:true,eff:[mark(70)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[dd(35)],light:[dd(30)],shadow:[mark(35)]},
+ p:{els:['nature','light'],name:'Eagle Eye',pv:{type:'hunter',val:20}}});
+KD('nightblood',{s:[{name:'Bite',mult:3.8,drain:30},{name:'Crimson Mist',cd:4,target:'allEnemies',mult:2.6,drain:20,eff:[steal(50)]},
+  {name:'Blood Moon',cd:5,target:'enemy',mult:6.4,eff:[dd(60)],self:[cu(2)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[ad(30)],light:[dd(30)],shadow:[mark(30)]},
+ p:{els:['fire','shadow'],name:'Thirst',pv:{type:'despair',val:12,cap:60}}});
+KD('manticore',{s:[{name:'Claw',mult:3.5,hits:2},{name:'Tail Spike',cd:3,target:'enemy',mult:4.6,eff:[burn(60),stun(35)]}],
+ e1:{fire:[burn(25)],water:[slow(25)],nature:[stun(15)],light:[stun(15)],shadow:[dd(25)]},twice:'Two-Headed Fury'});
+KD('drakeling',{s:[{name:'Scale Slash',mult:3.8},{name:'Searing Breath',cd:3,target:'allEnemies',mult:2.6,eff:[burn(45),blk(30)]},
+  {name:'Wyrm Rage',cd:5,target:'enemy',mult:6.8,self:[au(2)]}],
+ e1:{fire:[burn(35)],water:[slow(30)],nature:[ad(30)],light:[dd(30)],shadow:[burn(30)]},
+ p:{els:['fire','shadow'],name:'Rising Heat',pv:{type:'momentum',stat:'atk',val:5}}});
+KD('sunplume',{s:[{name:'Plume Strike',mult:3.4,scale:'spd'},{name:'Radiant Display',cd:4,target:'allAllies',eff:[au(2),cu(2)]},
+  {name:'Rebirth Song',cd:5,target:'allAllies',eff:[heal(25),bu(25),cl()]}],
+ e1:{fire:[burn(30)],water:[ab(40,15)],nature:[slow(30)],light:[ab(40,15)],shadow:[ad(30)]},
+ p:{els:['fire','light'],name:'Phoenix Plume',pv:{type:'undying',val:30}}});
+KD('kraken',{s:[{name:'Tentacle Slam',mult:3.4,scale:'hp'},{name:'Deep Embrace',cd:3,target:'enemy',mult:4.4,scale:'hp',eff:[drain(70,25),slow(50)]},
+  {name:'Maelstrom',cd:5,target:'allEnemies',mult:3.2,scale:'hp',eff:[ab(60,25),sil(30)]}],
+ e1:{fire:[burn(25)],water:[stun(20)],nature:[slow(25)],light:[stun(20)],shadow:[dd(25)]},
+ p:{els:['water','shadow'],name:'Abyssal Skin',pv:{type:'adapt'}}});
+KD('treant',{s:[{name:'Branch Smash',mult:3.4,scale:'hp'},{name:'Rootbind',cd:4,target:'self',eff:[guard(2),regen(3)]},
+  {name:'Forest Wrath',cd:5,target:'allEnemies',mult:3.2,scale:'hp',eff:[ad(50)],pre:[heal(12)]}],
+ e1:{fire:[burn(25)],water:[slow(30)],nature:[slow(30)],light:[ad(25)],shadow:[dd(25)]},
+ p:{els:['nature','light'],name:'Thornbark',pv:{type:'curse',eff:'atkDown',val:45}}});
+KD('lich',{s:[{name:'Soul Bolt',mult:3.4},{name:'Phylactery',cd:4,target:'self',eff:[refl(50),heal(25)]},
+  {name:'Grave Tide',cd:5,target:'allEnemies',mult:3.0,eff:[sil(45),blk(45)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[ad(30)],light:[dd(30)],shadow:[dd(35)]},
+ p:{els:['shadow','water'],name:'Undeath',pv:{type:'undying',val:30}}});
+KD('oracle',{s:[{name:'Foresight',mult:3.3},{name:'Fate Weave',cd:4,target:'allAllies',eff:[bu(30),cu(2)]},
+  {name:'Prophecy',cd:5,target:'allEnemies',mult:2.6,eff:[blk(60),seal(50)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[ad(30)],light:[sil(25)],shadow:[mark(30)]},
+ p:{els:['light','fire'],name:'Second Sight',pv:{type:'openAtb',val:15}}});
+KD('paladin',{s:[{name:'Shield Bash',mult:3.6,scale:'def'},{name:'Holy Bastion',cd:4,target:'self',eff:[guard(2),du(2)],pre:[du(2)]},
+  {name:'Judgement',cd:5,target:'enemy',mult:7.0,scale:'def',eff:[strip(90,2),stun(40)]}],
+ e1:{fire:[burn(25)],water:[slow(25)],nature:[stun(20)],light:[stun(20)],shadow:[dd(25)]},
+ p:{els:['light','water'],name:'Aegis Oath',pv:{type:'guard',team:true,val:10}}});
+
+/* ---- 5★ ---- */
+KD('leviathan',{s:[{name:'Coil Strike',mult:3.6,hits:2},{name:'Torrent',cd:3,target:'allEnemies',mult:2.6,eff:[ab(40,15),slow(40)]},
+  {name:'Cataclysm',cd:5,target:'allEnemies',mult:3.2,hits:2}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[ad(30)],light:[dd(30)],shadow:[dd(35)]},
+ e3:{fire:[burn(50),ad(30)],water:[sil(40)],nature:[ad(50)],light:[stun(30)],shadow:[blk(50)]},
+ p:{els:['fire','water','nature'],name:'Dragon’s Pride',pv:{type:'momentum',stat:'atk',val:3}}});
+KD('archon',{s:[{name:'Halo Strike',mult:3.6},{name:'Sanctuary',cd:4,target:'allAllies',eff:[shield(18),refl(30)]},
+  {name:'Ascension',cd:5,target:'allAllies',eff:[heal(25),bu(25),imm(1)]}],
+ e1:{fire:[burn(30)],water:[ab(40,15)],nature:[slow(30)],light:[ab(40,15)],shadow:[dd(30)]},
+ p:{els:['water'],name:'Seraph’s Mercy',pv:{type:'regenSelf',val:8}}});
+KD('colossus',{s:[{name:'Avalanche Fist',mult:3.8,scale:'def'},{name:'Mountain Heart',cd:4,target:'self',eff:[taunt(1),imm(1),shield(25)]},
+  {name:'World Breaker',cd:5,target:'allEnemies',mult:3.6,scale:'def',eff:[stun(30),dd(40)]}],
+ e1:{fire:[burn(25)],water:[slow(25)],nature:[stun(20)],light:[stun(20)],shadow:[dd(30)]},
+ p:{els:['fire'],name:'Bedrock',pv:{type:'endure',val:20}}});
+KD('chronos',{s:[{name:'Time Shard',mult:3.4,scale:'spd'},{name:'Rewind',cd:4,target:'enemy',mult:4.0,scale:'spd',eff:[drain(80,35),slow(50)]},
+  {name:'Stop Time',cd:5,target:'allEnemies',mult:2.8,scale:'spd',eff:[stun(25),ab(50,30)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[slow(30)],light:[slow(30)],shadow:[ab(40,15)]},
+ /* Guy (Light) keeps his own kit (15_guy_skills.js), which expects a support third skill */
+ e3:{light:{target:'allAllies',mult:0,scale:'atk',eff:[]}},
+ p:{els:['water','nature'],name:'Stolen Seconds',pv:{type:'openAtb',val:15}}});
+KD('reaper',{s:[{name:'Scythe',mult:3.8},{name:'Harvest',cd:3,target:'enemy',mult:4.8,drain:40,eff:[steal(60)]},
+  {name:'Final Hour',cd:4,target:'enemy',mult:7.0,execute:true,eff:[seal(60)]}],
+ e1:{fire:[burn(30)],water:[slow(30)],nature:[ad(30)],light:[ad(30)],shadow:[mark(30)]},
+ p:{els:['fire','water','nature'],name:'Death’s Patience',pv:{type:'executioner',val:20}}});
+KD('skywhale',{s:[{name:'Breach',mult:3.4,scale:'hp'},{name:'Song of the Deep',cd:4,target:'allAllies',eff:[heal(18),regen(2)]},
+  {name:'Celestial Wave',cd:5,target:'allEnemies',mult:3.2,scale:'hp',pre:[shield(15)]}],
+ e1:{fire:[burn(25)],water:[ab(40,15)],nature:[slow(30)],light:[ab(40,15)],shadow:[ad(30)]},
+ p:{els:['fire','water','nature'],name:'Leviathan Lungs',pv:{type:'endure',val:22}}});
+}
+/* Guy's Light Chrono Sage: his first skill isn't Speed-scaled */
+{const kb=kitOf;kitOf=function(f,el){const L=kb(f,el);if(f.key==='chronos'&&el==='light'&&L[0])L[0].scale='atk';return L}}
+FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>kitOf(f,el)}});
+/* ---- 77_songkin.js ---- */
+/* ============ Song-kin signatures (2026-11-28) ============
+   Chi: The House Always Wins takes a quarter of what the target has left (Demi).
+   Robin: The Anchor. Takes less damage, and those who strike her may be Stunned.
+   Kate: Steady Heart. Each turn she lifts one harmful effect from every ally, and heals them for each one lifted.
+   Josie: The Chorus Everyone Knows. An encore of every effect seen in the battle. Final Chorus: allies sing along.
+   Carter: Every Word Cuts. A crit on an ally speeds him up, and he answers with a guaranteed crit.
+   Emma: Showstopper. Each turn she rips a beneficial effect from every enemy, and stuns whoever loses one.
+   Kaia: Crescendo silences. Conor: Hard Day's Work defends the weakest. Alexandria: Thornwhip can steal.
+   Guy keeps his own kit (15_guy_skills.js). */
+{const lvOf=(sl,i)=>Math.min(4,(sl&&sl[i])||1);
+ const passive=(list,name,pv,sl,aw)=>{const i=list.length,lv=lvOf(sl,i),n=lv-1,p={...pv};if(p.grow)p.val+=p.grow*n;if(p.chg)p.ch+=p.chg*n;if(aw){if(p.awv)p.val+=p.awv;if(p.awc)p.ch+=p.awc}
+   list.push({name,passive:true,target:'self',pv:p,hits:1,eff:[],self:[],pre:[],scale:'atk',mult:0,cd:0,cdLeft:0,max:4,lv})};
+ const base=buildSkills;buildSkills=function(f,el,aw,sl){const list=base(f,el,aw,sl);if(!f)return list;const k=f.key+'|'+el,act=list.filter(s=>!s.passive);
+  switch(k){
+   case 'reaper|light':{const s=act[2];if(s){s.mult=+(s.mult*.45).toFixed(2);s.execute=false;s.eff=[{t:'demi',val:25}]}break}
+   case 'colossus|water':passive(list,'The Anchor',{type:'anchor',val:20,ch:30,chg:5,awc:10},sl,aw);break;
+   case 'archon|nature':passive(list,'Steady Heart',{type:'purify',val:6,grow:1,awv:2},sl,aw);break;
+   case 'archon|fire':{const s=act[2];if(s){const n=(s.lv||1)-1;Object.assign(s,{target:'allEnemies',scale:'atk',mult:+(2.4*(1+.08*n)*(aw?1.15:1)).toFixed(2),hits:1,eff:[],pre:[],self:[],encore:true})}
+     passive(list,'Final Chorus',{type:'rally',val:30,grow:3,awv:6},sl,aw);break}
+   case 'spellblade|shadow':{const p=list.find(s=>s.passive);if(p){const lv=p.lv||1;p.pv={type:'critGuard',val:25+5*(lv-1)+(aw?10:0)}}break}
+   case 'veilwarden|fire':passive(list,'Showstopper',{type:'showstop'},sl,aw);break;
+   case 'veilwarden|water':{const s=act[2];if(s)s.eff=(s.eff||[]).concat([{t:'silence',ch:50+(aw?15:0),turns:1}]);break}
+   case 'colossus|nature':{const s=act[1];if(s)s.eff=[{t:'defend',turns:2},{t:'atkUp',turns:2}];break}
+   case 'spellblade|nature':{const s=act[0];if(s)s.eff=(s.eff||[]).concat([{t:'steal',ch:40+(aw?15:0),val:1}]);break}
+  }
+  return list}}
+/* ---- 78_story_retune.js ---- */
+/* ============ Story fights retuned for the new kits (2026-11-28) ============
+   The family kits changed what each story fight's enemies can do, so some fights drifted harder or easier.
+   These factors scale each drifted fight's enemy strength back to its original difficulty (measured with
+   thousands of simulated battles against a fixed reference team: act.chapter → factor on the fight's boost). */
+const KIT_RETUNE={'0.0':1.33,'1.0':.775,'1.2':.82,'2.0':.885,'2.1':.88,'2.2':.85,'2.4':.72,'3.2':1.43,'3.4':1.18,'3.5':1.22,'4.0':.9,'4.2':1.16,'4.4':.88};
+STORY.forEach((a,ai)=>a.chapters.forEach((c,ci)=>{const k=KIT_RETUNE[ai+'.'+ci];if(k&&c.fight)c.fight.boost=+((c.fight.boost||1)*k).toFixed(3)}));
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -8167,7 +8535,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='01bfa9466d',OFF_N=118;
+const OFF_VER='eb8ee673ce',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
