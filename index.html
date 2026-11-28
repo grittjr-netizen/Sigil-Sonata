@@ -8234,7 +8234,16 @@ function encoreFx(u){const foes=alive(foesOf(u)).filter(inPlay),mates=alive(mate
   [...(B.seenB||[])].filter(k=>k!=='defend'&&k!=='threat').forEach(k=>mates.forEach(t=>{if(t.debuffs.block)return;
     if(k==='shield'){t.buffs.shield={turns:2};t.shield=Math.max(t.shield,Math.round(t.maxHp*.15))}else if(k==='reflect')t.buffs.reflect={turns:2,val:30};else t.buffs[k]={turns:2}}));
   floatT(u,'Encore!','heal')}
-{const base=doSkill;doSkill=function(u,i,target){const s=u.skills[i];base(u,i,target);if(!B||B.over||!u||u.dead||!s)return;
+{const base=doSkill;doSkill=function(u,i,target){const s=u.skills[i];
+  /* Demi first (Chi): a quarter of what the target has left, then the hit. A Phantom dodge misses the whole skill. */
+  if(s&&s.demiFirst&&B&&!B.over){const t=target&&!target.dead&&target.side!==u.side?target:pickFoe(u,alive(foesOf(u)));
+    if(t){const ph=t.ench&&t.ench.phantom;
+      if(ph&&R()*100<ph){bmsg(`${u.name} uses ${s.name}!`);anim(u,u.side==='a'?'act-a':'act-e');floatT(t,'Evaded','res');statusFx(t,'immune');updAll();return}
+      applyEff(u,t,{t:'demi',val:s.demiFirst});if(t.dead){updAll();return}
+      if(ph){t.ench.phantom=0;try{base(u,i,t)}finally{t.ench.phantom=ph}}else base(u,i,t);target=t}
+    else base(u,i,target)}
+  else base(u,i,target);
+  if(!B||B.over||!u||u.dead||!s)return;
   const foes=foesOf(u),tg=target&&!target.dead&&target.side!==u.side?target:null;
   if(s.encore)encoreFx(u);
   if(s.team){floatT(u,'Together!','fx');alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun).forEach(x=>{const t2=tg&&!tg.dead?tg:pickFoe(x,alive(foes));if(t2)strikeS1(x,t2,s.teamK||.5)})}
@@ -8279,6 +8288,7 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
 {const base=descSkill;descSkill=function(s){if(!s)return '';let t;
   if(s.scale==='spd'&&s.mult){t=base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by SPD/100: the faster it is, the harder it hits)')}else t=base(s);
   if(s.team)t+=` Then every ally strikes the same target with its first skill (at ${Math.round((s.teamK||.5)*100)}% power).`;
+  if(s.demiFirst)t=`First, Demi: cut the target’s HP by ${s.demiFirst===25?'a quarter':s.demiFirst+'%'} of what it has left (bosses: a fifth as much). Then: `+t+' A dodge misses the whole skill.';
   if(s.encore)t+=' Then the encore: every harmful effect seen in this battle hits all enemies for 1 turn, and every beneficial effect seen goes to all allies for 2 turns.';
   return t}}
 {const base=passiveText;passiveText=function(p){switch(p.type){
@@ -8303,7 +8313,7 @@ Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔
   buildSkills(FAM[fk],el,false).forEach(s=>{if(s.passive){const p=s.pv;if(!p)return;
       if(['twice','endure','adapt','curse','momentum','despair'].includes(p.type))t.add(p.type);if(p.type==='rally')t.add('team');if(p.type==='thief')t.add('steal');
       if(p.type==='anchor')t.add('stun');if(p.type==='purify'){t.add('cleanse');t.add('healAlly')}if(p.type==='critGuard')t.add('passive');if(p.type==='showstop'){t.add('strip');t.add('stun')}return}
-    if(s.scale==='spd'&&s.mult)t.add('spdScale');if(s.team)t.add('team');
+    if(s.scale==='spd'&&s.mult)t.add('spdScale');if(s.team)t.add('team');if(s.demiFirst)t.add('demi');
     [...(s.eff||[]),...(s.self||[]),...(s.pre||[])].forEach(e=>{if(['silence','block','reflect','threat','defend','steal','atbSteal','demi'].includes(e.t))t.add(e.t)})});
   return t}}
 /* ---- 76_kits.js ---- */
@@ -8647,7 +8657,7 @@ KD('skywhale',{s1:{name:'Breach',mult:3.4,scale:'hp'},e1:E5([burn(25)],[ab(40,15
 FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>kitOf(f,el)}});
 /* ---- 77_songkin.js ---- */
 /* ============ Song-kin signatures (2026-11-28) ============
-   Chi: The House Always Wins takes a quarter of what the target has left (Demi).
+   Chi: The House Always Wins takes a quarter of what the target has left (Demi), then hits.
    Robin: The Anchor. Takes less damage, and those who strike her may be Stunned.
    Kate: Steady Heart. Each turn she lifts one harmful effect from every ally, and heals them for each one lifted.
    Josie: The Chorus Everyone Knows. An encore of every effect seen in the battle. Final Chorus: every skill of hers that
@@ -8662,7 +8672,7 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
    list.push({name,passive:true,target:'self',pv:p,hits:1,eff:[],self:[],pre:[],scale:'atk',mult:0,cd:0,cdLeft:0,max:4,lv})};
  const base=buildSkills;buildSkills=function(f,el,aw,sl){const list=base(f,el,aw,sl);if(!f)return list;const k=f.key+'|'+el,act=list.filter(s=>!s.passive);
   switch(k){
-   case 'reaper|light':{const s=act[2];if(s){s.mult=+(s.mult*.45).toFixed(2);s.execute=false;s.eff=[{t:'demi',val:25}]}break}
+   case 'reaper|light':{const s=act[2];if(s){s.mult=+(s.mult*.45).toFixed(2);s.execute=false;s.eff=[];s.demiFirst=25}break}
    case 'colossus|water':passive(list,'The Anchor',{type:'anchor',val:20,ch:30,chg:5,awc:10},sl,aw);break;
    case 'archon|nature':passive(list,'Steady Heart',{type:'purify',val:6,grow:1,awv:2},sl,aw);break;
    case 'archon|fire':{const s=act[2];if(s){const n=(s.lv||1)-1;Object.assign(s,{target:'allEnemies',scale:'atk',mult:+(2.4*(1+.08*n)*(aw?1.15:1)).toFixed(2),hits:1,eff:[],pre:[],self:[],encore:true})}
@@ -8699,7 +8709,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='da756d98ce',OFF_N=118;
+const OFF_VER='302de0e103',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
