@@ -8240,7 +8240,9 @@ function encoreFx(u){const foes=alive(foesOf(u)).filter(inPlay),mates=alive(mate
   if(s.team){floatT(u,'Together!','fx');alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun).forEach(x=>{const t2=tg&&!tg.dead?tg:pickFoe(x,alive(foes));if(t2)strikeS1(x,t2,s.teamK||.5)})}
   if(i===0&&!B._rally){const ra=passOf(u,'rally');if(ra&&R()*100<ra.val){const ms=alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun),x=ms[Math.floor(R()*ms.length)],t2=tg&&!tg.dead?tg:pickFoe(u,alive(foes));
     if(x&&t2){B._rally=1;floatT(x,'Joins in!','fx');strikeS1(x,t2,.7);B._rally=0}}}
-  if(!B._twice&&passOf(u,'twice')&&alive(foes).length&&!u.dead){B._twice=1;const t2=tg&&!tg.dead?tg:pickFoe(u,alive(foes));floatT(u,'Again!','fx');base(u,0,t2);B._twice=0}}}
+  /* Attack Twice: the skill it just used (its first or its second) happens again */
+  if(!B._twice&&passOf(u,'twice')&&alive(foes).length&&!u.dead){B._twice=1;const t2=s.target==='enemy'?(tg&&!tg.dead?tg:pickFoe(u,alive(foes))):target;
+    floatT(u,'Again!','fx');base(u,i,t2);B._twice=0}}}
 
 /* ---- Threat and Silence decide what a monster may do ---- */
 const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
@@ -8285,7 +8287,7 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
   case 'momentum':return p.stat==='def'?`Passive. Every hit it takes raises its DEF by ${p.val}% of its base, up to +200%.`:`Passive. Every hit it lands raises its ${STATN2[p.stat]} by ${p.val}% of its base, up to +200%.`;
   case 'endure':return `Passive. No single hit can take more than ${p.val}% of its max HP.`;
   case 'curse':return `Passive. Each enemy that attacks it has a ${p.val}% chance to suffer ${EFFN[p.eff]}${p.eff==='atbDown'?' (−20%)':''}.`;
-  case 'twice':return 'Passive. Attacks twice: after every skill it uses, it strikes again with its first skill.';
+  case 'twice':return 'Passive. Attacks twice: every skill it uses, its first and its second, happens twice in a row (it takes the place of a third skill).';
   case 'despair':return `Passive. Deals ${p.val}% more damage for every harmful effect on its team, itself included (up to +${p.cap||60}%).`;
   case 'thief':return `Passive. Its first skill has a ${p.val}% chance to steal a beneficial effect from the target.`;
   case 'anchor':return `Passive. Takes ${p.val}% less damage, and each enemy that attacks her has a ${p.ch}% chance to be Stunned for 1 turn.`;
@@ -8368,7 +8370,7 @@ KD('grizzlord',{s:[{name:'Maul',mult:3.4,scale:'hp'},{name:'Hibernate',cd:4,targ
   {name:'Earthshaker Roar',cd:5,target:'allEnemies',mult:3.0,scale:'hp',eff:[stun(25),ad(40)]}],
  e1:{fire:[burn(30)],water:[slow(30)],nature:[stun(20)],light:[stun(20)],shadow:[dd(25)]},
  p:{els:['nature'],name:'Thick Fur',pv:{type:'endure',val:25}}});
-KD('harpy',{s:[{name:'Rake',mult:3.0,scale:'spd',hits:2},{name:'Gale Dive',cd:3,target:'enemy',mult:4.8,scale:'spd',self:[bu(25)]}],
+KD('harpy',{s:[{name:'Rake',mult:2.8,scale:'spd',hits:2},{name:'Gale Dive',cd:3,target:'enemy',mult:4.0,scale:'spd',self:[bu(15)]}],
  e1:{fire:[burn(25)],water:[ab(30,10)],nature:[slow(25)],light:[ab(30,10)],shadow:[mark(30)]},twice:'Twin Talons'});
 KD('golemite',{s:[{name:'Stone Fist',mult:3.4,scale:'def'},{name:'Bulwark',cd:4,target:'self',eff:[guard(2),shield(20)]},
   {name:'Seismic Slam',cd:5,target:'allEnemies',mult:3.4,scale:'def',eff:[dd(40),slow(40)]}],
@@ -8424,7 +8426,7 @@ KD('nightblood',{s:[{name:'Bite',mult:3.8,drain:30},{name:'Crimson Mist',cd:4,ta
   {name:'Blood Moon',cd:5,target:'enemy',mult:6.4,eff:[dd(60)],self:[cu(2)]}],
  e1:{fire:[burn(30)],water:[slow(30)],nature:[ad(30)],light:[dd(30)],shadow:[mark(30)]},
  p:{els:['fire','shadow'],name:'Thirst',pv:{type:'despair',val:12,cap:60}}});
-KD('manticore',{s:[{name:'Claw',mult:3.5,hits:2},{name:'Tail Spike',cd:3,target:'enemy',mult:4.6,eff:[burn(60),stun(35)]}],
+KD('manticore',{s:[{name:'Claw',mult:3.5,hits:2},{name:'Tail Spike',cd:3,target:'enemy',mult:3.9,eff:[burn(50),stun(30)]}],
  e1:{fire:[burn(25)],water:[slow(25)],nature:[stun(15)],light:[stun(15)],shadow:[dd(25)]},twice:'Two-Headed Fury'});
 KD('drakeling',{s:[{name:'Scale Slash',mult:3.8},{name:'Searing Breath',cd:3,target:'allEnemies',mult:2.6,eff:[burn(45),blk(30)]},
   {name:'Wyrm Rage',cd:5,target:'enemy',mult:6.8,self:[au(2)]}],
@@ -8535,7 +8537,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='eb8ee673ce',OFF_N=118;
+const OFF_VER='7fa94257f6',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
