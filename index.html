@@ -8168,7 +8168,8 @@ Object.assign(EFFD,{silence:'can only use its first skill',block:'cannot gain be
  threat:'the next enemy to act must attack it with its first skill',defend:'a guardian takes its hits at half damage and strikes back'});
 Object.assign(STL,{silence:'MUTE',block:'⛔',reflect:'RFL',threat:'TAUNT',defend:'GRD'});
 const BUFFK=['atkUp','defUp','spdUp','crUp','shield','regen','immune','reflect','threat','defend'];
-const SPD_REF=100;   /* Speed-scaled skills deal ATK damage multiplied by SPD/100 */
+const SPD_REF=100;
+const JOIN_K=.75;   /* every ally that joins an attack (team attacks, rallies) strikes at 75% power */   /* Speed-scaled skills deal ATK damage multiplied by SPD/100 */
 const foesOf=u=>u.side==='a'?B.enemies:B.allies,matesOf=u=>u.side==='a'?B.allies:B.enemies;
 /* in a Dice Hall duel only the two duelists take part; the benched teams never join in */
 const inPlay=u=>!B||!B.duel||u===B.da||u===B.de;
@@ -8246,9 +8247,9 @@ function encoreFx(u){const foes=alive(foesOf(u)).filter(inPlay),mates=alive(mate
   if(!B||B.over||!u||u.dead||!s)return;
   const foes=foesOf(u),tg=target&&!target.dead&&target.side!==u.side?target:null;
   if(s.encore)encoreFx(u);
-  if(s.team){floatT(u,'Together!','fx');alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun).forEach(x=>{const t2=tg&&!tg.dead?tg:pickFoe(x,alive(foes));if(t2)strikeS1(x,t2,s.teamK||.5)})}
+  if(s.team){floatT(u,'Together!','fx');alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun).forEach(x=>{const t2=tg&&!tg.dead?tg:pickFoe(x,alive(foes));if(t2)strikeS1(x,t2,JOIN_K)})}
   if(!B._rally){const ra=passOf(u,'rally');if(ra&&(ra.anyHit?s.mult>0:i===0)&&R()*100<ra.val){const ms=alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun),x=ms[Math.floor(R()*ms.length)],t2=tg&&!tg.dead?tg:pickFoe(u,alive(foes));
-    if(x&&t2){B._rally=1;floatT(x,'Joins in!','fx');strikeS1(x,t2,.7);B._rally=0}}}
+    if(x&&t2){B._rally=1;floatT(x,'Joins in!','fx');strikeS1(x,t2,JOIN_K);B._rally=0}}}
   /* Attack Twice: the skill it just used (its first or its second) happens again */
   if(!B._twice&&passOf(u,'twice')&&alive(foes).length&&!u.dead){B._twice=1;const t2=s.target==='enemy'?(tg&&!tg.dead?tg:pickFoe(u,alive(foes))):target;
     floatT(u,'Again!','fx');base(u,i,t2);B._twice=0}}}
@@ -8287,12 +8288,12 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
   return base(e,onEnemy)}}
 {const base=descSkill;descSkill=function(s){if(!s)return '';let t;
   if(s.scale==='spd'&&s.mult){t=base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by SPD/100: the faster it is, the harder it hits)')}else t=base(s);
-  if(s.team)t+=` Then every ally strikes the same target with its first skill (at ${Math.round((s.teamK||.5)*100)}% power).`;
+  if(s.team)t+=` Then every ally strikes the same target with its first skill (at ${Math.round(JOIN_K*100)}% power).`;
   if(s.demiFirst)t=`First, Demi: cut the target’s HP by ${s.demiFirst===25?'a quarter':s.demiFirst+'%'} of what it has left (bosses: a fifth as much). Then: `+t+' A dodge misses the whole skill.';
   if(s.encore)t+=' Then the encore: every harmful effect seen in this battle hits all enemies for 1 turn, and every beneficial effect seen goes to all allies for 2 turns.';
   return t}}
 {const base=passiveText;passiveText=function(p){switch(p.type){
-  case 'rally':return p.anyHit?'Passive. Every time she uses a skill that hits, a random ally joins in with its own first skill (70% power).':`Passive. When it uses its first skill, ${p.val}% chance that a random ally joins in with its own first skill (70% power).`;
+  case 'rally':return p.anyHit?'Passive. Every time she uses a skill that hits, a random ally joins in with its own first skill (75% power).':`Passive. When it uses its first skill, ${p.val}% chance that a random ally joins in with its own first skill (75% power).`;
   case 'adapt':return 'Passive. When a harmful effect lands on it, it gains Defense Up for 2 turns and can never suffer that effect again this battle; later attempts bounce back onto the attacker.';
   case 'momentum':return p.stat==='def'?`Passive. Every hit it takes raises its DEF by ${p.val}% of its base, up to +200%.`:`Passive. Every hit it lands raises its ${STATN2[p.stat]} by ${p.val}% of its base, up to +200%.`;
   case 'endure':return `Passive. No single hit can take more than ${p.val}% of its max HP.`;
@@ -8709,7 +8710,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='302de0e103',OFF_N=118;
+const OFF_VER='dd6ff986e0',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
