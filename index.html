@@ -8269,8 +8269,24 @@ SX('hexling|shadow',{bg:'lantern_pavilion',idle:["Everything has a price. Even y
 const MUS_HOME = {music:true, musicVol:55, musicPack:false, sfx:true};
 function MUSET(){ if(typeof S !== "undefined" && S && S.settings){ const s = S.settings; if(s.music === undefined) s.music = true; if(s.musicVol === undefined) s.musicVol = 55; s.sfx = s.sound !== false; return s; } return MUS_HOME; }
 let MUS_AT = null, MUS_PREVIEW = null;
+/* Area music (2026-11-29, plan: art/SHAMISEN_MUSIC_PLAN.md): one shamisen loop per area, in music/area-<name>.m4a,
+   made in ~/Claude/Projects/Zach Diss Track/game-music. If a file can't load, the generated score plays instead. */
+const MUS_AREAS = ["menu", "way", "trial", "abyss", "duel", "dungeon", "boss"];
+function musArea(b){   /* b: the battle in progress, or null when you're on a menu */
+  if(!b) return "menu";
+  if((b.enemies || []).some(u => u.boss && u.hp > 0) || b.kill) return "boss";
+  const dk = b.dk, kind = (typeof DUNGEONS !== "undefined" && DUNGEONS[dk] && DUNGEONS[dk].kind) || dk;
+  if(b.duel || dk === "arena" || dk === "mirror") return "duel";
+  if(kind === "spire" || kind === "pg" || dk === "trial") return "trial";
+  if(kind === "way") return "way";
+  if(kind === "abyss") return "abyss";
+  return "dungeon";
+}
+function musAreaOf(key){ const a = String(key || "").split("|"); const ar = a[a.length - 1]; return a.length > 1 && MUS_AREAS.includes(ar) ? ar : null; }
+function musBase(key){ return musAreaOf(key) ? String(key).split("|").slice(0, -1).join("|") : key; }
 /* the music room in Settings: play any cue on demand */
-const MUS_ROOM = [["Between lives",[["The dark between lives","purg"],["Title screen","home"]]],
+const MUS_ROOM = [["The Ashura shamisen (area music)",[["Menus","1|ashura|calm|w|menu"],["The Way","1|ashura|combat|w|way"],["Trials","1|ashura|combat|w|trial"],["The Abyss","1|ashura|combat|w|abyss"],["Duels","1|ashura|combat|b|duel"],["Dungeons","1|ashura|combat|w|dungeon"],["Bosses","1|ashura|boss|w|boss"]]],
+ ["Between lives",[["The dark between lives","purg"],["Title screen","home"]]],
  ["Act I · The Age of First Song",[["Calm","1|ashura|calm|w"],["Battle","1|ashura|combat|w"],["Boss","1|ashura|boss|w"]]],
  ["Act II · The Long Discord",[["Calm","2|ashura|calm|w"],["Battle","2|ashura|combat|w"],["Boss","2|ashura|boss|w"]]],
  ["Act III · The Jade Reaches (shamisen)",[["Calm","3|ashura|calm|w"],["Battle","3|ashura|combat|w"],["Boss","3|ashura|boss|w"]]],
@@ -8489,22 +8505,22 @@ const MUSIC = (() => {
   function playKey(key){
     if(!ctx || key === curKey) return; curKey = key;
     stopTrack(); stopPack(); if(!key) return;
-    const p = key.split("|"), def = SPECIAL[key] || score(+p[0], p[1], p[2], p[3] === "w");
+    const p = key.split("|"), def = SPECIAL[musBase(key)] || score(+p[0], p[1], p[2], p[3] === "w");
     track = begin(key, def); tryPack(key);
   }
 
   /* ---------- optional music pack: your own files in ./music ---------- */
-  function packNames(key){ const p = key.split("|"); if(SPECIAL[key]) return [key]; const m = p[2] === "boss" ? ["boss", "combat"] : [p[2]];
+  function packNames(key){ const p = key.split("|"), ar = musAreaOf(key); if(ar) return [`area-${ar}`]; if(SPECIAL[key]) return [key]; const m = p[2] === "boss" ? ["boss", "combat"] : [p[2]];
     return m.flatMap(x => [`e${p[0]}-${p[1]}-${x}`, ...(p[3] === "w" ? [`e${p[0]}-${x}-wild`] : []), `e${p[0]}-${x}`]); }
   function stopPack(){ if(!packEl) return; const el = packEl; packEl = null; packKey = null; clearInterval(packFade); const iv = setInterval(() => { el.volume = Math.max(0, el.volume - 0.06); if(el.volume <= 0.01){ el.pause(); clearInterval(iv); } }, 100); }
   function tryPack(key){
-    if(!MUSET().musicPack || location.protocol === "blob:") return;
+    if((!MUSET().musicPack && !musAreaOf(key)) || location.protocol === "blob:") return;   /* area loops play by default */
     const names = packNames(key).filter(n => !packMiss.has(n)); let i = 0;
     const next = () => { if(i >= names.length || curKey !== key) return; const n = names[i++], el = new Audio(); el.loop = true; el.preload = "auto"; el.volume = 0;
       el.onerror = () => { packMiss.add(n); next(); };
       el.oncanplay = () => { el.oncanplay = null; if(curKey !== key || !MUSET().music){ return; } packEl = el; packKey = key; stopTrack(2.5); el.play().catch(() => {});
         packFade = setInterval(() => { const tgt = (MUSET().musicVol ?? 60) / 100; el.volume = Math.min(tgt, el.volume + 0.04); if(el.volume >= tgt) clearInterval(packFade); }, 100); };
-      el.src = "music/" + n + ".mp3"; };
+      el.src = "music/" + n + (n.startsWith("area-") ? ".m4a" : ".mp3"); };
     next();
   }
 
@@ -8535,14 +8551,15 @@ const MUSIC = (() => {
   function wantedKey(){
     if(MUS_PREVIEW) return MUS_PREVIEW;
     if(!MUSET().music) return null;
-    if(typeof S === "undefined" || !S) return "home";
+    if(typeof S === "undefined" || !S) return "home|menu";
     const sc = musScene(); if(sc && /between lives/i.test(sc.o.title || "")) return "purg";
     const [era, land] = musAge(musAct());
     const bt = document.getElementById("battle"), inFight = B && !B.over && bt && !bt.hidden;
+    const area = musArea(inFight ? B : null);   /* the shamisen loop for where you are (Settings, music room) */
     if(inFight){ const boss = (B.enemies || []).some(u => u.boss && u.hp > 0) || !!B.kill;
       const built = !!B.duel || B.dk === "arena" || B.dk === "mirror";
-      return [era, land, boss ? "boss" : "combat", built ? "b" : "w"].join("|"); }
-    return [era, land, "calm", "w"].join("|");   /* the Ashura valley is open country: the acoustic score */
+      return [era, land, boss ? "boss" : "combat", built ? "b" : "w", area].join("|"); }
+    return [era, land, "calm", "w", area].join("|");   /* the Ashura valley is open country: the acoustic score */
   }
   function sync(){ try{ applyVolume(); if(ctx && live) playKey(wantedKey()); }catch(e){ console.warn("music:", e); } }
   function unlock(){
@@ -8556,7 +8573,7 @@ const MUSIC = (() => {
   }
   /* test hook: render any cue offline */
   async function render(key, seconds){ const off = new OfflineAudioContext(2, 44100 * seconds, 44100); const keep = [ctx, track, curKey]; init(off); musicBus.gain.value = 0.7;
-    track = begin(key, SPECIAL[key] || (p => score(+p[0], p[1], p[2], p[3] === "w"))(key.split("|"))); let guard = 0; while(track.t < seconds && guard++ < 1e5){ stepAt(track, track.step, track.t); track.step++; track.t += 60 / track.def.bpm / 4; }
+    track = begin(key, SPECIAL[musBase(key)] || (p => score(+p[0], p[1], p[2], p[3] === "w"))(key.split("|"))); let guard = 0; while(track.t < seconds && guard++ < 1e5){ stepAt(track, track.step, track.t); track.step++; track.t += 60 / track.def.bpm / 4; }
     const buf = await off.startRendering(); ctx = null; track = null; curKey = null; live = false; return buf; }
   return {sync, fx, unlock, render, get now(){ return curKey; }, toggle(){ MUSET().music = !MUSET().music; if(!MUSET().music){ stopPack(); } sync(); return MUSET().music; }};
 })();
@@ -8569,7 +8586,7 @@ setInterval(()=>{try{MUSIC.sync()}catch(e){}},1200);
 {const base=openSettings;openSettings=function(){const om=openModal;openModal=function(fn,...r){openModal=om;return om(()=>fn().replace('<div class="sect"><h4>Redeem a gift code</h4>',
   `<div class="sect"><h4>Music</h4><div class="row"><button class="btn sm" onclick="MUSIC.toggle();persist();drawModal()">Music: ${MUSET().music?'On':'Off'}</button>
    <label class="small" style="display:flex;align-items:center;gap:6px">Volume <input type="range" min="0" max="100" value="${MUSET().musicVol}" oninput="MUSET().musicVol=+this.value;MUSIC.sync()" onchange="persist()"></label></div>
-   <p class="muted small" style="margin:6px 0 0">Sonata’s score: each age of the valley has its own, and battles and bosses change it.</p>${musRoomHTML()}</div><div class="sect"><h4>Redeem a gift code</h4>`),...r)};try{base()}finally{openModal=om}}}
+   <p class="muted small" style="margin:6px 0 0">The Ashura shamisen plays everywhere: calm on the menus, catchy in duels, heavy in boss fights. Sonata’s own score is still in the music room.</p>${musRoomHTML()}</div><div class="sect"><h4>Redeem a gift code</h4>`),...r)};try{base()}finally{openModal=om}}}
 {const base=closeModal;closeModal=function(){if(MUS_PREVIEW){MUS_PREVIEW=null;try{MUSIC.sync()}catch(e){}}return base.apply(this,arguments)}}
 {const base=closeAll;closeAll=function(){if(MUS_PREVIEW){MUS_PREVIEW=null;try{MUSIC.sync()}catch(e){}}return base.apply(this,arguments)}}
 {const st=document.createElement('style');st.textContent=`.musroom{margin-top:10px}.musroom .mrow{margin-top:8px}.musroom .row{gap:6px;flex-wrap:wrap;margin-top:4px}`;document.head.appendChild(st)}
@@ -8733,7 +8750,8 @@ function lineFace(line){const t=typeof line.t==='string'?line.t:'';
    Beneficial: Reflect (sends a share of each hit back), Threat (the next enemy to act must hit this monster with its
    first skill), Defend (a guardian takes that ally's hits at half damage and strikes back with its first skill).
    Effects: steal (takes beneficial effects), atbSteal (drains Attack Bar into the caster's), demi (a quarter of current HP).
-   Skills: scale:'spd' (ATK damage multiplied by SPD/100), team:true (every ally follows up with its first skill), encore:true.
+   Skills: scale:'spd' (ATK damage multiplied by SPD/100), team:true (every ally follows up with its first skill; teamPow sets
+   their power), encore:true (encoreFirst: before the hit, not after), again:true (the user takes another turn right away).
    Passives: rally, adapt, momentum, endure, curse, twice, despair, thief, and the Song-kin's anchor, purify,
    critGuard and showstop. Kits that use them are in 76_kits.js and 77_songkin.js. */
 DEB.push('silence','block');
@@ -8810,6 +8828,8 @@ function encoreFx(u,s){const dt=(s&&s.encoreTurns)||1,bt=dt+1;const foes=alive(f
     if(k==='shield'){t.buffs.shield={turns:bt};t.shield=Math.max(t.shield,Math.round(t.maxHp*.15))}else if(k==='reflect')t.buffs.reflect={turns:bt,val:30};else t.buffs[k]={turns:bt}}));
   floatT(u,'Encore!','heal')}
 {const base=doSkill;doSkill=function(u,i,target){const s=u.skills[i];
+  /* The Last Word (Robin): the encore comes first, then the hit */
+  if(s&&s.encore&&s.encoreFirst&&B&&!B.over&&u&&!u.dead)encoreFx(u,s);
   /* Demi first (Chi): a quarter of what the target has left, then the hit. A Phantom dodge misses the whole skill. */
   if(s&&s.demiFirst&&B&&!B.over){const t=target&&!target.dead&&target.side!==u.side?target:pickFoe(u,alive(foesOf(u)));
     if(t){const ph=t.ench&&t.ench.phantom;
@@ -8823,13 +8843,17 @@ function encoreFx(u,s){const dt=(s&&s.encoreTurns)||1,bt=dt+1;const foes=alive(f
   else base(u,i,target);
   if(!B||B.over||!u||u.dead||!s)return;
   const foes=foesOf(u),tg=target&&!target.dead&&target.side!==u.side?target:null;
-  if(s.encore)encoreFx(u,s);
-  if(s.team){floatT(u,'Together!','fx');alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun).forEach(x=>{const t2=tg&&!tg.dead?tg:pickFoe(x,alive(foes));if(t2)strikeS1(x,t2,JOIN_K)})}
+  if(s.encore&&!s.encoreFirst)encoreFx(u,s);
+  if(s.team){floatT(u,'Together!','fx');alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun).forEach(x=>{const t2=tg&&!tg.dead?tg:pickFoe(x,alive(foes));if(t2)strikeS1(x,t2,s.teamPow||JOIN_K)})}
   if(!B._rally){const ra=passOf(u,'rally');if(ra&&(ra.anyHit?s.mult>0:i===0)&&R()*100<ra.val){const ms=alive(matesOf(u)).filter(x=>x!==u&&inPlay(x)&&!x.debuffs.stun),x=ms[Math.floor(R()*ms.length)],t2=tg&&!tg.dead?tg:pickFoe(u,alive(foes));
     if(x&&t2){B._rally=1;floatT(x,'Joins in!','fx');strikeS1(x,t2,JOIN_K);B._rally=0}}}
   /* Attack Twice: the skill it just used (its first or its second) happens again */
   if(!B._twice&&passOf(u,'twice')&&alive(foes).length&&!u.dead){B._twice=1;const t2=s.target==='enemy'?(tg&&!tg.dead?tg:pickFoe(u,alive(foes))):target;
     floatT(u,'Again!','fx');base(u,i,t2);B._twice=0}}}
+
+/* Spotlight (Emma): after the skill, she takes another turn right away */
+{const base=endTurn;endTurn=function(u,used){base(u,used);const s=u&&u.skills&&u.skills[used];
+  if(B&&!B.over&&s&&s.again&&!u.dead){u.atb=Math.max(u.atb,1000)+4000;floatT(u,'Again!','heal');statusFx(u,'atbUp');u.bonusTurns=(u.bonusTurns||0)+1}}}
 
 /* ---- Threat and Silence decide what a monster may do ---- */
 const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
@@ -8852,7 +8876,7 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
   const md=passOf(u,'medic');if(md){const w=alive(matesOf(u)).filter(inPlay).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];if(w&&w.hp<w.maxHp)heal(w,Math.round(w.maxHp*md.val/100),u)}
   const sh=passOf(u,'showstop');if(sh)alive(foesOf(u)).filter(inPlay).forEach(x=>{const ks=Object.keys(x.buffs).filter(b=>b!=='defend');if(!ks.length)return;
     const resist=clamp(x.res-u.acc,15,100);if(R()*100<resist){floatT(x,'Resisted','res');return}
-    const b=ks[0];delete x.buffs[b];if(b==='shield')x.shield=0;x.atb=Math.max(0,x.atb-300);if(!x.buffs.immune){putDebuff(x,'stun',1);if(sh.sil)putDebuff(x,'silence',2)}floatT(x,'Showstopper!','fx');statusFx(x,'stun')})}}
+    const b=ks[0];delete x.buffs[b];if(b==='shield')x.shield=0;x.atb=Math.max(0,x.atb-300);if(!x.buffs.immune){putDebuff(x,'defDown',2);if(sh.sil)putDebuff(x,'silence',2)}floatT(x,'Showstopper!','fx');statusFx(x,'defDown')})}}
 
 /* ---- words ---- */
 {const base=effText;effText=function(e,onEnemy){const c=e.ch&&e.ch<100?e.ch+'% chance to ':'';
@@ -8866,10 +8890,12 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
   return base(e,onEnemy)}}
 {const base=descSkill;descSkill=function(s){if(!s)return '';let t;
   if(s.scale==='spd'&&s.mult){t=base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by SPD/100: the faster it is, the harder it hits)')}else t=base(s);
-  if(s.team)t+=` Then every ally strikes the same target with its first skill (at ${Math.round(JOIN_K*100)}% power).`;
+  if(s.team)t+=s.target==='allEnemies'?` Then every ally strikes with its first skill (at ${Math.round((s.teamPow||JOIN_K)*100)}% power).`:` Then every ally strikes the same target with its first skill (at ${Math.round((s.teamPow||JOIN_K)*100)}% power).`;
+  if(s.again)t+=' Then she takes another turn right away.';
   if(s.demiFirst)t=`First, Demi: cut the target’s HP by ${s.demiFirst===25?'a quarter':s.demiFirst===33?'a third':s.demiFirst+'%'} of what it has left (bosses: a fifth as much). Then: `+t+' A dodge misses the whole skill.';
   if(s.healLow)t+=` The ally with the lowest HP recovers ${s.healLow}% of the damage dealt.`;
-  if(s.encore){const d=s.encoreTurns||1;t+=` Then the encore: every harmful effect seen in this battle hits all enemies for ${d} turn${d>1?'s':''}, and every beneficial effect seen goes to all allies for ${d+1} turns.`}
+  if(s.encore){const d=s.encoreTurns||1,e=`every harmful effect seen in this battle hits all enemies for ${d} turn${d>1?'s':''}, and every beneficial effect seen goes to all allies for ${d+1} turns.`;
+    t=s.encoreFirst?`First, the encore: ${e} Then: `+t:t+` Then the encore: ${e}`}
   return t}}
 {const base=passiveText;passiveText=function(p){switch(p.type){
   case 'rally':return p.anyHit?'Passive. Every time she uses a skill that hits, a random ally joins in with its own first skill (75% power).':`Passive. When it uses its first skill, ${p.val}% chance that a random ally joins in with its own first skill (75% power).`;
@@ -8884,7 +8910,7 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
   case 'purify':return `Passive. At the start of each of her turns, removes ${p.n>1?p.n+' harmful effects':'1 harmful effect'} from every ally, then heals all allies ${p.val}% of max HP for each one removed.`;
   case 'critGuard':return `Passive. When an enemy lands a critical hit on an ally${p.self?' or on him':''}, his Attack Bar fills by ${p.val}% and he strikes that attacker with his first skill, which always crits.`;
   case 'medic':return `Passive. At the start of each of her turns, she heals the ally with the lowest HP for ${p.val}% of its max HP.`;
-  case 'showstop':return `Passive. At the start of each of her turns, removes 1 beneficial effect from every enemy. Each enemy that loses one also loses 30% Attack Bar and is Stunned for 1 turn${p.sil?', then Silenced for 2':''}.`}
+  case 'showstop':return `Passive. At the start of each of her turns, removes 1 beneficial effect from every enemy. Each enemy that loses one also loses 30% Attack Bar and suffers Defense Break for 2 turns${p.sil?' and Silence for 2':''}.`}
   return base(p)}}
 /* Codex search tags for the new mechanics */
 Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔','debuff'],reflect:['Reflect','🪞','buff'],threat:['Threat (taunt)','📣','buff'],defend:['Defend an ally','🤝','buff'],
@@ -8893,8 +8919,8 @@ Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔
 {const base=skillTagsOf;skillTagsOf=function(fk,el){const t=base(fk,el);if(t._nm)return t;t._nm=1;
   buildSkills(FAM[fk],el,false).forEach(s=>{if(s.passive){const p=s.pv;if(!p)return;
       if(['twice','endure','adapt','curse','momentum','despair'].includes(p.type))t.add(p.type);if(p.type==='rally')t.add('team');if(p.type==='thief')t.add('steal');
-      if(p.type==='anchor')t.add('stun');if(p.type==='purify'||p.type==='medic'){t.add('healAlly');if(p.type==='purify')t.add('cleanse')}if(p.type==='critGuard')t.add('passive');if(p.type==='showstop'){t.add('strip');t.add('stun')}return}
-    if(s.scale==='spd'&&s.mult)t.add('spdScale');if(s.team)t.add('team');if(s.healLow)t.add('healAlly');if(s.demiFirst)t.add('demi');
+      if(p.type==='anchor')t.add('stun');if(p.type==='purify'||p.type==='medic'){t.add('healAlly');if(p.type==='purify')t.add('cleanse')}if(p.type==='critGuard')t.add('passive');if(p.type==='showstop'){t.add('strip');t.add('defDown')}return}
+    if(s.scale==='spd'&&s.mult)t.add('spdScale');if(s.team)t.add('team');if(s.healLow)t.add('healAlly');if(s.demiFirst)t.add('demi');if(s.again)t.add('extraTurn');
     [...(s.eff||[]),...(s.self||[]),...(s.pre||[])].forEach(e=>{if(['silence','block','reflect','threat','defend','steal','atbSteal','demi'].includes(e.t))t.add(e.t)})});
   return t}}
 /* ---- 76_kits.js ---- */
@@ -9239,29 +9265,43 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
 /* ---- 77_songkin.js ---- */
 /* ============ Song-kin signatures (2026-11-28) ============
    Chi: The House Always Wins takes a quarter of what the target has left (Demi), then hits.
-   Robin: The Anchor. Takes less damage, and those who strike her may be Stunned.
+   Robin: The Anchor. Takes less damage, and those who strike her may be Stunned. Home Ground also gives her Threat.
+   The Last Word (2026-11-29): the encore first (every effect seen in the battle), then a hit that can Buff Block and Silence.
    Kate: Steady Heart. Each turn she lifts one harmful effect from every ally, and heals them for each one lifted.
-   Josie: The Chorus Everyone Knows. An encore of every effect seen in the battle. Final Chorus: every skill of hers that
-   hits brings an ally in with it.
+   Josie: The Chorus Everyone Knows (2026-11-29: the encore went to Robin). Hits every enemy with a Burn chance, then the
+   whole team sings along: every ally strikes with its first skill. Final Chorus: every skill of hers that hits brings an ally in with it.
    Carter: Every Word Cuts. A crit on an ally speeds him up, and he answers with a guaranteed crit.
-   Emma: Showstopper. Each turn she rips a beneficial effect from every enemy, and stuns whoever loses one.
-   Kaia: Crescendo silences, and Lullaby Bridge cuts the whole team's cooldowns by 1. Conor: Hard Day's Work defends the weakest (his Defense and a shield). Alexandria: Thornwhip
+   Emma: Showstopper. Each turn she rips a beneficial effect from every enemy, and Defense Breaks whoever loses one.
+   Her attacks scale with SPD, Encore Blaze hits twice, and Spotlight gives Attack Up and Haste, then another turn.
+   Kaia: Bow Draw can Buff Block, Lullaby Bridge cuts the team's cooldowns by 1 and gives Reflect, and Crescendo
+   drains Attack Bar into hers and silences. Conor: Hard Day's Work defends the weakest (his Defense and a shield). Alexandria: Thornwhip
    can steal, Rootdrink heals the team, and The Cranes Answer: her animals join her attacks.
    Guy keeps his own kit (15_guy_skills.js). */
 {const lvOf=(sl,i)=>Math.min(4,(sl&&sl[i])||1);
+ /* an effect chance added here: +5 per skill level and +15 when awakened, like the base kit's own */
+ const upc=(s,ch,aw)=>Math.min(100,ch+5*(((s&&s.lv)||1)-1)+(aw?15:0));
  const passive=(list,name,pv,sl,aw)=>{const i=list.length,lv=lvOf(sl,i),n=lv-1,p={...pv};if(p.grow)p.val+=p.grow*n;if(p.chg)p.ch+=p.chg*n;if(aw){if(p.awv)p.val+=p.awv;if(p.awc)p.ch+=p.awc}
    list.push({name,passive:true,target:'self',pv:p,hits:1,eff:[],self:[],pre:[],scale:'atk',mult:0,cd:0,cdLeft:0,max:4,lv})};
  const base=buildSkills;buildSkills=function(f,el,aw,sl){const list=base(f,el,aw,sl);if(!f)return list;const k=f.key+'|'+el,act=list.filter(s=>!s.passive);
   switch(k){
    case 'reaper|light':{const s=act[2];if(s){s.mult=+(s.mult*.45).toFixed(2);s.execute=false;s.eff=[];s.demiFirst=25}break}
-   case 'colossus|water':passive(list,'The Anchor',{type:'anchor',val:20,ch:30,chg:5,awc:10},sl,aw);break;
+   case 'colossus|water':{const [,s2,s3]=act;
+     if(s2)s2.self=(s2.self||[]).concat([{t:'threat',turns:2}]);   /* Home Ground: she plants her feet and draws the fire */
+     if(s3)Object.assign(s3,{encore:true,encoreFirst:true,eff:[{t:'block',ch:upc(s3,50,aw),turns:2},{t:'silence',ch:upc(s3,50,aw),turns:2}]});
+     passive(list,'The Anchor',{type:'anchor',val:20,ch:30,chg:5,awc:10},sl,aw);break}
    case 'archon|nature':passive(list,'Steady Heart',{type:'purify',val:6,grow:1,awv:2},sl,aw);break;
-   case 'archon|fire':{const s=act[2];if(s){const n=(s.lv||1)-1;Object.assign(s,{target:'allEnemies',scale:'atk',mult:+(2.4*(1+.08*n)*(aw?1.15:1)).toFixed(2),hits:1,eff:[],pre:[],self:[],encore:true})}
+   case 'archon|fire':{const s=act[2];if(s){const n=(s.lv||1)-1;Object.assign(s,{target:'allEnemies',scale:'atk',mult:+(2.4*(1+.08*n)*(aw?1.15:1)).toFixed(2),hits:1,eff:[{t:'burn',ch:upc(s,50,aw),turns:2}],pre:[],self:[],team:true})}
      passive(list,'Final Chorus',{type:'rally',val:100,anyHit:true},sl,aw);break}
    case 'spellblade|shadow':{const p=list.find(s=>s.passive);if(p){const lv=p.lv||1;p.pv={type:'critGuard',val:25+5*(lv-1)+(aw?10:0)}}break}
-   case 'veilwarden|fire':passive(list,'Showstopper',{type:'showstop'},sl,aw);break;
-   case 'veilwarden|water':{const s=act[2];if(s)s.eff=(s.eff||[]).concat([{t:'silence',ch:50+(aw?15:0),turns:1}]);
-     const s2=act[1];if(s2)s2.eff=(s2.eff||[]).concat([{t:'cdDown',val:1}]);break}   /* Lullaby Bridge also cuts the team's cooldowns */
+   case 'veilwarden|fire':{const [s1,s2,s3]=act;
+     [s1,s2].forEach(x=>{if(x&&x.mult)x.scale='spd'});   /* Emma plays faster than anyone can follow */
+     if(s2)s2.hits=2;   /* Encore Blaze: once more, louder */
+     if(s3)Object.assign(s3,{eff:[{t:'atkUp',turns:2},{t:'spdUp',turns:2}],again:true});   /* Spotlight: no heal; Haste, and she goes again */
+     passive(list,'Showstopper',{type:'showstop'},sl,aw);break}
+   case 'veilwarden|water':{const [s1,s2,s3]=act;
+     if(s1)s1.eff=(s1.eff||[]).concat([{t:'block',ch:upc(s1,35,aw),turns:2}]);
+     if(s2)s2.eff=(s2.eff||[]).concat([{t:'cdDown',val:1},{t:'reflect',val:30,turns:2}]);   /* Lullaby Bridge also cuts the team's cooldowns and gives Reflect */
+     if(s3){s3.eff=(s3.eff||[]).map(e=>e.t==='atbDown'?{t:'atbSteal',ch:e.ch,val:e.val}:e).concat([{t:'silence',ch:50+(aw?15:0),turns:1}])}break}   /* Crescendo drains their Attack Bar into hers */
    case 'colossus|nature':{if(act[0])act[0].mult=+(act[0].mult*1.25).toFixed(2);   /* Plowshare hits harder: his second skill no longer deals damage */
      const s=act[1];if(s)s.eff=[{t:'defend',turns:2},{t:'defUp',turns:2},{t:'shield',val:15+3*((s.lv||1)-1),turns:2}];break}
    case 'spellblade|nature':{/* Alexandria: animals settle near her and plants lean toward her */
@@ -9606,7 +9646,7 @@ const SW={
  'chronos|light':{up:'Déjà Vu’s extra-turn chance +10%.',bg:'moon',lines:[[N,"Guy is humming again. This time you know the tune before he finishes it."],['@',"You’ve heard the whole song now, haven’t you? Not the notes. The song."],['@',"I used to borrow time. Now I think time is lending itself to us. Funny, the difference."],[N,"He hums the last bar. The air between you rings a little after he stops."]]},
  'reaper|light':{up:'The House Always Wins takes a third of what the target has left, not a quarter.',bg:'lantern_pavilion',lines:[[N,"Chi deals two hands of cards onto the table, face down, and slides one to you."],['@',"Pick. No, don’t look. Looking is for amateurs."],['@',"You know what the house really is? It’s the part of the bet nobody walks away with. I just take a bigger cut now."],[N,"He flips both hands. Two identical full houses. He laughs until Kate shouts at him from the porch."]]},
  'archon|nature':{up:'Steady Heart lifts 2 harmful effects from every ally.',bg:'sun',lines:[[N,"Kate is mending a fence at the edge of the field, with her sleeves rolled up and nails in her mouth."],['@',"Everyone thinks steady means slow. It doesn’t. It means you don’t let the bad day win twice."],['@',"Hold this. No, the other end. There. Now it’ll stand through the winter."],[N,"When you look back from the road, the whole fence is humming faintly, like a plucked string."]]},
- 'archon|fire':{up:'The Chorus Everyone Knows: the encore lasts 2 turns.',bg:'plumlantern',lines:[[N,"Josie is on the inn table again, boots and all, and the whole room is singing the chorus she wrote this morning."],['@',"Again! From the top! You, Outsider, you’re flat. Gloriously flat. Keep doing it."],['@',"A song that ends is a waste of a song. This one doesn’t end. It just waits for the next room."],[N,"Three streets away, a baker who never heard it is humming it into the dough."]]},
+ 'archon|fire':{up:'The Chorus Everyone Knows: the whole team sings along at full power.',bg:'plumlantern',lines:[[N,"Josie is on the inn table again, boots and all, and the whole room is singing the chorus she wrote this morning."],['@',"Again! From the top! You, Outsider, you’re flat. Gloriously flat. Keep doing it."],['@',"A song that ends is a waste of a song. This one doesn’t end. It just waits for the next room."],[N,"Three streets away, a baker who never heard it is humming it into the dough."]]},
  'colossus|water':{up:'The Anchor stuns attackers 50% of the time.',bg:'lake',lines:[[N,"Robin stands at the water’s edge while Guy and the girls argue about whose turn it is to cook."],['@',"Every family needs one person who doesn’t move. It’s me. It’s always been me."],['@',"People think that’s a burden. It isn’t. It’s the best seat in the house. I see everyone come home."],[N,"The lake goes still around her ankles, as if it’s listening for her to decide."]]},
  'veilwarden|fire':{up:'Showstopper also Silences for 2 turns.',bg:'lantern_pavilion',lines:[[N,"Emma tunes her lute once, hard, and every lantern in the square swings toward her."],['@',"There’s a moment, right before the drop, when the whole crowd forgets to breathe. I live there."],['@',"Watch. One note, and nobody gets to talk until I say."],[N,"She strikes it. The square goes so quiet you can hear the lanterns burning."]]},
  'veilwarden|water':{up:'Lullaby Bridge cuts the team’s cooldowns by 2.',bg:'lake',lines:[[N,"Kaia plays on the old bridge at dusk, and the river slows down to listen."],['@',"Emma plays to make people move. I play to make them rest. Both are music. Mine just doesn’t get thanked."],['@',"There. Feel that? Everything that was waiting just got a little closer."],[N,"The bridge hums for an hour after she leaves."]]},
@@ -9621,7 +9661,7 @@ function swApply(m,list){if(!songWoken(m))return list;const k=m.fam+'|'+m.el,act
    case 'chronos|light':{const p=P('extraTurn');if(p)p.pv.val+=10;break}
    case 'reaper|light':{const s=act.find(x=>x.demiFirst);if(s)s.demiFirst=33;break}
    case 'archon|nature':{const p=P('purify');if(p)p.pv.n=2;break}
-   case 'archon|fire':{const s=act.find(x=>x.encore);if(s)s.encoreTurns=2;break}
+   case 'archon|fire':{const s=act.find(x=>x.team);if(s)s.teamPow=1;break}
    case 'colossus|water':{const p=P('anchor');if(p)p.pv.ch=Math.max(50,p.pv.ch);break}
    case 'veilwarden|fire':{const p=P('showstop');if(p)p.pv.sil=true;break}
    case 'veilwarden|water':{const s=act[1];if(s)(s.eff||[]).forEach(e=>{if(e.t==='cdDown')e.val=2});break}
@@ -9663,7 +9703,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='7f2a9bf05c',OFF_N=118;
+const OFF_VER='7b385b2e4f',OFF_N=118;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
