@@ -6150,7 +6150,8 @@ const listN=ks=>{const n=ks.map(kname);return n.length<2?n.join(''):n.slice(0,-1
    Every scene is her own: her place, her voice, what she wants. Each has an A/B choice with her own answer.
    ♥80 is the night (sensual, never explicit: it fades at the line and picks up in the afterglow).
    ♥100 is how she chooses you, and she joins. The last scene remembers what you chose at ♥80.
-   Scene format: ['bg','Title', ...lines]. '@' is her; a choice line's id is set here (rom|key|n);
+   Scene format: ['bg','Title', ...lines]. '@' is her; a choice line's id is set here (rom|key|n; a second choice in
+   the same scene gives its own id suffix, e.g. id:'t' makes rom|key|nt);
    {ifc:[n,i]} shows a line only if you picked option i in scene n. Written in 42-46_romance_*.js. */
 const ROM_AT=[20,40,60,80,100],ROMS={};
 function romFix(L,k){if(Array.isArray(L))return L.map((x,i)=>i===0&&x==='@'?k:x);
@@ -6158,7 +6159,7 @@ function romFix(L,k){if(Array.isArray(L))return L.map((x,i)=>i===0&&x==='@'?k:x)
   if(o.ifc){const [n,i]=o.ifc;o.if=()=>ST().ch[`rom|${k}|${n}`]===i;delete o.ifc}
   if(o.choice)o.choice=o.choice.map(c=>({...c,then:(c.then||[]).map(x=>romFix(x,k))}));return o}
 function RS(k,scenes){ROMS[k]=scenes.map((s,n)=>{const [bg,title,...lines]=s;
-  return {bg,title,lines:lines.map(L=>{const o=romFix(L,k);if(o&&o.choice)o.id=`rom|${k}|${n}`;return o})}})}
+  return {bg,title,lines:lines.map(L=>{const o=romFix(L,k);if(o&&o.choice)o.id=o.id?`rom|${k}|${n}${o.id}`:`rom|${k}|${n}`;return o})}})}
 /* how many of her scenes you've had. Saves from before these scenes count the ones their affection has passed. */
 function romSeen(k){const st=ST();st.rs=st.rs||{};if(st.rs[k]==null){const g=(st.gifts||{})[k]||0;st.rs[k]=g?Math.min(5,Math.floor((st.aff[k]||0)/20)):0}return st.rs[k]}
 {const old=giveGift;giveGift=function(k){if(!ROMS[k])return old(k);
@@ -7668,9 +7669,23 @@ RS('spellblade|nature',[
   [N,"Alexandria’s terrace at midnight, the cranes asleep on one leg in the reeds, the moon huge over the mountains. She has spread a silk blanket beneath the plum tree, and lit three lanterns."],
   ['@',"A hundred and fifty years, and I’ve buried most of what I loved. Stay until morning anyway."],
   [N,"She takes off her glasses and sets them on the grass. Then she unknots the sash of her red dragon robe, slowly, and lets it slide from her shoulders, and the moonlight finds the warm brown of her skin, and her dark curls tumble loose down her back."],
+  [N,"Beside the blanket sits a lacquered box. She opens it with one finger and turns it toward you: a great curved bear claw, polished smooth as river stone, and a coil of soft red silk cords."],
+  {who:'@',id:'t',t:"A hundred and fifty years teaches a woman to come prepared. Choose, Outsider.",choice:[
+   {t:"The bear claw.",then:[
+    ['@',"Good. Lie still. It’s older than both of us, and it has never once been used in anger."],
+    [N,"She draws its tip down your spine, lightly, so lightly, a single slow line from your neck to the small of your back, and every hair on your body stands up to follow it, the way the flowers follow her."],
+    ['@',"There. Now you know how the plants feel."]]},
+   {t:"The bed restraints.",then:[
+    ['@',"Bold. I approve."],
+    [N,"She loops the red silk around your wrists and ties it to the plum tree with a knot older than your whole world. Then the vines curl up out of the grass and help, gently, because they always do what she wants."],
+    ['@',"Comfortable? Good. You’re not going anywhere until I say."]]}]},
   [N,"She draws you down onto the silk. The flowers in the garden turn toward you both. Petals drift down onto her bare shoulders, your hands, her throat. She’s laughing softly, and then not laughing, her breath going deep and slow, her long fingers tangling in your hair."],
-  [N,"There is no hurry in her. A century and a half of patience, and she uses every bit of it, unhurried and devastating, until the lanterns gutter and the cranes stir in their sleep and the plum blossoms fall like snow."],
+  [N,"There is no hurry in her. A century and a half of patience, and she uses every bit of it, until the lanterns gutter and the cranes stir in their sleep and the plum blossoms fall like snow."],
   [N,"Dawn finds you both beneath the tree, wrapped in her red robe, petals in her hair and in yours. A crane is standing over you, staring, deeply offended."],
+  [N,"Alexandria is quiet for a long while, her head on your chest, tracing circles on your skin with one finger. Then she pushes her glasses back on and looks at you with a scholar’s honesty."],
+  ['@',"I’m going to tell you the truth, because I’m too old to do anything else. Physically? It was… a little disappointing. You are very… medium."],
+  ['@',"But the rest of it. Gods. A hundred and fifty years, and I have never felt anything like that. Like we were meant to be. Like I’d been waiting a century and a half for you to walk up my terrace."],
+  ['@',"Maybe in a different universe, you get both. In this one, I’ll take the part that matters."],
   {who:'@',t:"Carter and Josie will tease me for a century about this. They’ll know. They always know.",choice:[
    {t:"“Let them.”",then:[
     ['@',"Let them. Yes."],
@@ -9377,13 +9392,16 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
    Robin: The Anchor. Takes less damage, and those who strike her may be Stunned. Home Ground also gives her Threat.
    The Last Word (2026-11-29): the encore first (every effect seen in the battle), then a hit that can Buff Block and Silence.
    Kate: Steady Heart. Each turn she lifts one harmful effect from every ally, and heals them for each one lifted.
-   Josie: The Chorus Everyone Knows (2026-11-29: the encore went to Robin). Hits every enemy with a Burn chance, then the
-   whole team sings along: every ally strikes with its first skill. Final Chorus: every skill of hers that hits brings an ally in with it.
+   Hearth Mend (2026-11-29): heals the team and gives Reflect for 3 turns, then she takes another turn.
+   Josie: Hook Line can Weaken (certain at full skill level). Sing-Along also gives Immunity. The Chorus Everyone Knows
+   (2026-11-29: the encore went to Robin) hits every enemy twice with a certain Burn (+15% power per skill level), then
+   the whole team sings along: every ally strikes with its first skill. Final Chorus: every skill of hers that hits brings an ally in with it.
    Carter: Every Word Cuts. A crit on an ally speeds him up, and he answers with a guaranteed crit.
    Emma: Showstopper. Each turn she rips a beneficial effect from every enemy, and Defense Breaks whoever loses one.
-   Her attacks scale with SPD, Encore Blaze hits twice, and Spotlight gives Attack Up and Haste, then another turn.
+   Her attacks scale with SPD, Encore Blaze hits twice, and Spotlight gives Attack Up and Haste and cuts the team's cooldowns by 1.
    Kaia: Bow Draw can Buff Block, Lullaby Bridge cuts the team's cooldowns by 1 and gives Reflect, and Crescendo
-   drains Attack Bar into hers and silences. Conor: Hard Day's Work defends the weakest (his Defense and a shield). Alexandria: Thornwhip
+   drains Attack Bar into hers and silences. Conor: Hard Day's Work defends the weakest (his Defense and a shield),
+   Plowshare stuns more often, and Bent, Never Broken: no hit takes more than a third of his HP. Alexandria: Thornwhip
    can steal, Rootdrink heals the team, and The Cranes Answer: her animals join her attacks.
    Guy keeps his own kit (15_guy_skills.js). */
 {const lvOf=(sl,i)=>Math.min(4,(sl&&sl[i])||1);
@@ -9398,20 +9416,27 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
      if(s2)s2.self=(s2.self||[]).concat([{t:'threat',turns:2}]);   /* Home Ground: she plants her feet and draws the fire */
      if(s3)Object.assign(s3,{encore:true,encoreFirst:true,eff:[{t:'block',ch:upc(s3,50,aw),turns:2},{t:'silence',ch:upc(s3,50,aw),turns:2}]});
      passive(list,'The Anchor',{type:'anchor',val:20,ch:30,chg:5,awc:10},sl,aw);break}
-   case 'archon|nature':passive(list,'Steady Heart',{type:'purify',val:6,grow:1,awv:2},sl,aw);break;
-   case 'archon|fire':{const s=act[2];if(s){const n=(s.lv||1)-1;Object.assign(s,{target:'allEnemies',scale:'atk',mult:+(2.4*(1+.08*n)*(aw?1.15:1)).toFixed(2),hits:1,eff:[{t:'burn',ch:upc(s,50,aw),turns:2}],pre:[],self:[],team:true})}
+   case 'archon|nature':{const s3=act[2];
+     if(s3)Object.assign(s3,{eff:(s3.eff||[]).filter(e=>e.t!=='cleanse'&&e.t!=='regen').concat([{t:'reflect',val:30,turns:3}]),again:true});   /* Hearth Mend: Reflect for the team, and she goes again */
+     passive(list,'Steady Heart',{type:'purify',val:6,grow:1,awv:2},sl,aw);break}
+   case 'archon|fire':{const [s1,s2,s]=act;
+     if(s1){const n=(s1.lv||1)-1;s1.eff=(s1.eff||[]).concat([{t:'atkDown',ch:Math.min(100,60+10*n+(aw?15:0)),turns:2}])}   /* Hook Line: Weaken, certain at full skill level */
+     if(s2)s2.eff=(s2.eff||[]).concat([{t:'immune',turns:2}]);   /* Sing-Along: Immunity for the team */
+     if(s){const n=(s.lv||1)-1;Object.assign(s,{target:'allEnemies',scale:'atk',mult:+(2.4*(1+.15*n)*(aw?1.15:1)).toFixed(2),hits:2,eff:[{t:'burn',turns:2}],pre:[],self:[],team:true})}
      passive(list,'Final Chorus',{type:'rally',val:100,anyHit:true},sl,aw);break}
    case 'spellblade|shadow':{const p=list.find(s=>s.passive);if(p){const lv=p.lv||1;p.pv={type:'critGuard',val:25+5*(lv-1)+(aw?10:0)}}break}
    case 'veilwarden|fire':{const [s1,s2,s3]=act;
      [s1,s2].forEach(x=>{if(x&&x.mult)x.scale='spd'});   /* Emma plays faster than anyone can follow */
      if(s2)s2.hits=2;   /* Encore Blaze: once more, louder */
-     if(s3)Object.assign(s3,{eff:[{t:'atkUp',turns:2},{t:'spdUp',turns:2}],again:true});   /* Spotlight: no heal; Haste, and she goes again */
+     if(s3)Object.assign(s3,{eff:[{t:'atkUp',turns:2},{t:'spdUp',turns:2},{t:'cdDown',val:1}]});   /* Spotlight: no heal; Haste, and the team's cooldowns come round faster */
      passive(list,'Showstopper',{type:'showstop'},sl,aw);break}
    case 'veilwarden|water':{const [s1,s2,s3]=act;
      if(s1)s1.eff=(s1.eff||[]).concat([{t:'block',ch:upc(s1,35,aw),turns:2}]);
      if(s2)s2.eff=(s2.eff||[]).concat([{t:'cdDown',val:1},{t:'reflect',val:30,turns:2}]);   /* Lullaby Bridge also cuts the team's cooldowns and gives Reflect */
      if(s3){s3.eff=(s3.eff||[]).map(e=>e.t==='atbDown'?{t:'atbSteal',ch:e.ch,val:e.val}:e).concat([{t:'silence',ch:50+(aw?15:0),turns:1}])}break}   /* Crescendo drains their Attack Bar into hers */
-   case 'colossus|nature':{if(act[0])act[0].mult=+(act[0].mult*1.25).toFixed(2);   /* Plowshare hits harder: his second skill no longer deals damage */
+   case 'colossus|nature':{if(act[0]){act[0].mult=+(act[0].mult*1.25).toFixed(2);   /* Plowshare hits harder: his second skill no longer deals damage */
+       act[0].eff.forEach(e=>{if(e.t==='stun')e.ch=Math.min(100,e.ch+30)})}   /* and stuns 30% more often */
+     passive(list,'Bent, Never Broken',{type:'endure',val:33},sl,aw);
      const s=act[1];if(s)s.eff=[{t:'defend',turns:2},{t:'defUp',turns:2},{t:'shield',val:15+3*((s.lv||1)-1),turns:2}];break}
    case 'spellblade|nature':{/* Alexandria: animals settle near her and plants lean toward her */
      const [s1,s2,s3]=act;if(s1){s1.mult=+(s1.mult*1.2).toFixed(2);s1.eff=(s1.eff||[]).concat([{t:'steal',ch:50+(aw?15:0),val:1}])}
@@ -9812,7 +9837,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='4a1ed217a1',OFF_N=125;
+const OFF_VER='f6415ca3b1',OFF_N=125;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
