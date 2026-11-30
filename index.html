@@ -5260,8 +5260,12 @@ function storyNext(){for(let ai=0;ai<STORY.length;ai++)for(let ci=0;ci<STORY[ai]
 function openChapter(ai,ci,replay){const a=STORY[ai],c=a.chapters[ci];if(!replay&&!chOpen(ai,ci))return toast(chLockTxt(ai,ci));
   const title=`${a.short||a.n} · ${c.t}`;
   if(replay)return playScene([...(c.pre||[]),...(c.post||[])],{bg:c.bg||a.bg,title,replay:true});
+  /* an act's opening "Between the Pages" chapter (between:1) always plays first: open a later chapter of the act before it and it plays ahead of it */
+  const b0=a.chapters[0];if(ci>0&&b0&&b0.between&&!chDone(a,b0)){const lines=[];ST().done[chId(a,b0)]=Date.now();if(b0.reward)givePrize(b0.reward,lines);ST().seen[a.id]=1;persist();
+    if(lines.length)setTimeout(()=>toast(`📜 ${b0.t}: ${lines.join(' · ').replace(/<[^>]+>/g,'')}`),300);
+    return playScene([...(a.intro&&!ST().seen[a.id]?a.intro:[]),...(b0.pre||[])],{bg:b0.bg||a.bg,title:`${a.short||a.n} · ${b0.t}`,done:()=>openChapter(ai,ci)})}
   const actIntro=ci===0&&a.intro&&!ST().seen[a.id]?a.intro:[];
-  playScene([...actIntro,...(c.pre||[])],{bg:c.bg||a.bg,title,done:()=>{if(actIntro.length){ST().seen[a.id]=1;persist()}c.fight?storyBattle(ai,ci):chFinish(ai,ci)}})}
+  playScene([...actIntro,...(c.pre||[])],{bg:c.bg||a.bg,title,done:()=>{if(ci===0&&!ST().seen[a.id]){ST().seen[a.id]=1;persist()}c.fight?storyBattle(ai,ci):chFinish(ai,ci)}})}
 function chFinish(ai,ci,afterFight){const a=STORY[ai],c=a.chapters[ci],first=!chDone(a,c);ST().done[chId(a,c)]=Date.now();const lines=[];
   if(first&&c.reward)givePrize(c.reward,lines);persist();
   const show=()=>{refresh();if(lines.length)openModal(()=>`<div class="srew"><h3>📜 ${esc(c.t)}</h3><p class="muted">Chapter complete</p><div class="rw">${lines.map(l=>`<span>${l}</span>`).join('')}</div>
@@ -5290,11 +5294,12 @@ function storyBattle(ai,ci){const a=STORY[ai],c=a.chapters[ci],F=c.fight;const t
 /* ---- the Story tab ---- */
 TABS.splice(3,0,['story','📜','Story']);
 function viewStory(){const nx=storyNext();let h=`<div class="vh"><h2>Story</h2><span class="muted small">${esc(pname())}, the Outsider · team Power ${fmt(teamPower())}</span></div>
-  <p class="muted small" style="margin-top:-6px">The Ashura valley, from the dawn of the Song to the age of stars. Scenes can be skipped and replayed.</p>`;
+  <p class="muted small" style="margin-top:-6px">The Ashura valley, from the dawn of the Song to the age of stars. Scenes can be skipped and replayed.${ST().intro&&STORY[0]&&STORY[0].purgatory?` <button class="linkbtn" onclick="playScene(STORY[0].purgatory.map(L=>L&&L.input?{who:L.who,t:L.t}:L),{bg:'moon',title:'Between lives',replay:true})">Hear the beginning again</button>`:''}</p>`;
   if(nx&&nx.open)h+=`<button class="card snextc" onclick="openChapter(${nx.ai},${nx.ci})"><span class="di">▶</span><div><b>Continue: ${esc(STORY[nx.ai].chapters[nx.ci].t)}</b><div class="muted small">${esc(STORY[nx.ai].n)}</div></div></button>`;
   else if(nx)h+=`<div class="card snextc off"><span class="di">🔒</span><div><b>Next: ${esc(STORY[nx.ai].chapters[nx.ci].t)}</b><div class="muted small">${esc(chLockTxt(nx.ai,nx.ci))}</div></div></div>`;
   STORY.forEach((a,ai)=>{const open=actOpen(ai),n=a.chapters.filter(c=>chDone(a,c)).length;
     h+=`<section class="sact ${open?'':'off'}" style="--abg:url('${storyBg(a.bg)}')"><div class="sacth"><div><div class="sage">${esc(a.age)}</div><h3>${esc(a.n)}</h3>${a.frag?`<div class="small">${FRAGS[a.frag].i} ${esc(FRAGS[a.frag].n)}</div>`:''}</div><span class="muted small">${n}/${a.chapters.length}</span></div>
+     ${a.goal&&open?`<p class="sgoal"><b>Why you’re here:</b> ${sfill(typeof a.goal==='function'?a.goal():a.goal)}</p>`:''}
      ${open?`<div class="schs">${a.chapters.map((c,ci)=>{const d=chDone(a,c),o=chOpen(ai,ci);
        return `<button class="sch ${d?'done':o?'open':'lock'}${c.kin?' kin':''}${c.frag?' fragc':''}" onclick="${d?`openChapter(${ai},${ci},1)`:`openChapter(${ai},${ci})`}"><span class="sci">${d?'✓':o?(c.fight?'⚔️':'📜'):'🔒'}</span><span class="sct"><b>${ci+1}. ${esc(c.t)}</b>${c.kin?' <span class="kintag">Song-kin</span>':''}<span class="muted small">${d?'Replay the scene':o?(c.fight?`Battle · enemy Power ${fmt(Math.round(chPower(c)/100)*100)}`:'Scene'):esc(chLockTxt(ai,ci))}</span></span></button>`}).join('')}</div>`
       :`<p class="muted small" style="margin:6px 0 0">🔒 ${esc(chLockTxt(ai,0))}</p>`}</section>`});
@@ -5340,6 +5345,9 @@ Object.assign(FRAGS.dice,{n:'Fragment of Laughter'});Object.assign(FRAGS.abyss,{
 .schs{display:flex;flex-direction:column;gap:6px}.sch{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#1b1e30d0;width:100%}
 .sch .sci{font-size:18px;width:26px;text-align:center}.sch .sct{display:flex;flex-direction:column;min-width:0}.sch.done{opacity:.8}.sch.done .sci{color:var(--good)}
 .sch.open{border-color:var(--gold);box-shadow:0 0 12px -4px var(--gold)}.sch.lock{opacity:.6}.sch.fragc{border-style:dashed}.sch.kin .sct b{color:#ffe7b0}
+.sgoal{margin:0 0 8px;font-size:12.5px;line-height:1.45;color:#e9e1c8;padding:6px 9px;border-left:2px solid var(--gold);background:#0006;border-radius:0 8px 8px 0}.sgoal b{color:var(--gold)}
+#story .stxt i,#story .stxt em{color:#ffe7b0}
+.sact .linkbtn,.vh+p .linkbtn{background:none;border:0;padding:0;color:var(--gold);font:inherit;text-decoration:underline;cursor:pointer}
 .srew{text-align:center}.srew .rw{justify-content:center}.logosub{font-size:11px;letter-spacing:.2em;opacity:.85}`;document.head.appendChild(st)}
 
 /* The Summon screen says what the Sigil does (the full telling is the prologue chapter "What Answers the Sigil") */
@@ -5356,28 +5364,58 @@ const SK={WREN:'lycan|light',SABRA:'ranger|nature',TORVA:'veilwarden|nature',LAR
  CRIMSON:'reaper|fire',ILKA:'ranger|water',KRELL:'colossus|fire',THUNDER:'chronos|nature',JIN:'chronos|water',JUN:'veilwarden|shadow',KESSA:'paladin|light',
  SILT:'lich|shadow',MOSS:'drakeling|shadow',RUKA:'nightblood|shadow',SAAL:'archon|water',IMRE:'oracle|light',MERCHANT:'hexling|shadow',VESHKA:'leviathan|shadow',TAVI:'ghast|water'};
 const N=null,V='voice',Y='you';
+/* ---- story helpers for relationships, consequences and the crossings between acts (2026-11-30) ----
+   stA: affection; stCh: the option picked in a recorded choice; actOf: the act a person belongs to.
+   crossedFrom(ai): the people from act ai who joined you, so crossed into the next age with you (Song-kin aside).
+   fw(k,t): a farewell line that only plays if you were close to k (♥40+), and k is alive and stayed behind. */
+const stA=k=>(ST().aff[k]||0),stDead=k=>!!ST().dead[k],stJoin=k=>!!ST().joined[k],stCh=id=>ST().ch[id];
+const actOf=k=>{const h=typeof HOME!=='undefined'?HOME[k]:null;return h===0?1:h};
+const crossedFrom=ai=>Object.keys(ST().joined).filter(k=>ST().joined[k]!=='kin'&&!stDead(k)&&actOf(k)===ai);
+const fondLeft=ks=>ks.filter(k=>stA(k)>=40&&!stJoin(k)&&!stDead(k));
+const fw=(k,t,who)=>({who:who===undefined?k:who,if:()=>stA(k)>=40&&!stJoin(k)&&!stDead(k),t});
+const crossedLine=(ai,f)=>({who:V,if:()=>crossedFrom(ai).length>0,t:()=>f(listN(crossedFrom(ai)),crossedFrom(ai).length)});
+/* the last thing you see as an age lets go of you */
+const lastSight=(ks,dflt)=>({who:null,t:()=>{const f=fondLeft(ks);return f.length?`The last thing you see is ${kname(f[0])}, reaching for you a second too late.`:dflt}});
 /* ---- 31_story_prologue_act1.js ---- */
 /* ---- Prologue: between lives, then the dawn of the valley ---- */
 STORY.push({id:'p',n:'Prologue: The Outsider',short:'Prologue',age:'Between lives',bg:'lake',
+ goal:"You’re dead, you’re somewhere else, and there’s a Sigil burned into your hand. Survive, learn what answers it, and find your feet in the grass.",
  purgatory:[
   [N,"Darkness. Not the dark of a closed eye, but the dark before the first note of a song."],
+  [N,"The last thing you remember is ordinary. A phone buzzing on a kitchen counter. Headlights. Somebody saying your name like a question."],
   [V,"There you are. Don’t be afraid. You’re not where you were, and you’re not yet where you’re going."],
   [V,"Your old life ended. I’m sorry. I won’t pretend it didn’t. But a life can end and the song can keep going."],
-  [V,"There is a world called Sonata. Everything in it is a note in one long melody. Long ago, that melody broke into five pieces."],
-  [V,"I can’t gather them myself. I’m… quieter than I used to be. So I’ve called someone from outside the song. Someone with a voice of their own."],
-  [V,"I should warn you. It isn’t a kind world. People there kill for water, for pride, for the fun of it. Nobody there will tell you what’s right, and I won’t either. Whatever you do will be yours."],
+  [Y,"…Is this heaven? It’s a lot darker than the brochure."],
+  [V,"No. It’s the gap between two notes. I live near here."],
+  [V,"There is a world called Sonata. Everything in it is a note in one long melody: every stone, every river, every person. I’ve been listening to it for a very long time."],
+  [V,"Long ago the melody broke into five pieces. It still plays. It just plays… dull. Like a song hummed by someone who forgot why they ever liked it."],
+  [V,"I’m not asking you to save it. Nobody there needs a chosen one. They have plenty of people who think they are."],
+  [V,"What I want is smaller, and harder. Go there, and leave it sounding better than you found it. Wherever you can, take what’s gone dull and make it shine."],
+  [Y,"That’s it? No prophecy? No dark lord?"],
+  [V,"Oh, there are dark lords. There are always dark lords. They aren’t the point."],
+  [V,"The five pieces are called Fragments. Each one is a truth you can only learn from inside a life, and each waits in a different age of the same valley: the Ashura. You won’t find them by searching. You’ll find them by living there, and choosing."],
+  [V,"I should warn you. It isn’t a kind world. People there kill for water, for pride, for the fun of it. Nobody there will tell you what’s right, and I won’t either."],
+  [V,"You’ll be the only person in that world who doesn’t belong to it. No clan, no gods, no laws you were raised under. That makes you free. It also means every choice you make is yours alone, and it will last longer than you will."],
   {who:V,t:"Before you go, tell me your name. The song should know who’s coming.",input:true},
   [V,"{name}. Good. Hold on to it. It’s the one thing you bring with you."],
   [V,"I’ll give you a Gift for the road: the Sigil."],
   [V,"Every soul in that world is a note in the song, and the song never loses a note. Not the ones already sung, and not the ones still waiting to be."],
   [V,"Draw the Sigil and the song will play one of them back for you: an echo, with that soul’s face and that soul’s strength, fighting at your side."],
   [V,"You won’t choose who answers. The song chooses. But it will always choose for you."],
-  [V,"You’ll wake in the Ashura valley, at the very dawn of its song. Find the five Fragments. Each time one wakes, the song turns its page, and so will you."],
+  [V,"Now the hard part. When a Fragment wakes, the age that held it turns its page. And you can’t stay on a page that’s been turned."],
+  [Y,"Meaning what?"],
+  [V,"Meaning you’ll die there. Not badly. The song will simply take your note back, and I’ll catch you here, in the dark, and sing you into the next age. Same face. Same Sigil. Every echo that answers it comes with you."],
+  [V,"Thousands of years will pass in the valley between one life and the next. For you it will feel like a breath. And every crossing costs something small from the life you came from. I’m sorry for that, too."],
+  [Y,"And if I say no?"],
+  [V,"Then you rest, and the song stays dull, and nobody blames you. …But I don’t think you’re the kind who says no."],
+  [V,"You’ll wake in the Ashura valley, at the very dawn of its song. Five ages. Five Fragments. Five lives, if you’re lucky. I’ll be listening the whole way."],
   [V,"And {name}? If you ever meet a man who hums a tune no one taught him… be kind to him."],
-  [N,"The dark brightens into gold."]],
+  [N,"The dark brightens into gold. Somewhere very far away, a phone keeps buzzing on a kitchen counter, and then it stops."]],
  chapters:[
   {id:'wake',t:'Waking on the Waystone Plains',bg:'lotusleaf',
    pre:[[N,"Grass to your shoulders, gold and whispering, running to a horizon of crimson ridges. The air smells of thyme and rain."],
+    [N,"Your hand goes to your back pocket for your phone. There is no pocket. There is no phone. You’re wearing something woven and scratchy, and your shoes are gone."],
+    [Y,"Okay. Okay. Dead, different planet, no shoes. Cool. Totally fine."],
     [N,"A standing stone leans beside you, carved with a hundred clan marks. Something on the other side of it is growling."],
     [SK.WREN,"Don’t move. Don’t— oh, you’ve moved. Brilliant. That’s a wisp-pack, and they like moving things."],
     [SK.SABRA,"Stranger. You came out of the air. We’ll speak of that after. Can you fight?"],
@@ -5421,15 +5459,32 @@ STORY.push({id:'p',n:'Prologue: The Outsider',short:'Prologue',age:'Between live
     [SK.TORVA,"So this is the one who came out of the air. I hear you’ve been bruising travelers at the crossroads. Good."],
     [SK.WREN,"I said they looked confused. That’s different from bruising."],
     [SK.TORVA,"The valley is young, {name}. The Song still runs loud here. But the clans have begun to look down on one another, and pride is a crack that only widens."],
-    [SK.TORVA,"I have work for someone who belongs to no clan. Keep training. When you’re ready, the plains will find you."]],
+    [SK.TORVA,"I have work for someone who belongs to no clan. Keep training. When you’re ready, the plains will find you."],
+    [Y,"Why me? I don’t even know which end of a spear goes in the other guy."],
+    [SK.TORVA,"Because every clan out there thinks its own drum is the only one worth hearing. You don’t have a drum. You might be the only person on these plains who can listen to all of them."]],
    reward:{gems:50,sig:['common',5]}}]});
 
 /* ---- Act I: the Age of First Song. Fragment of Disrespect (the Mirror) ---- */
 STORY.push({id:'a1',n:'Act I: Pride in a Golden Age',short:'Act I',age:'The Age of First Song',bg:'sun',frag:'mirror',
+ goal:"The young valley sings loud, but the clans have begun to look down on one another. Make them hear each other: win the Open Arena, face the Mirror, and leave the plains less proud than you found them.",
  intro:[[N,"The Age of First Song. The valley is young: a sea of grass between crimson ridges, a clear river, and at the head of the valley, the white dome of the Font."],
   [N,"Clans, caravans and storm-singers share the plains. For now."],
   [N,"The clans settle their grudges with spears and leave the losers for the crows. Here, that’s considered polite."]],
  chapters:[
+  {id:'dream',t:'A Voice in the Grass',between:1,opt:1,bg:'moon',
+   pre:[[N,"That night you sleep in a borrowed tent that smells of horse. You dream you’re late for work, running for a bus that never comes."],
+    [N,"Then the bus stop dissolves, and the dark is warm, and someone is humming."],
+    [V,"Hello, {name}. Settling in?"],
+    [Y,"Sabra made me eat something that was still twitching. Wren stole my belt. Twice. Somebody tried to buy me for three goats."],
+    [V,"Only three? I’ll have a word."],
+    [V,"Listen to the clans for me. Every one of them has a drum, and every one of them thinks its drum is the song. That’s all pride is: one note that wants to be the whole melody."],
+    [V,"It’s a young valley. It sings so loud. But the notes have started sneering at each other, and once they stop listening, they stop being music. They’re just noise that happens to be in the same place."],
+    [V,"That’s what you’re here for, in this age. Not to conquer them. Not to rule them. Get them to hear each other. Make the plains sound like one song instead of ten arguments."],
+    [Y,"And how do I know when I’ve done it?"],
+    [V,"There’s an arena at the crossroads, and past its last gate, a Mirror. When you can look into it and not sneer back, the first Fragment wakes."],
+    [V,"And {name}: this is your life now, not a visit. Make friends. Fall for someone, if you like. It will hurt more when you have to choose. That isn’t a reason not to."],
+    [N,"You wake to Wren sitting on your chest, wearing your belt."]],
+   reward:{gems:50,sig:['common',3]}},
   {id:'wager',t:'Lark’s Wager',bg:'px_horse',req:()=>pgAt(5),reqTxt:'Clear Wulin Crossroads stage 5',
    pre:[[SK.LARK,"Ah, the famous Outsider! Ambra Lark, Wayfarers’ League. I have a wager for you."],
     [SK.LARK,"Three days across the Waystone Plains with my caravan. If we make it, I pay you in sigils. If we don’t… well, we probably won’t be around to settle up."],
@@ -5514,6 +5569,42 @@ STORY.push({id:'a1',n:'Act I: Pride in a Golden Age',short:'Act I',age:'The Age 
       [SK.SABRA,"You won it for all the clans at once. They’ll argue for a hundred years about whose victory it was."],
       [SK.WREN,"They’re already arguing. Torva’s laughing so hard she had to sit down."]]}]}],
    reward:{gems:120,sig:['arcane',2]}},
+  {id:'torque',t:'The Torque',opt:1,bg:'moon',
+   pre:[[N,"Three nights after the duel, the clans hold council at the waystones. For once nobody is shouting. That’s what worries you."],
+    [SK.TORVA,"They’ve voted, {name}. Sabra gets the chief’s torque. The first chief of all the clans since before the Song had a name."],
+    [N,"You remember the echo by the shamans’ fire: Sabra older, a torque at her throat. Not yet, Tavi said. Apparently, yet is tonight."],
+    {who:SK.SABRA,if:()=>stA(SK.SABRA)>=40,t:"You were the first one I wanted to tell. Don’t make that face. I’m allowed one word that isn’t paid for."},
+    [SK.SABRA,"There is a price. There is always a price. The Horde’s winter camp lies two days north, and its riders are scattered across the plains, riding home. Because you beat them. Because Rurik keeps his word."],
+    {who:SK.SABRA,if:()=>!stDead(SK.DASKA),t:"Daska rode home trusting that word. That is what makes this possible."},
+    {who:SK.SABRA,if:()=>stDead(SK.DASKA),t:"You killed their envoy in front of the whole Horde. In ten years they will come back for that with every horse they own. Unless there is nothing left to come back to."},
+    [SK.SABRA,"The clans give me the torque if I lead them north tonight and burn that camp to the frost. Their grandmothers. Their foals. Their children."],
+    [Y,"Sabra. Those are kids."],
+    [SK.SABRA,"My mother died under a Horde spear when I was six. I watched from under a cart. Nobody called me a kid that day."],
+    [SK.WREN,"…Sabra? You’re not really going to. Right? You’d never."],
+    [SK.SABRA,"Ride with me, Outsider. You are what they fear. With you there, it is over in an hour and none of ours die."],
+    [N,"Back home, the worst decision you ever made was a text you shouldn’t have sent. Here, a woman you’d trust with your life is asking you to help her burn children, and she isn’t a monster. That’s the part you can’t get past. She isn’t a monster."],
+    {who:null,t:"The clans are already saddling horses. Whatever you do, it happens tonight.",id:'a1_torque',choice:[
+     {t:"Ride north ahead of her and warn the Horde",aff:{[SK.SABRA]:-35},then:[
+      [N,"You ride all night. The Horde’s grandmothers hear you out with their hands on their knives. By dawn the camp is empty: tents struck, fires buried, children up behind the old women on the saddles, gone into the ridges."],
+      [N,"When Sabra’s riders arrive there is nothing to burn. The clans turn back without a word. By noon they are saying the Wolf-Daughter rode a war-band two days for nothing."],
+      [N,"By evening they are saying the torque should go to someone else."],
+      [SK.SABRA,"You took the one thing I have ever wanted. And you were right to. I will hate you for both, for a long time."],
+      {who:SK.SABRA,if:()=>stA(SK.SABRA)>=5,t:"I let you in, Outsider. I do not let anyone in. And you rode north in the dark without a word to me."},
+      [SK.WREN,"I’m glad. I’m sorry, Sabra. I’m glad."],
+      [SK.SABRA,"…I know you are, little one. Go to sleep."]]},
+     {t:"Ride with her",aff:{[SK.SABRA]:15},then:[
+      [N,"It is over in an hour, as she promised. You won’t remember the hour clearly afterward. That is a kind of mercy, and you know you don’t deserve it."],
+      [N,"At dawn they close the torque around her throat. She looks exactly like the echo by the fire, except for her eyes."],
+      [SK.WREN,"…"],
+      [N,"Wren doesn’t speak to either of you again. When you look for her, she is always somewhere else."],
+      [SK.SABRA,"It is done, and it is mine. Stay close tonight, Outsider. I don’t want to be alone with it."]]},
+     {t:"Stay out of it. This isn’t your world",aff:{[SK.SABRA]:-10},then:[
+      [N,"You stay at the waystones. You tell yourself it isn’t your world, your war, your call. It sounds reasonable. It sounds like something people say on the news."],
+      [N,"Sabra rides north without you. The Horde’s grandmothers fight with kitchen knives. The raid that would have taken an hour takes until noon, and costs the clans forty riders."],
+      [N,"At dawn they close the torque around her throat anyway."],
+      [SK.SABRA,"You could have ended it quickly. You could have stopped it. You did neither. I won’t forget which."],
+      [SK.WREN,"You just… sat here? The whole night?"]]}]}],
+   reward:{gems:100,sig:['arcane',1]}},
   {id:'arena',t:'The Open Arena',bg:'px_duel',req:()=>isOpen('arena'),reqTxt:'Clear Wulin Crossroads stage 20 (opens the Coliseum)',
    pre:[[N,"The Open Arena at Wulin Crossroads: a ring of packed earth, ten champions, and every clan in the valley on the slopes, shouting."],
     {who:null,t:"Rurik sent no champion this year. Only a spear, planted in the dirt by the gate, with Daska’s horse-tail knotted to it. It isn’t a gift. It’s a promise.",if:()=>!!ST().dead[SK.DASKA]},
@@ -5534,18 +5625,55 @@ STORY.push({id:'a1',n:'Act I: Pride in a Golden Age',short:'Act I',age:'The Age 
     [N,"Trenches cut across the grass sea. An angel with a broken spear. A ledger full of names."],
     [N,"Jade terraces in mist, ten thousand sleeves snapping at once. Iron crawlers belching smoke across the snow."],
     [N,"A tower rising beside the abyss. Then an empty valley, silent, seen from the stars."],
-    [V,"The song is turning its page, {name}. Hold on."]],
+    [V,"Listen. The plains sound different now. Less like ten drums arguing. More like one song with ten drums in it. You did that. Not all of it. Enough."],
+    {who:V,if:()=>stCh('a1_torque')===1,t:"Not all of it went well. You know which night I mean. It’s in the song now, too. It always will be."},
+    [V,"The song is turning its page, {name}. You can’t stay on it."],
+    fw(SK.SABRA,"You’re going. I can see it in the light. …Every word is paid for, Outsider. These ones I give you free: I’m glad you fell out of the air."),
+    fw(SK.MAE,"Go on, then. I won’t write you down. I’ll sing you. That’s the most I’ve ever done for anyone."),
+    fw(SK.DASKA,"The Horde will tell this wrong, and louder. I’ll make sure they get your face right."),
+    fw(SK.TORVA,"A hundred clans, and you belonged to none of them. Funny. Every one of them will claim you by morning."),
+    fw('ghast|water',"Go gently, child. The song keeps everyone. Even you."),
+    fw('siren|water',"I was going to steal something to remember you by. …I already did. Don’t check your pockets."),
+    [N,"The light comes up through your bare feet first. It doesn’t burn. It loosens you, the way a held note loosens when the breath runs out."],
+    [N,"You feel your heart stop. It’s very quiet about it."],
+    lastSight([SK.SABRA,SK.MAE,SK.DASKA,SK.TORVA,'ghast|water','siren|water'],"The last thing you see is Wren, running toward the light, shouting your name."),
+    [N,"Then the dark."]],
    reward:{gems:200,sig:['mythic',1]}}]});
 /* ---- 32_story_act2.js ---- */
 /* ---- Act II: the Long Discord. Fragment of Peace (the Undying Colossus) ---- */
 STORY.push({id:'a2',n:'Act II: The War That Would Not Die',short:'Act II',age:'The Long Discord',bg:'px_armor',frag:'undying',
- intro:[[N,"Three thousand years pass in a breath."],
-  [N,"The Long Discord. The grass sea is a front line now: trenches, wire, and the Celestial Legion’s white banners against the war-houses and the demons born where the Song broke."],
-  [N,"At the Bone Wells the old truce still holds, barely. Beside the wells stands a weathered stone rider with a spear. The plaque reads: The Outsider, who rode against Rurik for all the clans."],
-  [Y,"…They made me a statue."],
-  [N,"Its nose has been rubbed smooth by three thousand years of soldiers touching it for luck."],
-  [N,"The wells are called the Bone Wells for a reason. When the water runs low, you can see why."]],
+ goal:"A war so old nobody remembers what it’s for, so nobody remembers how to stop. Find the people who still doubt, help them be brave enough to lower their spears for one breath, and hold the Undying Colossus until it kneels.",
  chapters:[
+  {id:'between',t:'Between the Pages',between:1,opt:1,bg:'moon',
+   pre:[[N,"Dark. The dark before a song. You know this place now."],
+    [V,"Hello again. Yes, you died. I did warn you. How do you feel?"],
+    [Y,"Like I fell asleep on a plane and woke up in the wrong country. Again. Except the plane was me."],
+    [V,"That’s about right. Your echoes came through with you. They always will; they’re notes, and notes don’t drown."],
+    crossedLine(1,(n,c)=>`${n} came too. At the end, with the light coming up, they chose to. To the people left behind, ${n} walked into the Mirror with you and never came out. The clans will tell that story for a very long time.`),
+    [V,"Now the cost. I told you every crossing takes something small from the life you came from."],
+    [N,"You reach for the street you grew up on. The bus stop. The corner store. The cracked hoop over the neighbor’s garage. It’s all still there in your head. The street’s name isn’t."],
+    [Y,"…What was it called? I walked down it every day for eighteen years."],
+    [V,"I’m sorry. It isn’t gone. Nothing is gone. I’m only holding it for you."],
+    [V,"Three thousand years have passed in the valley. Here is what your first life left behind."],
+    {who:N,if:()=>!stDead(SK.DASKA)&&stCh('a1_torque')!==1,t:"Daska rode home and told Rurik what you were. Within a century, Horde riders were marrying into the clans. Half the war-houses of this age trace their blood to both."},
+    {who:N,if:()=>stDead(SK.DASKA),t:"The Horde never forgave the duel in the grass. The feud outlived Rurik, outlived the clans, and hardened into the war-houses. Some historians say the Long Discord started the day you put your boot on Daska’s chest. They’re not entirely wrong."},
+    {who:N,if:()=>stCh('a1_torque')===0,t:"Sabra Wolf-Daughter took the chief’s torque eleven years after you vanished. The clans gave it to her for the raid she didn’t finish. The Horde’s grandmothers stood at her crowning. She never said your name again, but she kept a seat empty at every council for the rest of her life."},
+    {who:N,if:()=>stCh('a1_torque')===1,t:"The clans sing about the Frost Night. The Horde doesn’t sing about it. There was nobody left to write the songs. Sabra wore the torque for forty years and never once slept through the night."},
+    {who:N,if:()=>stCh('a1_torque')===2,t:"The Long Noon, the clans call the raid. Forty riders died to burn a camp of grandmothers and children. Sabra wore the torque for forty years. The songs remember that the Outsider sat it out, and they don’t know what to make of that."},
+    {mark:'dead',if:()=>false},
+    [V,"The page you’re going to is called the Long Discord. A war so old nobody remembers what it’s about, so nobody remembers how to stop."],
+    [V,"Here’s what I want. Not victory. They’ve had three thousand years of victories, and look where it got them. Find the ones who still doubt. Help them be brave enough to put their spears down for one breath. That breath is where the Fragment of Peace is hiding."],
+    [Y,"So, peace talks. In a war. From a guy who couldn’t get two roommates to agree on a thermostat."],
+    [V,"You’ll manage. You have a statue."],
+    [Y,"I have a what?"],
+    [N,"The dark brightens into grey morning, and the smell of mud and cordite."],
+    [N,"The Long Discord. The grass sea is a front line now: trenches, wire, and the Celestial Legion’s white banners against the war-houses and the demons born where the Song broke."],
+    [N,"At the Bone Wells the old truce still holds, barely. Beside the wells stands a weathered stone rider with a spear. The plaque reads: The Outsider, who rode against Rurik for all the clans."],
+    [Y,"…They made me a statue."],
+    [N,"Its nose has been rubbed smooth by three thousand years of soldiers touching it for luck. It has your face. Your actual face. Somebody remembered your face for three thousand years, and you can’t remember the name of your own street."],
+    [N,"The wells are called the Bone Wells for a reason. When the water runs low, you can see why."]],
+   reward:{gems:60,sig:['common',5]}},
+
   {id:'top',t:'Over the Top',bg:'px_samuraisun',
    pre:[[SK.HALLOWAY,"You. The one who walked out of a statue. Sergeant Halloway. The attack’s at dawn and my squad goes first. Want to change that?"],
     [Y,"Hey, bitch. You look like a man who could use a statue to go first."],
@@ -5626,6 +5754,40 @@ STORY.push({id:'a2',n:'Act II: The War That Would Not Die',short:'Act II',age:'T
      {t:"Walk away",then:[
       [SK.GRIEVE,"One favor owed, still. I’ll find you when it’s due. Even demons pay."]]}]}],
    reward:{gems:120,sig:['arcane',2]}},
+  {id:'inquiry',t:'The Inquiry',opt:1,bg:'px_armor',
+   pre:[{who:null,if:()=>!stDead(SK.GRIEVE),t:"The morning after the Ledger fight, the Legion finds what Grieve left behind in the camp: black blood on a cot, demon-sized bandages, a bowl of soup he never finished."},
+    {who:null,if:()=>stDead(SK.GRIEVE),t:"The Legion carries Grieve’s smoking body out of the snow, and follows his trail back into the camp: black blood on a cot, demon-sized bandages, a bowl of soup he never finished."},
+    [SK.RAZIEL,"Harboring a demon on the Front is death. My vows don’t let me pretend otherwise. I’ve spent all night looking for a way to pretend otherwise."],
+    [N,"In the middle of the command tent stands Sergeant Halloway, hands tied, looking bored."],
+    [SK.HALLOWAY,"It was me. Hid the scaly bastard. Liked his conversation. Can we get on with it? I’ve got a squad to bully."],
+    [N,"He’s lying. You know it. Bel knows it, standing in the corner with a tray of bandages, her hands shaking so badly the scissors rattle."],
+    [SK.RAZIEL,"He’s lying, and he’s very bad at it, and the Choir will accept it anyway, because it’s tidy. Unless someone tells me otherwise."],
+    [SK.RAZIEL,"You’re bound by no vows, Outsider. You’re the only soul in this camp who can tell me the truth without being made to die for it. So I’m asking you. Who hid the demon?"],
+    [N,"Bel looks at you. She doesn’t beg. That’s worse."],
+    {who:null,if:()=>stA(SK.BEL)>=40,t:"Two nights ago she fell asleep on your shoulder between shifts, and you didn’t move for four hours so she wouldn’t wake. Your arm went dead. You didn’t care."},
+    [SK.HALLOWAY,"Don’t you dare, statue. She’s the only good thing in this whole trench."],
+    [N,"Back home, the truth was usually just awkward. Somebody got embarrassed at a party. Here, the truth has a body count, and you’re the only one in the tent allowed to choose whose."],
+    {who:null,t:"Raziel waits. The whole tent waits.",id:'a2_inquiry',choice:[
+     {t:"Tell the truth: it was Bel",aff:{[SK.BEL]:-40,[SK.RAZIEL]:15},then:[
+      [N,"You say her name. It comes out quiet, and everyone hears it anyway."],
+      [SK.RAZIEL,"…Thank you. You’ve spared me from hanging an honest liar."],
+      [SK.RAZIEL,"Nurse Bel. You saved a demon, and the vows say your life is forfeit. I’m commuting it. You lose your ribbon. You’ll serve at the forward aid station, under the guns, until the war ends or you do."],
+      [N,"The forward station. Nurses go there in threes because two of them don’t come back."],
+      [SK.BEL,"…You could have said nothing. You could have just said nothing."],
+      {who:SK.BEL,if:()=>stA(SK.BEL)>=5,t:"I would have lied for you. I want you to know that. I would have lied for you without even thinking about it."},
+      [SK.HALLOWAY,"You should’ve let me. I’m old. She isn’t."],
+      [Y,"It wasn’t yours to carry."],
+      [SK.HALLOWAY,"Everything’s mine to carry. That’s what a sergeant is. …Go away for a while, statue."]]},
+     {t:"Back Halloway’s lie",get kill(){return stJoin(SK.HALLOWAY)?null:SK.HALLOWAY},aff:{[SK.RAZIEL]:-15,[SK.BEL]:-25},then:[
+      [Y,"It was him."],
+      [SK.RAZIEL,"…Very well. It’s tidy."],
+      [N,"She knows. You can see that she knows, and that she’s letting you, and that she hates both of you for it."],
+      [N,"They shoot him at dawn against the wall of the field hospital. He refuses the blindfold and spends his last minute criticizing the firing squad’s posture."],
+      [SK.HALLOWAY,"Statue. Look after her. That’s an order."],
+      [N,"Bel doesn’t watch. She’s inside, changing a dressing, and she doesn’t stop when the shots come. Her hands don’t shake anymore. They never will again."],
+      [SK.BEL,"He took it for me, and you let him. I’ll be grateful to you both until I die. I don’t think I can ever be in the same room as you again."],
+      [SK.RAZIEL,"You lied to me, Outsider, and I let you. We’ll both carry that one."]]}]}],
+   reward:{gems:120,sig:['arcane',2]}},
   {id:'colossus',t:'The Colossus of the Front',bg:'px_samuraisun',
    pre:[[N,"The ground shakes in a slow rhythm, like a heart that has forgotten how to stop. Over the ridge comes the Undying Colossus."],
     [SK.ASHKA,"My war-house built that thing to end the war. Instead it became the war. Every time we break it, it stands back up."],
@@ -5641,17 +5803,59 @@ STORY.push({id:'a2',n:'Act II: The War That Would Not Die',short:'Act II',age:'T
     [V,"The Fragment of Peace. Not the quiet after winning. The quiet when everyone chooses to stop."],
     [SK.BEL,"Is it over?"],
     [SK.RAZIEL,"Not the war. Wars are long. But this. This is over."],
-    [SK.HALLOWAY,"Somebody fetch the statue a medal."],
-    [V,"The page turns again, {name}."]],
+    {who:SK.HALLOWAY,if:()=>!stDead(SK.HALLOWAY),t:"Somebody fetch the statue a medal."},
+    {who:null,if:()=>stDead(SK.HALLOWAY),t:"Nobody fetches the statue a medal. The man who would have made that joke is buried behind the field hospital, under a board with his rank on it."},
+    {who:SK.BEL,if:()=>stCh('a2_inquiry')===0,t:"They let me come back from the forward station for this. Just for today. …I still don’t forgive you. I’m glad you were here. Both."},
+    [V,"Hear that? Nothing. For the first time in three thousand years, nothing on the Front is screaming. Silence can shine too, {name}, when people choose it."],
+    [V,"The page turns again."],
+    fw(SK.RAZIEL,"My vows say nothing about goodbyes. I looked. …Go, Outsider. I’ll doubt in your honor."),
+    fw(SK.BEL,"Another one leaving. I’m used to holding hands while they go. Give me yours. Just till the light’s done."),
+    fw(SK.ASHKA,"Champion. My war-house will carve you a second statue. I’ll make sure this one has a proper nose."),
+    fw('magus|fire',"Everyone near me gets unlucky. You’re dying, so. …Sorry. I’ll miss you anyway."),
+    [N,"The light comes up through the mud this time. It feels like being called in from outside when you were a kid: a voice from a porch, the streetlights coming on."],
+    [N,"Your heart stops again. You almost recognize the feeling."],
+    lastSight([SK.RAZIEL,SK.BEL,SK.ASHKA,'magus|fire'],"The last thing you see is a soldier reaching out to touch your nose for luck."),
+    [N,"Then the dark."]],
    reward:{gems:200,sig:['mythic',1]}}]});
 /* ---- 33_story_act3.js ---- */
 /* ---- Act III: the Jade Reaches (Age of Runes & Rails). Fragment of Friendship (the Endless Horde) ---- */
 STORY.push({id:'a3',n:'Act III: The Jade Reaches',short:'Act III',age:'The Age of Runes & Rails',bg:'pagoda',frag:'horde',
- intro:[[N,"Five thousand years. The grass sea is gone. Snow has buried the steppe, and armored crawlers cut black lines across it."],
-  [N,"Above the snow, the Jade Summit rises in green terraces and red-lacquered pavilions. At dawn, ten thousand disciples move through the same sword form at once."],
-  [N,"In the Summit’s oldest courtyard stands a shrine to the Peace-Bringer, who knelt the Colossus. The disciples burn incense there before every duel, which rather misses the point."],
-  [N,"Disciples who fail the dawn form three times are walked to the edge of the lowest terrace. Nobody asks what happens next. The snow down there is very deep."]],
+ goal:"The Summit eats its disciples, the barons burn the clans for fuel, and every faction thinks it stands alone. Find out what each power devours, and bind sects, clans and crawler crews into one line before the abyss opens.",
  chapters:[
+  {id:'between',t:'Between the Pages',between:1,opt:1,bg:'moon',
+   pre:[[N,"Dark. Warm. Humming. Your second death was easier than the first, which bothers you more than the dying did."],
+    [V,"Welcome back. You did well on the Front."],
+    [Y,"Did I? I keep thinking about the people I didn’t save."],
+    [V,"Good. Keep thinking about them. The day you stop is the day you start becoming one of the people in this valley who think they’re the song."],
+    crossedLine(2,(n,c)=>`${n} crossed with you. On the Front they’re listed as missing, believed taken by the statue. Somebody left flowers at the statue’s feet every year for a century.`),
+    [V,"And the cost."],
+    [N,"You reach for your mother’s voice. The way she said your name when you were in trouble, and the different way she said it when you weren’t."],
+    [N,"You can see her. Her hands. The kitchen. The phone on the counter. But when she opens her mouth in your memory, there’s no sound at all."],
+    [Y,"…Give it back."],
+    [V,"I will. I promise you I will. Not yet."],
+    [V,"Two thousand years since the Colossus knelt. Five thousand since you woke in the grass. Here’s what your second life became."],
+    {who:N,if:()=>stCh('a2_inquiry')===0,t:"Saint Bel of the Forward Line served under the guns for nineteen years and didn’t die. The war ended before she did. Field healers still pin a ribbon on their sleeve the day they’re posted forward, for luck. None of them know she lost hers because of you."},
+    {who:N,if:()=>stCh('a2_inquiry')===1,t:"Bel ran the field hospital for forty years and never let anyone else close a dead soldier’s eyes. There’s a grave behind the old hospital wall with a sergeant’s rank on it. Children leave insults on it. It’s a tradition. Nobody remembers why."},
+    {who:N,if:()=>stDead(SK.URIAH),t:"The Legion still teaches cadets about Lieutenant Uriah, as a warning: the angel who doubted once, and was killed for it by the statue before he could doubt again."},
+    {who:N,if:()=>!stDead(SK.URIAH),t:"Uriah left the Legion after the war and spent three hundred years walking the old Front, burying levies by name. The angels made him a saint for it. He refused."},
+    {who:N,if:()=>stCh('a2_ledger')===1||stCh('a2_ledger')===2,t:"With Agent Moss dead and his ledger burned, a few hundred families along the Front woke up owing nothing. Their great-great-grandchildren are the crawler crews of this age. They still toast ‘the boot’ at weddings."},
+    {who:N,if:()=>!stDead(SK.VENN)&&stCh('a1_venn')===2,t:"And Scholar Venn kept writing. Carefully. Much more carefully. His notes became the first runes. Every rune on the Jade Summit descends from a clumsy man with silver ink whom you let keep his pen. The oldest rune-book in the Summit’s library has a note in the margin: Be more careful."},
+    {who:N,if:()=>stCh('a1_venn')===1,t:"The Song stayed unwritten for four thousand years after you burned Venn’s pages. Then a sect on the Jade Summit rediscovered writing it. They call it rune-craft now, and they think they invented it."},
+    {who:N,if:()=>stDead(SK.VENN),t:"Nobody dared write the Song down for four thousand years after Scholar Venn bled into the river. When someone finally did, they wrote in red ink, and they still do. It’s a tradition. Nobody remembers why."},
+    {mark:'dead',if:()=>false},
+    [V,"This age is called the Age of Runes and Rails. Everyone in it is strong, and everyone is alone: the Summit behind its terraces, the barons behind their engines, the clans out in the snow."],
+    [V,"What I want: find out what each of them is eating to stay strong. Then get them to stand in one line together, because something is about to come up out of the ground that none of them can fight alone."],
+    [Y,"Sects. Barons. A mountain full of kung-fu students. This is every movie my dad fell asleep to on a Sunday."],
+    [V,"Then you already know how it goes."],
+    [Y,"In the movies, the hero doesn’t have to choose who freezes."],
+    [V,"No. In the movies, he doesn’t."],
+    [N,"Snow. Cold enough to hurt your teeth. Above you, green terraces climb into the mist."],
+    [N,"The grass sea is gone. Snow has buried the steppe, and armored crawlers cut black lines across it."],
+    [N,"Above the snow, the Jade Summit rises in green terraces and red-lacquered pavilions. At dawn, ten thousand disciples move through the same sword form at once."],
+    [N,"In the Summit’s oldest courtyard stands a shrine to the Peace-Bringer, who knelt the Colossus. The disciples burn incense there before every duel, which rather misses the point."],
+    [N,"Disciples who fail the dawn form three times are walked to the edge of the lowest terrace. Nobody asks what happens next. The snow down there is very deep."]],
+   reward:{gems:60,sig:['common',5]}},
+
   {id:'contract',t:'The Contract',bg:'bamboo',
    pre:[[SK.NEEDLE,"Good evening. I’m Needle, of the House of Quiet Knives. I have a contract on you. I prefer to talk first. It’s more professional."],
     [Y,"Who wants me dead?"],
@@ -5748,6 +5952,39 @@ STORY.push({id:'a3',n:'Act III: The Jade Reaches',short:'Act III',age:'The Age o
     ['Brother Bear',"Every sect, every clan, every crawler crew. If we fight separately, we drown. Hold the line together, Outsider."],
     [N,"The Endless Horde waits in the Trials. Reach Master (26 waves) to earn the Fragment of Friendship."]],
    reward:{gems:150,sig:['arcane',3]}},
+  {id:'amnesty',t:'The Amnesty',opt:1,bg:'px_foundry',
+   pre:[[N,"The abyss is open. From the Summit’s terraces you can see it: a black wound in the snow, and things climbing out of it like ants from a kicked nest."],
+    ['Brother Bear',"We can hold the slopes with every sect and every clan on them. We cannot hold them without the crawlers. Armor. Guns. Engines to haul the wounded. The barons have all of it."],
+    ['Baroness Oriel',"And the yards will bring every crawler they own. In return: a full amnesty, signed by the Peace-Bringer himself, for anything that ever went into a furnace. The sects will honor your name. The clans will have to."],
+    {who:null,if:()=>stDead(SK.KRELL),t:"Oriel is wearing Krell’s fur cloak. Somebody had it cleaned."},
+    [SK.ILKA,"No."],
+    [SK.ILKA,"{name}. You opened that furnace door with me. You saw my grandmother’s clan mark on a thigh-bone. You don’t get to sign that."],
+    {who:SK.ILKA,if:()=>stA(SK.ILKA)>=40,t:"You held my bad hand all night after the derailment. The one with the missing fingers. You said it didn’t bother you. Don’t let this be the thing that does."},
+    [SK.HUA,"If the crawlers don’t come, the lowest terrace falls first. That’s where the juniors are posted. I have forty juniors. I taught every one of them the dawn form."],
+    [N,"Back home you used to argue trolley problems at two in the morning, for fun, with a pizza box between you. Nobody in the argument had a face. Nobody was holding your hand."],
+    {who:null,t:"Oriel holds out the pen. The things in the snow are already climbing.",id:'a3_amnesty',choice:[
+     {t:"Sign the amnesty",aff:{[SK.ILKA]:-40,[SK.HUA]:10},then:[
+      [N,"Your name goes onto the paper in ink that won’t come out. The Baroness blows on it to dry it, which is somehow the worst part."],
+      [N,"The crawlers come grinding up the slopes before dark. The line holds. Of Hua Lian’s forty juniors, thirty-eight see the morning."],
+      [SK.ILKA,"My people will fight on the line, because the line is right. I’ll fight on it too. Not beside you."],
+      {who:SK.ILKA,if:()=>stA(SK.ILKA)>=5,t:"I thought you were the one person in this valley who couldn’t be bought. You weren’t bought. That’s what I can’t forgive. You did it for free, because it was right, and it was right."},
+      [SK.HUA,"Thank you. I’m sorry. Both."]]},
+     {t:"Refuse. The furnaces answer for what they did",aff:{[SK.ILKA]:20,[SK.HUA]:-25},then:[
+      [SK.ILKA,"…Thank you."],
+      [N,"The barons keep their crawlers in the yards. The line holds anyway, the way a dam holds when people throw their bodies into the cracks."],
+      [N,"Of Hua Lian’s forty juniors, eleven see the morning."],
+      [SK.HUA,"I knew their names. I’m going to say them now, and you are going to stand here and listen to every one."],
+      [N,"She says all twenty-nine. It takes a long time. Ilka stands beside you through every name, and doesn’t let go of your hand."]]},
+     {t:"Sign it, then burn the yards when the battle’s won",aff:{[SK.ILKA]:10,[SK.HUA]:-15},do:()=>{if(!stDead(SK.KRELL)){ST().flags.krellYards=1;killPerson(SK.KRELL,{quiet:true})}},then:[
+      [N,"You sign. The crawlers come. The line holds. Thirty-eight of Hua Lian’s forty juniors see the morning."],
+      [N,"Then, while the barons are toasting the treaty, you walk into the Crawler Yards with a torch."],
+      [N,"By dawn the counting-houses are ash, with the barons still inside them."],
+      {who:null,if:()=>!!ST().flags.krellYards,t:"Baron Krell was the loudest."},
+      [SK.ILKA,"…You lied to them."],
+      [Y,"They burned people."],
+      [SK.ILKA,"I know. I’m glad. I don’t know what you are anymore."],
+      [SK.HUA,"Every sect on this mountain watched you sign that paper. Nobody here will ever trust a treaty again. Do you understand what you just spent?"]]}]}],
+   reward:{gems:150,sig:['arcane',2]}},
   {id:'frag',t:'The Fragment of Friendship',frag:'horde',bg:'lantern_pavilion',
    pre:[[N,"The waves break against a line that should not hold: jade-robed disciples beside clan hunters, crawler stokers beside the sect they used to curse."],
     [N,"By dawn the slopes are quiet. Someone hands someone else a cup of rice wine. Nobody remembers who."],
@@ -5755,19 +5992,64 @@ STORY.push({id:'a3',n:'Act III: The Jade Reaches',short:'Act III',age:'The Age o
     [V,"The Fragment of Friendship. No one person can find it. It’s held by many hands at once."],
     [SK.HUA,"Will we see you again, Peace-Bringer?"],
     [Y,"I don’t think I’ll be here. But maybe your great-great-grandchildren will."],
-    [V,"Turn the page, {name}. The next age is short, bright, and breaking."]],
+    {who:null,if:()=>stCh('a3_amnesty')===0,t:"Somewhere down the line, Ilka is passing a waterskin to a crawler stoker. She sees you watching, and doesn’t look away, and doesn’t smile."},
+    {who:null,if:()=>stCh('a3_amnesty')===1,t:"Hua Lian is kneeling in the snow where her juniors held. She doesn’t look up when you pass."},
+    [V,"Do you hear it? All those notes that hated each other, playing the same chord. That’s the shiniest sound this valley has made in five thousand years."],
+    [V,"Turn the page, {name}. The next age is short, bright, and breaking."],
+    fw(SK.HUA,"Peace-Bringer. They’ll build you another shrine. I’ll be the one who sweeps it. Every morning. Without pills."),
+    fw(SK.ILKA,"Hold my bad hand. Just till the light’s done. I don’t care who sees."),
+    fw(SK.NEEDLE,"Unprofessional, crying at a mark’s departure. …Don’t tell the House."),
+    fw(SK.CRIMSON,"Darling, I was going to eat you eventually. Now I never will. I find I mind that."),
+    [N,"The light comes up through the snow. It’s the first warm thing you’ve felt since you woke on this mountain."],
+    [N,"Your heart stops. You let it."],
+    lastSight([SK.HUA,SK.ILKA,SK.NEEDLE,SK.CRIMSON],"The last thing you see is ten thousand disciples bowing at once, and one cup of rice wine raised in the middle of them."),
+    [N,"Then the dark."]],
    reward:{gems:200,sig:['mythic',1]}}]});
 /* ---- 34_story_act4.js ---- */
 /* ---- Act IV: the Breach. Fragment of Laughter (Dice Hall) ---- */
 STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'px_rift',frag:'dice',
- intro:[[N,"Nearly six thousand years. The valley glitters with light that runs on code. The snow is gone; the steppe is a Preserve, fenced and watched by drones."],
-  [N,"Beside the abyss, a Tower has risen out of the ground, floor after floor, full of monsters. Gates tear open across the plains. And people have started hearing a voice in their heads that calls itself the System."],
-  [N,"On the Preserve’s oldest hill there’s a ruined shrine. Nobody remembers whose. Children play a game there called ‘statue’: everyone freezes, and the last one to laugh wins."],
-  [N,"The Tower eats climbers by the hundred. The Union sends more, because the Ledger pays by the floor and debts don’t care who dies."]],
+ goal:"The world is cracking open: Gates, a Tower, a voice called the System in everyone’s head, and debt that eats climbers by the floor. You can’t stop the breaking. Keep people alive and laughing while it happens, get them to high ground, and win thirty in a row at Chi’s table.",
  chapters:[
+  {id:'between',t:'Between the Pages',between:1,opt:1,bg:'moon',
+   pre:[[N,"Dark. You don’t panic anymore. You just wait for the humming."],
+    [V,"Three down. You’re past halfway, {name}."],
+    [Y,"How many times can a person die before it stops meaning anything?"],
+    [V,"I don’t know. You’re the first person I’ve asked. Does it still mean something?"],
+    [Y,"…Yeah. Every time. That’s the problem."],
+    [V,"That isn’t a problem. That’s the reason I picked you."],
+    crossedLine(3,(n,c)=>`${n} crossed with you. On the Summit, the disciples say they ascended. In the clan camps, they say they froze. Both stories get told at weddings.`),
+    [V,"And the cost."],
+    [N,"You remember laughing so hard in the back of a car at two in the morning that you couldn’t breathe. Your friends were crying. Someone had to pull over."],
+    [N,"You can’t remember what was funny. Not that night, not any night. Every inside joke you ever had is gone. Only the laughing is left, like the outline of a missing tooth."],
+    [Y,"That’s a cruel one."],
+    [V,"I know. I’m sorry. Hold on to the outline. This next age is going to need it."],
+    [V,"A thousand years since the line held on the Summit. Six thousand since the grass. Here is what your third life became."],
+    {who:N,if:()=>stCh('a3_amnesty')===0,t:"The Amnesty of the Jade Reaches is taught in every school as the first treaty of the united valley. The clans have another name for it: the Bone Bargain. Both names are true. Ilka’s descendants still won’t speak the Peace-Bringer’s name."},
+    {who:N,if:()=>stCh('a3_amnesty')===1,t:"The barons never paid for the furnaces, and never forgave the snub. But the clans built a monument on the lowest terrace: twenty-nine names, and below them, carved small, the Outsider who wouldn’t sign."},
+    {who:N,if:()=>stCh('a3_amnesty')===2,t:"The phrase “a statue’s promise” means a lie, now. It has for a thousand years. Every contract in this age has a clause forbidding signatures from the dead, just in case."},
+    {who:N,if:()=>stDead(SK.JIN),t:"The Jade Summit outlawed qi-drinking the day Elder Jin died on its steps. The law still holds. Elders here age like anyone else, and they resent you for it."},
+    {who:N,if:()=>!stDead(SK.JIN),t:"Elder Jin lived another two hundred years, small and empty, sweeping the courtyard. The disciples were kind to him in the end. It made him furious."},
+    {who:N,if:()=>!stDead(SK.CRIMSON),t:"The Crimson Lotus survived. It always does. Its temples in this age sell perfume and very expensive pills."},
+    {who:N,if:()=>stDead(SK.NEEDLE),t:"The House of Quiet Knives still tells its novices about Needle, who talked first and died anyway."},
+    {who:N,if:()=>!stDead(SK.NEEDLE)&&stCh('a3_needle')===1,t:"Needle left the House of Quiet Knives and opened a teahouse. Her great-great-great-granddaughter still runs it, and still talks to every customer before she serves them."},
+    {mark:'dead',if:()=>false},
+    [V,"This age is called the Breach. It won’t last long: three hundred years and the surface won’t hold life anymore. You can’t stop that. I’m not asking you to."],
+    [V,"What I want is harder. Keep them laughing. Keep them alive long enough to reach high ground. When the walls come down, the valley’s last good note shouldn’t be a scream."],
+    [Y,"You want me to do stand-up at the apocalypse."],
+    [V,"I want you to find out whether it’s possible. Somebody here has a dice table that thinks it is."],
+    [N,"Light. Neon light. Something buzzing that isn’t an insect."],
+    [N,"Nearly six thousand years since you first woke. The valley glitters with light that runs on code. The snow is gone; the steppe is a Preserve, fenced and watched by drones."],
+    [Y,"Is that… a streetlight? Are those power lines?"],
+    [N,"It’s the closest thing to home you’ve seen in three lives, and it makes your chest hurt in a way the dying never did."],
+    [N,"Beside the abyss, a Tower has risen out of the ground, floor after floor, full of monsters. Gates tear open across the plains. And people have started hearing a voice in their heads that calls itself the System."],
+    [N,"On the Preserve’s oldest hill there’s a ruined shrine. Nobody remembers whose. Children play a game there called ‘statue’: everyone freezes, and the last one to laugh wins."],
+    [N,"The Tower eats climbers by the hundred. The Union sends more, because the Ledger pays by the floor and debts don’t care who dies."]],
+   reward:{gems:60,sig:['common',5]}},
+
   {id:'chosen',t:'The Chosen',bg:'px_rift',
    pre:[[SK.JUN,"My System says I’m the Tower’s chosen. It’s never said that to anyone else. …Is yours saying something?"],
     [N,"A pane of cold blue light opens in front of you. [Anomaly detected: Outsider. Originator offline.]"],
+    [Y,"…It’s a notification. Six thousand years from home, and the first thing that feels familiar is a notification."],
     [Y,"It says the Originator is offline."],
     [SK.JUN,"What’s the Originator?"],
     [Y,"I think it’s someone who’s very tired."],
@@ -5837,6 +6119,8 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
    pre:[[SK.MERCHANT,"Welcome, welcome. I offer the Tower’s finest trades. For you, Outsider: a way home. Earth. Your old life, exactly as you left it."],
     [Y,"…What does it cost?"],
     [SK.MERCHANT,"Only the Fragments you’re carrying. You won’t need them on Earth."],
+    [SK.MERCHANT,"And I know what the crossings have cost you. The name of your street. Your mother’s voice. Every joke that ever made you cry laughing. I can give them all back. Today. Right now."],
+    [N,"Your mother’s voice. For a second you can almost hear it, the way she said your name like a question. You want it so badly your knees go weak."],
     [N,"For a long moment you think about it. Then you think about Wren, and Bel, and a stone rider with a rubbed-smooth nose."],
     {who:SK.MERCHANT,t:"No? Then a smaller trade. I also buy names. Give me one and I’ll pay in gems. Boss Kessa, say. She trusts you, which makes her name worth a great deal.",id:'a4_merchant',choice:[
      {t:"Sell Kessa’s name",kill:SK.KESSA,do:()=>{if(!S.infGems)S.gems+=600},then:[
@@ -5871,6 +6155,31 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
     [SK.CHI,"Then it gives you whatever it’s holding. I never got that far. I always bet one more time than I should."],
     [N,"Chi’s Dice Hall is waiting: thirty wins in a row in the endless duels earns the Fragment of Laughter."]],
    reward:{gems:120}},
+  {id:'lowground',t:'The Low Ground',opt:1,bg:'px_gale',
+   pre:[[SK.IMRE,"Seventy-two hours. Maybe less. The sensors under the Preserve are screaming. Everything below the old shrine hill goes into the abyss."],
+    [SK.IMRE,"The Authority’s shelters are on the high ground. Most of the clans are moving. One isn’t."],
+    [N,"Ruka’s Wild Song camp sits in the lowest meadow of the Preserve, around a ring of old graves. They’ve torn down every fence for a mile. They’re dancing."],
+    [SK.RUKA,"Look at it, Outsider. No fences. No drones. The first time in three hundred years my people have danced on our own ground without a Warden counting heads."],
+    [SK.RUKA,"Imre says it’s falling. Maybe. Then we fall on our own ground, free. You don’t get to put us behind another fence to save us. That’s what Saal said every day of my life: for your own good."],
+    {who:SK.RUKA,if:()=>stA(SK.RUKA)>=40,t:"You of all people. You tore the fences down with me. You stood on top of one with me and howled. Don’t you dare become a Warden now."},
+    [SK.IMRE,"There’s a sleeping gas in the Authority stores. Saal kept it for ‘unrest’. One canister and the whole meadow sleeps for six hours. Long enough to carry every one of them up the hill."],
+    [N,"Back home, you’d have called this a hostage situation. Back home, the ground didn’t open."],
+    {who:null,t:"The drums don’t stop. The ground under them has already started to hum.",id:'a4_lowground',choice:[
+     {t:"Gas the camp and carry them up the hill",aff:{[SK.RUKA]:-40,[SK.IMRE]:10},then:[
+      [N,"The gas is sweet, like burnt sugar. The dancing stops one person at a time. You carry Ruka yourself. She weighs almost nothing."],
+      [N,"You lay her down on the shrine hill, behind a fence, because the Authority’s shelters are behind fences. That’s just how shelters are built."],
+      [N,"She wakes as the meadow goes. All of it: the graves, the fires, the torn-down fences, sliding into the dark without a sound."],
+      [SK.RUKA,"You put me behind a fence."],
+      [SK.RUKA,"Every one of us is alive, and you put me behind a fence. I want to thank you and I want to tear your throat out, and I can’t tell which one is louder."],
+      {who:SK.RUKA,if:()=>stA(SK.RUKA)>=5,t:"Don’t touch me. …Stay. Don’t touch me. Stay."}]},
+     {t:"Let them choose",get kill(){return stJoin(SK.RUKA)?null:SK.RUKA},aff:{[SK.IMRE]:-10},then:[
+      [Y,"It’s your ground. It’s your call."],
+      [SK.RUKA,"…Thank you. Nobody has ever said that to me. Not once in my whole life."],
+      {who:SK.RUKA,if:()=>stA(SK.RUKA)>=40,t:"Stay till sundown. Dance with me once. Then go up the hill and don’t look back."},
+      [N,"You go up the hill at sundown. You look back. Of course you look back."],
+      [N,"When the meadow goes, the drums go with it, still playing, all the way down."],
+      [SK.IMRE,"Four hundred and six people. I’ll write down every name. Somebody should."]]}]}],
+   reward:{gems:180,sig:['arcane',3]}},
   {id:'frag',t:'The Fragment of Laughter',frag:'dice',bg:'plumlantern',
    pre:[[N,"The thirtieth die stops. For a second the hall is silent. Then the whole driftwood shack laughs at once, every player and every bystander, Chi loudest of all."],
     [N,"When the laughter fades, a shard of light sits on the table where the dice were."],
@@ -5878,16 +6187,54 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
     [SK.CHI,"I KNEW it laughed! Kate! I told you it laughed!"],
     [SK.KATE,"You told me it laughed for thirty years. …It did laugh."],
     [N,"Far off, the Tower groans. The ground beneath the Preserve cracks, and the abyss swallows the low ground whole. Dr. Imre was right."],
-    [V,"The last page, {name}. The hardest one."]],
+    {who:null,if:()=>stCh('a4_lowground')===0,t:"On the shrine hill, behind the shelter fence, the Wild Song is watching the low ground go. Ruka isn’t laughing. But the children around her are, at something one of them said, and she lets them."},
+    [V,"The world is ending, and they laughed. All of them, at once. I didn’t write that note, {name}. They did. You just gave them a reason."],
+    [V,"The last page. The hardest one."],
+    fw(SK.KESSA,"Union rules: nobody climbs alone. Guess you’re breaking one. …Climb well, statue."),
+    fw(SK.IMRE,"I’d like to record what happens to you next. For science. And because I’d like to know you’re all right."),
+    fw(SK.RUKA,"No fences where you’re going. Promise me that."),
+    fw('reaper|nature',"I’m good at being quiet. Not now. Now I want to yell your name until the light’s gone."),
+    fw('magus|shadow',"My people lost their holy ground to the Tower. I lose you to the light. I am getting tired of losing things to the sky."),
+    [N,"The light comes up through the floor of the driftwood shack. Chi is still laughing. He doesn’t see you go."],
+    [N,"Your heart stops. This time, for a second before the dark, you remember the outline of a joke you can’t remember, and you laugh."],
+    lastSight([SK.KESSA,SK.IMRE,SK.RUKA,'reaper|nature','magus|shadow'],"The last thing you see is Kate, looking right at you, raising a glass."),
+    [N,"Then the dark."]],
    reward:{gems:200,sig:['mythic',1]}}]});
 /* ---- 35_story_act5.js ---- */
 /* ---- Act V: the Age of Stars. Fragment of Family (the Abyss), then the First Verse at the Font ---- */
 STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of Stars',bg:'px_moon',frag:'abyss',
- intro:[[N,"Two thousand years. The surface can no longer hold life. The abyss has eaten the valley floor and most of the ridges, and what’s left is quiet."],
-  [N,"Above it, the Halo Ring turns in the dark, full of the last people of Sonata, deciding whether to leave."],
-  [N,"The ships have room for nine in every ten. There’s a lottery. There have been riots about the lottery, and then a second lottery for who cleans up after the riots."],
-  [N,"In the ring’s oldest district there’s a museum. In the museum there’s a stone nose, rubbed smooth. The label says: origin unknown, possibly a lucky charm."]],
+ goal:"The surface is dead and the last people are leaving. At the bottom of the abyss, something has been alone since before the clans had names. Go down, close the oldest wound, then walk the Way to the Font and sing what the song never had words for.",
  chapters:[
+  {id:'between',t:'Between the Pages',between:1,opt:1,bg:'moon',
+   pre:[[N,"Dark. The humming is louder this time, and closer, as if whoever is humming has leaned in."],
+    [V,"The last crossing, {name}. One more life."],
+    [Y,"Can I ask you something? Who are you?"],
+    [V,"Someone who has been listening to this song for longer than it has been playing. At the end, if you get there, I’ll tell you the rest. I promise."],
+    crossedLine(4,(n,c)=>`${n} crossed with you, out of the Breach. The Union lists them as lost on the last climb. The children on the shrine hill added a new rule to ‘statue’: when someone vanishes, you laugh for them.`),
+    [V,"And the cost. This is the last one."],
+    [N,"You try to picture the sky over Earth. Blue, you think. It was blue. You know the word. But when you look up inside your own head, all you can see is the valley’s sky: gold at dawn, a crimson ridge, a white dome at the head of the valley."],
+    [N,"You don’t remember when home stopped being Earth. You only notice now that it has."],
+    [Y,"I don’t think I want to go back anymore. Is that you, too? Did you take that?"],
+    [V,"No. That one’s yours. I wouldn’t dare."],
+    [V,"Two thousand years since the low ground fell. Eight thousand since the grass. Here is what your fourth life became."],
+    {who:N,if:()=>stCh('a4_lowground')===0,t:"The Wild Song lived. Their descendants are on the Halo Ring now: loud, ungovernable, impossible to fence. They have one law. Nobody decides for anybody, ever, for any reason. They break it once a generation, and they hold a funeral for it afterward."},
+    {who:N,if:()=>stCh('a4_lowground')===1,t:"Dr. Imre’s list of four hundred and six names is carved into the Halo Ring’s outer hull. Spacewalkers touch it for luck on the way out. Nobody on the Ring knows a single one of those people. They touch it anyway."},
+    {who:N,if:()=>stDead(SK.KESSA),t:"The Climbers’ Union was never the same after Boss Kessa sat down against a wall on floor twelve and didn’t get up. Her name ended up in the Merchant’s ledger. Some of the old climbers say you know how it got there."},
+    {who:N,if:()=>!stDead(SK.KESSA),t:"Boss Kessa got every one of her climbers off the Tower before it fell. The Union’s last rule, written in her hand, is painted over every hatch on the Halo Ring: Nobody climbs alone."},
+    {who:N,if:()=>stDead(SK.SAAL),t:"There are no Wardens on the Halo Ring. There’s no word for one, either. The clans struck it out of the language the day Saal died in front of them."},
+    {who:N,if:()=>stDead(SK.MERCHANT),t:"The Merchant hasn’t been seen in two thousand years. But every so often, someone on the Ring finds a ledger with your name in it, circled."},
+    {mark:'dead',if:()=>false},
+    [V,"This is the Age of Stars. The valley floor is gone. The last people of Sonata are leaving it, and they’re frightened, and some of them are cheating to get a seat. That’s just people."],
+    [V,"What I want, the last thing: something has been alone at the bottom of the abyss since before the clans had names. Go down. Close the oldest wound. Then come to the Font, and I’ll tell you everything."],
+    [Y,"And after that?"],
+    [V,"After that, you choose. You always did."],
+    [N,"Metal. Recycled air. A hum through the deck plates that you feel in your back teeth. Through a window the size of a wall, the valley turns below you: dark, and very quiet."],
+    [N,"The surface can no longer hold life. The abyss has eaten the valley floor and most of the ridges, and what’s left is quiet."],
+    [N,"Above it, the Halo Ring turns in the dark, full of the last people of Sonata, deciding whether to leave."],
+    [N,"The ships have room for nine in every ten. There’s a lottery. There have been riots about the lottery, and then a second lottery for who cleans up after the riots."],
+    [N,"In the ring’s oldest district there’s a museum. In the museum there’s a stone nose, rubbed smooth. The label says: origin unknown, possibly a lucky charm."]],
+   reward:{gems:60,sig:['common',5]}},
+
   {id:'window',t:'The Quiet Window',kin:1,bg:'px_moon',
    pre:[[N,"Beside the Quiet Window on the Halo Ring, a man watches the dead world below the way other men watch a fire."],
     [SK.GUY,"There’s a valley down there. Was. I dream about it. Grass to my shoulders. A whole sea of it."],
@@ -5910,6 +6257,42 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
    post:[[SK.ALEX,"Thank you. Take this, for the dark down there."],
     [SK.JOSIE,"And come back! I’m writing the chorus about you. It needs a happy ending."]],
    reward:{gems:200,sig:['prismatic',1]}},
+  {id:'lottery',t:'The Second Lottery',opt:1,kin:1,bg:'px_moon',
+   pre:[[N,"Deck Nine of the Halo Ring: the lottery hall. The second lottery was drawn this morning. Two hundred seats on the Cantor, the last ship. Twelve thousand names."],
+    [N,"You’d know that laugh in any age. Chi is sitting at a card table by the departures board. He isn’t laughing now."],
+    [SK.CHI,"Statue! …No. You don’t know me, this time. Funny. I feel like you should."],
+    [SK.KATE,"Chi. Tell him. Or I will."],
+    [SK.CHI,"I rigged it. The second lottery. A lottery drum is just a slow deck, and I’ve been reading decks all my life. Three seats: me, Kate, Conor."],
+    [SK.CONOR,"Baba says we’re going to see a new sky."],
+    [N,"Those three seats were drawn for someone else first. A dock-welder named Marisol and her two daughters. Their names are still on the board, struck through in red: CLERICAL ERROR."],
+    ['Marisol',"They said there was a mistake. They said maybe the next ship. There isn’t a next ship. Everyone knows there isn’t a next ship."],
+    [SK.KATE,"I married a cheat, not a thief. That’s what I always told myself. …Conor is twelve, {name}. He’s twelve."],
+    {who:null,if:()=>stJoin(SK.CONOR),t:"Behind you, your own Conor, the one who has fought beside you since the grass sea, watches this small Conor through the crowd and says nothing at all."},
+    [SK.CHI,"The council will listen to you. The Outsider from the museum, with the famous nose. One word from you and the error stays an error. One word and it’s fixed. It’s your table, statue."],
+    [SK.CHI,"I always bet one more time than I should. This is the one more time."],
+    [N,"Back home, the last seat on the last ship was a movie. You’d pass the popcorn and say you’d give your seat up, easy, obviously. Nobody in the movie was a family you’d sat down to dinner with in four different ages."],
+    {who:null,t:"The boarding call starts. Marisol’s daughters are holding each other’s hands.",id:'a5_lottery',choice:[
+     {t:"Tell the council the truth",then:[
+      [N,"It takes the council eleven minutes to fix the error. Marisol’s daughters are crying so hard they can’t walk, and a steward carries the little one up the boarding ramp."],
+      [SK.CHI,"…Good. That’s good. That’s the right bet. I always know the right bet. I just never make it."],
+      [SK.KATE,"Come here, both of you. We’ll watch it go together."],
+      [SK.CONOR,"Baba, are we going on the next one?"],
+      [SK.CHI,"Sure, kid. The next one."],
+      [N,"There isn’t a next one. Everyone on Deck Nine knows it, and nobody says it, and Chi deals his son a hand of cards on the empty departures bench as if it were any other night."]]},
+     {t:"Keep their secret",then:[
+      [N,"You say nothing. The error stays an error."],
+      [N,"Marisol doesn’t scream. She sits down on the floor of the lottery hall with her daughters in her lap, and stays there while the boarding call plays, and plays, and stops."],
+      [SK.CHI,"Thank you. I… thank you. I’ll never be able to pay this back."],
+      [SK.KATE,"We’ll pay it every day. Every single day under the new sky."],
+      [N,"As the Cantor’s ramp closes, Conor waves at a little girl on the lottery-hall floor. She doesn’t wave back."]]},
+     {t:"Give up the seat the council saved for you",then:[
+      [N,"The council kept one seat on the Cantor for the Outsider, as an honor. You were never going to use it. You were always going down."],
+      [N,"One seat. Marisol looks at her daughters for a long time. Then she kneels and does up the little one’s coat."],
+      ['Marisol',"You’ll see a new sky, Pip. You tell me what color it is. Shout it really loud and I’ll hear you."],
+      [N,"Chi’s family boards. Pip boards behind them, alone, holding Kate’s hand, because Kate held it out."],
+      [SK.KATE,"I’ve got her. I’ve got her, Marisol. I swear on everything I have."],
+      [N,"Marisol and her older girl stay on Deck Nine and watch the ship go. Chi doesn’t look back. He can’t."]]}]}],
+   reward:{gems:200,sig:['prismatic',1]}},
   {id:'descent',t:'Into the Abyss',bg:'px_rift',
    pre:[[N,"You go down alone. A shuttle from the Halo Ring leaves you on the last ledge above the abyss."],
     [N,"The dark below is not silent. It’s humming."],
@@ -5923,7 +6306,15 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [N,"There’s nothing here but a small pool of light, and around it, impossibly, a long table. Set for everyone."],
     [N,"A seat for Sabra, and Wren, and Torva. For Halloway and Bel and the angel who doubted. For Hua Lian and Ilka, and a gambler and his wife."],
     [N,"For a wild woman and her singing children. For two sisters with their instruments, and their mother, and their father, humming."],
+    {who:null,if:()=>stCh('a1_torque')===1,t:"A seat for a Horde grandmother, and the children from a winter camp two days north. They are smiling at you. You don’t know how they can."},
+    {who:null,if:()=>stDead(SK.HALLOWAY),t:"Halloway’s seat is the one beside yours. He is criticizing how the table was laid."},
+    {who:null,if:()=>stCh('a3_amnesty')===1,t:"Twenty-nine seats for Hua Lian’s juniors, in their dawn-form robes, sitting very straight."},
+    {who:null,if:()=>stCh('a4_lowground')===1,t:"Four hundred and six seats for the Wild Song, and drums under every one. Ruka has her feet up on the table."},
+    {who:null,if:()=>stCh('a5_lottery')===1||stCh('a5_lottery')===2,t:"A seat for a dock-welder named Marisol, and her daughters. The youngest waves at you."},
+    {who:null,if:()=>stCh('a5_lottery')===0,t:"A seat for Chi, and Kate, and a twelve-year-old Conor, dealing cards. Chi winks."},
+    [N,"A seat for everyone. Even the ones it cost you."],
     [V,"The Fragment of Family. You thought you came to this world alone, {name}. You never were. Everyone you called with the Sigil answered."],
+    [V,"And the hard choices: the ones that hurt people you loved. Family is exactly the people it hurts to choose against. If it hadn’t hurt, they wouldn’t have been yours."],
     [SK.VESHKA,"…There. Do you hear it? The hum is quiet. The wound is closed."],
     [V,"All five. Come to the Font. Walk the Way."]],
    reward:{gems:300,sig:['mythic',2]}},
@@ -5936,6 +6327,11 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [V,"Close. He is how I see the world from inside it. He doesn’t know. Let him not know. He’s happy."],
     [V,"I composed this world. Some call me the God of Song. I stepped into my own melody to learn what can only be learned from inside a life, and my song went quiet, and broke along the lines of what I learned."],
     [V,"Disrespect. Peace. Friendship. Laughter. Family. I couldn’t sing them back. A composer inside his song is only one more note. I needed a singer from outside it."],
+    [V,"I didn’t call you here to save my song, {name}. It was never going to end. It had just gone dull. I needed someone from outside it to make it worth listening to again."],
+    [V,"And you did. Clans who learned to hear each other. A war that stopped for one breath. A line held by hands that hated each other. People laughing at the end of the world. A table set for everyone."],
+    [V,"Some of what you did hurt people you loved, and you knew it would, and you did it anyway, because you thought it was right. Sometimes it was. Those are the notes I couldn’t have written myself. A song with no sad notes in it isn’t a song. It’s a jingle."],
+    [Y,"Did I do it right?"],
+    [V,"You did it. Nobody gets to do it right. That was never the job."],
     [V,"Set the Fragments in the Font, {name}. Then sing."],
     [N,"You set them down, one by one. The Font fills with light."],
     [N,"You don’t know the words. Then you do: the words the song never had."],
@@ -5943,6 +6339,12 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [N,"Below you the valley answers, all of it at once: the grass sea, the trenches, the jade terraces, the Tower, the quiet dark. Every age, every note, in order. One melody."],
     [V,"There it is. Thank you."],
     [N,"Far away, in a cabin beside a window full of stars, a man stops humming, because for the first time in his life he knows how the song ends."],
+    [N,"And everything the crossings took comes back to you at once."],
+    [N,"The name of your street. The cracked hoop over the neighbor’s garage. A joke in the back of a car at two in the morning, and why it was funny. The blue of Earth’s sky."],
+    [N,"Your mother’s voice, saying your name like a question."],
+    [V,"I kept them safe for you. Nothing is lost. Not one note. Not even you."],
+    [Y,"So what happens to me now?"],
+    [V,"Whatever you like. You’re the only one in this whole song who ever got to choose where to stand. You still are."],
     [N,"Ascension. The end of the First Verse."]],
    reward:{gems:500,sig:['mythic',3]}}]});
 /* ---- 40_bonds.js ---- */
@@ -6144,7 +6546,9 @@ const listN=ks=>{const n=ks.map(kname);return n.length<2?n.join(''):n.slice(0,-1
 [[2,1,ks=>`The old songs say the Outsider who rode against Rurik also left ${listN(ks)} dead in the grass. Soldiers still rub the statue’s nose for luck. Some of them spit first.`],
  [3,2,ks=>`In the Summit’s archives, the Peace-Bringer’s account of the Long Discord has a second page that nobody reads aloud. It lists ${listN(ks)}.`],
  [4,3,ks=>`Preserve schoolchildren learn that the Peace-Bringer killed ${listN(ks)}. Their teachers can’t agree whether that’s part of the lesson.`],
- [5,4,ks=>`The museum card under the stone nose has a footnote: associated deaths, ${listN(ks)}.`]].forEach(([ai,from,f])=>{const a=STORY[ai];if(a&&a.intro)a.intro.push({who:null,if:()=>deadIn(from).length>0,t:()=>f(deadIn(from))})});
+ [5,4,ks=>`The museum card under the stone nose has a footnote: associated deaths, ${listN(ks)}.`]].forEach(([ai,from,f])=>{const a=STORY[ai];if(!a)return;const L={who:null,if:()=>deadIn(from).length>0,t:()=>f(deadIn(from))};
+  /* acts that open with "Between the Pages" remember their dead there, where the marker sits among the other consequences */
+  const b=a.chapters[0]&&a.chapters[0].between&&a.chapters[0].pre,at=b?b.findIndex(x=>x&&x.mark==='dead'):-1;if(at>=0)b.splice(at,1,L);else if(a.intro)a.intro.push(L)});
 /* ---- 41_romance.js ---- */
 /* ============ Romance: five scenes for each woman, one per gift (♥20, 40, 60, 80, 100) ============
    Every scene is her own: her place, her voice, what she wants. Each has an A/B choice with her own answer.
@@ -9455,9 +9859,11 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
 /* ============ Story fights retuned for the new kits (2026-11-28) ============
    The family kits changed what each story fight's enemies can do, so some fights drifted harder or easier.
    These factors scale each drifted fight's enemy strength back to its original difficulty (measured with
-   thousands of simulated battles against a fixed reference team: act.chapter → factor on the fight's boost). */
-const KIT_RETUNE={'0.0':1.33,'1.0':0.926,'1.2':0.774,'2.0':1.078,'2.1':1.298,'2.2':1.113,'2.3':1.209,'2.4':1.014,'3.0':1.368,'3.1':1.087,'3.2':1.81,'3.4':1.425,'3.5':1.386,'4.0':1.255,'4.1':1.299,'4.2':1.468,'4.3':1.426,'4.4':1.142,'5.1':1.587,'1.3':0.893,'1.4':1.09};
-STORY.forEach((a,ai)=>a.chapters.forEach((c,ci)=>{const k=KIT_RETUNE[ai+'.'+ci];if(k&&c.fight)c.fight.boost=+((c.fight.boost||1)*k).toFixed(3)}));
+   thousands of simulated battles against a fixed reference team: act.chapter id → factor on the fight's boost).
+   Keyed by chapter id, so new story chapters can be inserted anywhere without shifting them. */
+const KIT_RETUNE={'p.wake':1.33,'a1.wager':0.926,'a1.storm':0.774,'a1.chi':0.893,'a1.rurik':1.09,'a2.top':1.078,'a2.bel':1.298,'a2.orders':1.113,'a2.wells':1.209,'a2.ledger':1.014,
+ 'a3.contract':1.368,'a3.pills':1.087,'a3.engines':1.81,'a3.derail':1.425,'a3.qi':1.386,'a4.chosen':1.255,'a4.floor61':1.299,'a4.fences':1.468,'a4.wall':1.426,'a4.merchant':1.142,'a5.gardens':1.587};
+STORY.forEach(a=>a.chapters.forEach(c=>{const k=KIT_RETUNE[a.id+'.'+c.id];if(k&&c.fight)c.fight.boost=+((c.fight.boost||1)*k).toFixed(3)}));
 /* ---- 80_loadouts.js ---- */
 /* ============ Gear presets (2026-11-28) ============
    💾 Save loadout: a monster's six pieces (their glyphs ride along) as a named set, up to 12.
@@ -9837,7 +10243,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='f6415ca3b1',OFF_N=125;
+const OFF_VER='88f439731b',OFF_N=125;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
