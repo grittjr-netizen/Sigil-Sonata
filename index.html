@@ -1372,7 +1372,7 @@ const STATN2={atk:'ATK',def:'DEF',spd:'SPD',cr:'Crit Rate',res:'Resistance'};
 function passiveText(p){switch(p.type){
  case 'aura':return `Passive. All allies gain +${p.val}% ${STATN2[p.stat]} for the whole battle.`;
  case 'openShield':return `Passive. At the start of battle, all allies gain a Shield worth ${p.val}% of their max HP for 2 turns.`;
- case 'guard':return p.team?`Passive. While this monster is alive, all allies take ${p.val}% less damage.`:`Passive. Takes ${p.val}% less damage from every hit.`;
+ case 'guard':return p.team?`Passive. While this echo is alive, all allies take ${p.val}% less damage.`:`Passive. Takes ${p.val}% less damage from every hit.`;
  case 'undying':return `Passive. Once per battle, survives a fatal blow and stays standing with ${p.val}% HP.`;
  case 'extraTurn':return `Passive. ${p.val}% chance to take another turn right after acting.`;
  case 'killTurn':return 'Passive. Takes another turn immediately after defeating an enemy.';
@@ -1426,7 +1426,7 @@ function effText(e,onEnemy){
 }
 function descSkill(s){
   if(s.passive&&s.pv)return passiveText(s.pv);
-  if(s.passive)return `Passive. While this monster is alive, harmful effects aimed at its team (itself included) are ${s.ward}% less likely to land, every harmful effect its team inflicts lasts ${s.extend} extra turn, and every beneficial effect its team grants lasts ${s.buffExtend||0} extra turn.`;
+  if(s.passive)return `Passive. While this echo is alive, harmful effects aimed at its team (itself included) are ${s.ward}% less likely to land, every harmful effect its team inflicts lasts ${s.extend} extra turn, and every beneficial effect its team grants lasts ${s.buffExtend||0} extra turn.`;
   const tg={enemy:'an enemy',allEnemies:'all enemies',ally:'an ally or itself',allAllies:'all allies',self:'itself'}[s.target];
   const out=[];
   if(s.mult){
@@ -1615,7 +1615,7 @@ const sellGlyphVal=g=>Math.round(g.grade*g.grade*50*(1+g.rar*.5)+g.lv*g.grade*40
 
 /* ============ dungeons ============ */
 const DUNGEONS={
- pg:{name:'Proving Grounds',i:'⚔️',kind:'pg',stages:20,desc:'Train your team. Earn XP, gold, Common Sigils and stray monsters that join your roster.'},
+ pg:{name:'Proving Grounds',i:'⚔️',kind:'pg',stages:20,desc:'Train your team. Earn XP, gold, Common Sigils and stray echoes that join your roster.'},
  foundry:{name:'Ironclad Foundry',i:'⚙️',kind:'glyph',stages:10,sets:['aegis','vitality'],minions:['golemite','beetle','shellback','scuttler','pebblet'],
    boss:{key:'b_foundry',name:'Forge Automaton',emoji:'🤖',nat:5,arch:'defense',s1e:'stun',sn:['Piston Punch','Furnace Vent','Meltdown']},bossEl:'fire',desc:'A furnace-hall guarded by a living engine. Drops Aegis and Vitality gear (tank builds).'},
  rift:{name:'Obsidian Rift',i:'🌋',kind:'glyph',stages:10,sets:['might','wrath'],minions:['drakeling','harpy','lycan','magus','lampbound'],
@@ -1648,7 +1648,7 @@ const RIVALS=[
 const ROLE_N={tank:'Tank',heal:'Healer',cleanse:'Cleanser',break:'Defense Breaker',stun:'Stunner',slow:'Tempo Control',speed:'Speed Support',buff:'Attack Buffer',protect:'Protector',aoe:'Area Damage',nuke:'Nuker',burn:'Burner',strip:'Buff Stripper'};
 const COMPS=[
  {name:'Bruiser Line',roles:['tank','heal','break','nuke'],how:'A sturdy tank soaks hits while the healer keeps everyone standing. The breaker lands Defense Break so the nuker can finish targets. Focus the healer first.'},
- {name:'Speed Burst',roles:['speed','break','nuke','nuke'],how:'The speed support pushes their attack bars ahead, the breaker drops your defense, and two nukers try to delete a monster before you move. Bring a sturdy front line and fast cleansing.'},
+ {name:'Speed Burst',roles:['speed','break','nuke','nuke'],how:'The speed support pushes their attack bars ahead, the breaker drops your defense, and two nukers try to delete an echo before you move. Bring a sturdy front line and fast cleansing.'},
  {name:'Control Wall',roles:['stun','slow','tank','heal'],how:'Stuns and attack-bar drains keep your team from acting while a tank and healer outlast you. Resistance and Immunity blunt the plan.'},
  {name:'Attrition',roles:['heal','protect','burn','tank'],how:'Burn ticks every turn while shields, defense buffs and heals make them slow to kill. Bring burst damage, Defense Break, or a cleanser.'},
  {name:'Cleave',roles:['aoe','aoe','break','buff'],how:'Area attacks hit your whole team at once. The buffer raises their Attack and the breaker softens everyone. Team heals and shields are your answer.'},
@@ -1700,7 +1700,7 @@ function openColiseum(){openModal(()=>`<h3>🏟️ Coliseum</h3>
   <div class="row" style="justify-content:space-between;align-items:center;margin:8px 0"><span class="pill gloryp">🏅 ${fmt(GLORY())} Glory</span><button class="btn sm gold" onclick="openGlory()">🏅 Glory Store</button></div>
   <div class="sect">${RIVALS.map((R0,i)=>{const s=i+1,ok=unlocked('arena',s),wins=S.clears['arena_'+s]||0;if(R0.mirror)return mirrorRow(s,ok,wins);
    return `<div class="stage ${ok?'':'locked'}"><div style="min-width:0"><b>#${s} ${esc(R0.name)}</b> <span class="muted small">${esc(R0.title)}</span>${wins?` <span class="plus small">✓ ${wins} win${wins>1?'s':''}</span>`:''}
-    <div class="muted small">Lv ${R0.P}${s===10?'+':''} · ${R0.minNat}★–${R0.maxNat}★ monsters${R0.aw?' · awakened':''}${R0.sl>1?' · skills Lv '+R0.sl:''}</div>
+    <div class="muted small">Lv ${R0.P}${s===10?'+':''} · ${R0.minNat}★–${R0.maxNat}★ echoes${R0.aw?' · awakened':''}${R0.sl>1?' · skills Lv '+R0.sl:''}</div>
     <div class="small">Each win: 🪙${fmt(R0.gold)} · 💎${R0.gems}${s>=6?' · 50% glyph':''} · 🏅${gloryFor(s)}${!wins?` · <span class="plus">first win 💎${R0.firstGems}${R0.firstSigil?` + ${R0.firstSigil[1]}× ${SIGILS[R0.firstSigil[0]].i} ${SIGILS[R0.firstSigil[0]].name}`:''}</span>`:''}</div></div>
     <button class="btn sm ${ok?'gold':''}" ${ok?'':'disabled'} onclick="openRival(${s})">${ok?'Challenge':'🔒'}</button></div>`}).join('')}</div>`)}
 
@@ -1714,7 +1714,7 @@ function simFight(mons,foes){
 }
 function openSim(s){
   if(B)return toast('Finish your current battle first.');
-  const mons=S.team.map(getMon).filter(Boolean);if(!mons.length)return toast('Pick at least one monster first.');
+  const mons=S.team.map(getMon).filter(Boolean);if(!mons.length)return toast('Pick at least one echo first.');
   const token=++SIM.token;Object.assign(SIM,{s,res:[],done:false,team:mons.map(m=>m.uid)});
   const view=()=>simView();openModal(view);
   const N=40;let i=0;
@@ -1734,7 +1734,7 @@ function simView(){
   const tone=w=>w>=65?'good':w>=40?'even':'bad',label=w=>w>=65?'Strong':w>=40?'Even':'Tough';
   const worst=SIM.done?sorted[sorted.length-1]:null,best=SIM.done?sorted[0]:null;
   return `<h3>📊 Team test vs #${SIM.s} ${esc(R0.name)}</h3>
-  <p class="muted small">Your team as it is now (real levels, gear, glyphs and skill-ups) against every strategy at this rival's strength, Lv ${R0.P}${SIM.s===10?'+':''}. 40 auto-battles per strategy, with new rival monsters each fight. Nothing is spent and nothing is saved.</p>
+  <p class="muted small">Your team as it is now (real levels, gear, glyphs and skill-ups) against every strategy at this rival's strength, Lv ${R0.P}${SIM.s===10?'+':''}. 40 auto-battles per strategy, with new rival echoes each fight. Nothing is spent and nothing is saved.</p>
   <div class="row" style="margin:8px 0 14px">${mons.map(m=>`<span class="chip">${esc(monName(m))}</span>`).join('')}</div>
   ${SIM.done?`<div class="simsum"><div><span class="blabel">Overall</span><div class="simbig ${tone(avg)}">${avg}%</div></div>
     <div class="small" style="min-width:0">${best.win<=10?`Your team can't win at this level yet. Level up, evolve and equip better gear${SIM.s>1?', or test against an earlier rival':''}.`
@@ -1760,7 +1760,7 @@ function rivalView(s){
   return `<h3>#${s} ${esc(R0.name)} <span class="muted small">${esc(R0.title)}</span></h3>${R0.mirror?mirrorBox(s):''}
   <div class="comp"><div class="row" style="justify-content:space-between"><div><span class="blabel">Their strategy</span><div class="cname">${esc(cur.comp.name)}</div></div><button class="btn sm" onclick="scoutAgain(${s})">🔄 Scout a different team</button></div>
    <p class="small" style="margin:8px 0 12px">${esc(cur.comp.how)}</p><div class="rteam">${cards}</div>
-   <p class="muted small" style="margin-top:8px">Lv ${R0.P}${s===10?'+':''}. Tap a rival monster to read its skills.</p></div>
+   <p class="muted small" style="margin-top:8px">Lv ${R0.P}${s===10?'+':''}. Tap a rival echo to read its skills.</p></div>
   <div class="sect"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h4 style="margin:0">Your team</h4><button class="btn sm" ${S.team.length?'':'disabled'} onclick="openSim(${s})">📊 Test my team vs every strategy</button></div><div class="team">${slots}</div>${teamSummary()}
   <div class="row" style="margin:12px 0;justify-content:space-between">${sortBar()}<button class="btn gold" ${S.team.length?'':'disabled'} onclick="startBattle('arena',${s})">${S.energy>=st.cost?'Fight ⚡'+st.cost:'Buy energy ⚡'}</button></div>
   ${rosterPicker()}</div>`;
@@ -1832,7 +1832,7 @@ function addMonster(fk,el,grade){
 }
 function doSummon(type,n,gems){
   if(FX.on)return;
-  if(S.mons.length+n>MON_CAP)return toast(`Monster storage is full (${MON_CAP}). Release or feed some monsters first.`);
+  if(S.mons.length+n>MON_CAP)return toast(`Echo storage is full (${MON_CAP}). Release or feed some echoes first.`);
   if(gems){const cost=n===11?1000:100;if(S.gems<cost)return toast('Not enough Gems.');S.gems-=cost;}
   else{if((S.sigils[type]||0)<n)return toast(`You need ${n} ${SIGILS[type].name}${n>1?'s':''}.`);S.sigils[type]-=n;}
   const res=[];for(let i=0;i<n;i++)res.push(rollSummon(gems?'arcane':type));
@@ -1928,7 +1928,7 @@ async function playSummon(res,meta){
   const againBtn=`<button class="btn gold" ${can?'':'disabled'} onclick="fxClose();${again}">Summon again${meta.n>1?' ×'+meta.n:''}</button>`;
   if(res.length===1){
     const r=res[0];sound(r.m.grade>=5?'r5':r.m.grade===4?'r4':'r3');
-    stage.innerHTML=heroHTML(r,`${r.rel?`<p class="small" style="text-align:center">♻️ Over your Auto-release limit: released for 🪙${fmt(r.rel)}</p>`:''}<div class="fx-actions"><button class="btn" onclick="fxClose()">Done</button>${r.rel?'':`<button class="btn" onclick="fxClose();openMon(${r.m.uid})">View monster</button>`}${againBtn}</div>`);
+    stage.innerHTML=heroHTML(r,`${r.rel?`<p class="small" style="text-align:center">♻️ Over your Auto-release limit: released for 🪙${fmt(r.rel)}</p>`:''}<div class="fx-actions"><button class="btn" onclick="fxClose()">Done</button>${r.rel?'':`<button class="btn" onclick="fxClose();openMon(${r.m.uid})">View echo</button>`}${againBtn}</div>`);
     el.querySelector('.fx-skip').hidden=true;return;
   }
   // spotlight every 4★ and 5★ before the full results
@@ -1938,7 +1938,7 @@ async function playSummon(res,meta){
   el.classList.remove('t5','t4');if(tier>=4)el.classList.add('t'+tier);
   const counts=[5,4,3,2,1].map(g=>[g,res.filter(r=>r.m.grade===g).length]).filter(x=>x[1]);
   const fresh=res.filter(r=>r.isNew).length,reln=res.filter(r=>r.rel).length,relg=res.reduce((a,r)=>a+(r.rel||0),0);
-  stage.innerHTML=`<div class="fx-results"><h3>${res.length} monsters summoned</h3>
+  stage.innerHTML=`<div class="fx-results"><h3>${res.length} echoes summoned</h3>
    <p class="muted small" style="text-align:center;margin-top:-6px">${counts.map(([g,c])=>`${c}× ${g}★`).join(' · ')}${fresh?` · <b class="plus">${fresh} new to your Codex</b>`:''}${reln?` · ♻️ ${reln} auto-released for 🪙${fmt(relg)}`:''}</p>
    ${res.some(r=>r.bonus)?`<div class="bonus" style="justify-content:center;margin:-2px 0 14px"><span class="blabel">Summon bonus</span><div class="bchips">${bonusChips(res.filter(r=>r.bonus).map(r=>r.bonus))}</div></div>`:''}
    <div class="reveal">${res.map(({m,isNew,rel},i)=>`<div class="rv g${m.grade} ${rel?'released':''}" style="animation-delay:${Math.min(i,40)*70}ms">${mcard(m,rel?{}:{click:`fxClose();openMon(${m.uid})`})}<div class="nm">${esc(monName(m))}</div>${isNew?'<span class="new">NEW</span>':''}${rel?`<span class="arel">♻️ Released · 🪙${fmt(rel)}</span>`:''}</div>`).join('')}</div>
@@ -2098,7 +2098,7 @@ function energyTimer(){if(S.energy>=EMAX)return'';const ms=EREG-(Date.now()-S.en
 
 /* ============ UI shell ============ */
 const ui={gtab:'gear',sockSel:null,sell:{grade:4,rar:1,set:'all',slot:0,lv:15,main:'all'},sellKeep:new Set(),gpset:'all',gfree:false,mslot:null,tab:'summon',sort:'team',sortHist:['grade'],el:'all',gslot:0,gset:'all'};
-const TABS=[['summon','✨','Summon'],['monsters','🐾','Monsters'],['glyphs','🛡️','Gear'],['battle','⚔️','Battle'],['codex','📖','Codex'],['shop','🏪','Shop']];
+const TABS=[['summon','✨','Summon'],['monsters','🐾','Echoes'],['glyphs','🛡️','Gear'],['battle','⚔️','Battle'],['codex','📖','Codex'],['shop','🏪','Shop']];
 function setTab(t){ui.tab=t;if(S&&t!=='home')store.set(LAST_TAB,t);render();window.scrollTo(0,0)}
 function renderTop(){
   const res=document.getElementById('res');if(!S){res.innerHTML='';return}
@@ -2121,15 +2121,15 @@ function viewHome(){
     const ren=ui.renaming===p.id;
     return `<div class="prof"><div class="pav ${best?'el-'+best.el:''}">${f?art(best.fam,best.el,'pemo'):'✦'}</div>
      <div class="pinfo">${ren?`<div class="row"><input id="ren-${p.id}" class="tin" value="${esc(p.name)}" maxlength="24" aria-label="Save file name"><button class="btn sm gold" onclick="saveRename('${p.id}')">Save name</button></div>`:`<b class="pname">${esc(p.name)}</b>${p.id==='main'&&cloud.acct?' <span class="muted small">☁️ synced with your Claude account</span>':''}`}
-      <div class="muted small">${s.mons.length} monsters · ${Object.keys(s.codex||{}).length}/${TOTAL_MONS} discovered · ${Object.keys(s.clears||{}).length} stages cleared · 💎 ${s.infGems?'∞':fmt(s.gems)}</div>
+      <div class="muted small">${s.mons.length} echoes · ${Object.keys(s.codex||{}).length}/${TOTAL_MONS} discovered · ${Object.keys(s.clears||{}).length} stages cleared · 💎 ${s.infGems?'∞':fmt(s.gems)}</div>
       <div class="muted small">${s.ts?'Last played '+new Date(s.ts).toLocaleString():'Not played yet'}</div></div>
      <div class="pact"><button class="btn gold" onclick="openProfile('${p.id}')">Continue</button><button class="btn sm" onclick="ui.renaming='${p.id}';render()">Rename</button><button class="btn sm danger" onclick="deleteProfile('${p.id}',this)">Delete</button></div></div>`}).join('');
   return `<div class="home">
    <div class="hero"><div class="altar mini"><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="core"><b>✦</b></div></div>
-    <div><h1 class="htitle">Sigilbound<span class="htsub">Sonata</span></h1><p class="muted">Summon monsters, forge gear, raid dungeons. Pick a save file to continue, or start a new one.</p></div></div>
+    <div><h1 class="htitle">Sigilbound<span class="htsub">Sonata</span></h1><p class="muted">Summon echoes, forge gear, raid dungeons. Pick a save file to continue, or start a new one.</p></div></div>
    <section class="card"><h3>Continue</h3>${rows||'<p class="muted">No save files yet. Create one below to start summoning.</p>'}</section>
    <div class="two">
-    <section class="card"><h3>New save file</h3><p class="muted small">Each save file has its own monsters, gear and progress. ${NATIVE?'Save files are stored on this computer.':'Save files are stored in this browser.'}</p>
+    <section class="card"><h3>New save file</h3><p class="muted small">Each save file has its own echoes, gear and progress. ${NATIVE?'Save files are stored on this computer.':'Save files are stored in this browser.'}</p>
      <div class="row"><input id="newName" class="tin" placeholder="Name, e.g. Main or Shadow run" maxlength="24" aria-label="New save file name"><button class="btn gold" onclick="newAccount()">Create &amp; play</button></div></section>
     <section class="card"><h3>Import a save</h3><p class="muted small">Paste a backup code from ⚙ → Backup code in any copy of Sigilbound. It's added as a new save file.</p>
      <textarea id="impCode" placeholder="Paste a backup code"></textarea><div class="row" style="margin-top:8px"><button class="btn" onclick="importAccount()">Import as new save file</button></div></section>
@@ -2171,7 +2171,7 @@ function viewSummon(){
   const gem=`<div class="card sig"><div class="ic">💎</div><h4>Gem Invocation</h4><div class="muted small">Arcane Sigil rates, paid with Gems</div>
     <div class="row"><button class="btn sm gold" ${S.gems<100?'disabled':''} onclick="doSummon('arcane',1,true)">1 · 💎100</button><button class="btn sm" ${S.gems<1000?'disabled':''} onclick="doSummon('arcane',11,true)">11 · 💎1000</button></div></div>`;
   const rows=Object.values(SIGILS).map(s=>`<tr><td>${s.i} ${s.name}</td>${[1,2,3,4,5].map(g=>`<td>${s.g[g]?s.g[g]+'%':'—'}</td>`).join('')}</tr>`).join('');
-  return `<div class="vh"><h2>Summoning Circle</h2><span class="muted small">${S.mons.length}/${MON_CAP} monsters · ${Object.keys(S.codex).length}/${TOTAL_MONS} discovered</span></div>
+  return `<div class="vh"><h2>Summoning Circle</h2><span class="muted small">${S.mons.length}/${MON_CAP} echoes · ${Object.keys(S.codex).length}/${TOTAL_MONS} discovered</span></div>
   <div class="summon-top"><div><div class="altar"><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="core"><b>✦</b>Speak a sigil</div></div>
    <p class="muted small" style="text-align:center">Arcane pity: <b class="count">${S.pity}/${PITY}</b><br>A 5★ is guaranteed by the ${PITY}th Arcane summon.</p>
    <p class="muted small" style="text-align:center">Every 4★ pull pays 🪙5,000, ✨15 Dust and 10 essence of its element.<br>Every 5★ pull pays 🪙25,000, ✨40 Dust, 30 essence and 💎150.</p></div>
@@ -2196,9 +2196,9 @@ function sortedMons(list){const chain=sortChain(),pw=new Map(),P=m=>{let v=pw.ge
     const famCmp=(fa,fb)=>{if(fa===fb)return 0;const A=G[fa],Bg=G[fb];for(const k of chain.slice(1)){const d=gk[k]?gk[k](A,Bg):0;if(d)return d}return FAM[fa].name.localeCompare(FAM[fb].name)};
     return list.slice().sort((a,b)=>famCmp(a.fam,b.fam)||inner(a,b))}
   return list.slice().sort((a,b)=>{for(const k of chain){const d=cmp(k)(a,b);if(d)return d}return (SORT_FULL[ui.sort]||SORT_FULL.grade)(a,b)||a.uid-b.uid})}
-const SORT_N={team:'Team',grade:'Grade',monster:'Monster',level:'Level',power:'Power',element:'Element',recent:'Recent'};
+const SORT_N={team:'Team',grade:'Grade',monster:'Echo',level:'Level',power:'Power',element:'Element',recent:'Recent'};
 function sortBar(){
-  return `<div class="row"><select id="sortSel" onchange="setSort(this.value)">${['team','grade','monster','level','power','element','recent'].map(s=>`<option value="${s}" ${ui.sort===s?'selected':''}>Sort: ${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select>${sortChain().length>1?`<span class="muted small" title="Ties are broken by your earlier sort choices">then ${sortChain().slice(1).map(k=>SORT_N[k]).join(', then ')}</span>`:''}
+  return `<div class="row"><select id="sortSel" onchange="setSort(this.value)">${['team','grade','monster','level','power','element','recent'].map(s=>`<option value="${s}" ${ui.sort===s?'selected':''}>Sort: ${SORT_N[s]||s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select>${sortChain().length>1?`<span class="muted small" title="Ties are broken by your earlier sort choices">then ${sortChain().slice(1).map(k=>SORT_N[k]).join(', then ')}</span>`:''}
   ${['all',...ELEMENTS].map(e=>`<button class="chip ${ui.el===e?'on':''}" onclick="ui.el='${e}';refresh()">${e==='all'?'All':ELEM[e].i}</button>`).join('')}${mqBtn('mons')}</div>${mqSummary('mons')}`;
 }
 /* untouched duplicates (straight from a summon: Lv 1, no XP, no gear, not awakened, no skill-ups or cosmetics, unlocked, in no team) stack into one card */
@@ -2209,10 +2209,10 @@ const MON_PAGE=120;
 const moreBtn=(shown,total,key,step)=>total>shown?`<button class="btn sm invmore" onclick="ui.${key}=${shown+step};refresh()">Show ${Math.min(step,total-shown)} more · ${total-shown} not shown</button>`:'';
 function viewMonsters(){
   const list=sortedMons(monFilter(S.mons)),all=stackMons(list),lim=ui.monLim||MON_PAGE,ents=all.slice(0,lim),dup=list.length-all.length;
-  return `<div class="vh"><h2>Monsters</h2><span class="muted small">${S.mons.length}/${MON_CAP}</span></div>
+  return `<div class="vh"><h2>Echoes</h2><span class="muted small">${S.mons.length}/${MON_CAP}</span></div>
   <div style="margin-bottom:12px">${sortBar()}</div>
   <button class="btn sm" style="margin:-4px 10px 10px 0" onclick="openAutoRel()">♻️ Auto-release${Object.keys(AR()).length?' · on':''}</button><label class="chk small" style="margin:-4px 0 10px;display:inline-flex"><input type="checkbox" ${ui.stackDup!==false?'checked':''} onchange="ui.stackDup=this.checked;ui.monLim=0;refresh()"> Stack untouched duplicates${dup?` <span class="muted">(${dup} folded into ×N cards)</span>`:''}</label>
-  ${!list.length?'<p class="muted">No monsters match this filter.</p>':ui.sort==='monster'?monsterGroups(ents):`<div class="mgrid">${ents.map(e=>mcard(e.m,{click:`openMon(${e.m.uid})`,tag:inTeam(e.m.uid)?'TEAM':'',cnt:e.n})).join('')}</div>`}
+  ${!list.length?'<p class="muted">No echoes match this filter.</p>':ui.sort==='monster'?monsterGroups(ents):`<div class="mgrid">${ents.map(e=>mcard(e.m,{click:`openMon(${e.m.uid})`,tag:inTeam(e.m.uid)?'TEAM':'',cnt:e.n})).join('')}</div>`}
   ${moreBtn(lim,all.length,'monLim',MON_PAGE)}`;
 }
 /* Monster sort: one group per monster type, elements side by side */
@@ -2316,14 +2316,14 @@ function viewBattle(){
 function viewCodex(){
   const seen=Object.keys(S.codex).length,q=MQ('codex'),act=mqCount(q)>0;let shown=0;
   let html=`<div class="vh"><h2>Codex</h2><span class="muted small">${seen}/${TOTAL_MONS} discovered</span></div><div class="cxbar"><i style="width:${seen/TOTAL_MONS*100}%"></i></div>
-   <p class="muted small" style="margin:8px 0 0">📖 Families complete: <b style="color:var(--gold)">${FAMILIES.filter(f=>famComplete(f.key)).length}/${FAMILIES.length}</b>. Discover all five elements of a family to give every monster of it +${FAM_BONUS}% HP, ATK and DEF (and 💎100 once).</p><div class="row" style="margin-top:12px">${mqBtn('codex')}<button class="chip" onclick="openSetGuide()">📖 Gear reference</button></div>${mqSummary('codex')}`;
+   <p class="muted small" style="margin:8px 0 0">📖 Families complete: <b style="color:var(--gold)">${FAMILIES.filter(f=>famComplete(f.key)).length}/${FAMILIES.length}</b>. Discover all five elements of a family to give every echo of it +${FAM_BONUS}% HP, ATK and DEF (and 💎100 once).</p><div class="row" style="margin-top:12px">${mqBtn('codex')}<button class="chip" onclick="openSetGuide()">📖 Gear reference</button></div>${mqSummary('codex')}`;
   for(let n=1;n<=5;n++){
     const rows=FAMILIES.filter(f=>f.nat===n).map(f=>{const hit=ELEMENTS.map(el=>!act||mqMatch(q,f.key,el));if(!hit.some(Boolean))return '';shown+=hit.filter(Boolean).length;
       return `<div class="cxrow"><div class="fn" title="${esc(f.name)}">${esc(f.name)} <span class="muted small">· ${ARCHN[f.arch]}</span>${famComplete(f.key)?`<span class="famok" title="Collection complete: +${FAM_BONUS}% HP, ATK and DEF for every ${esc(f.name)}">✓ +${FAM_BONUS}%</span>`:`<span class="famn" title="Discover all 5 elements for +${FAM_BONUS}% HP, ATK and DEF">${famSeen(f.key)}/5</span>`}</div>${ELEMENTS.map((el,i)=>{const s=S.codex[f.key+'|'+el],nm=hit[i]?(act?' hit':''):' nomatch';
         return s?`<button class="cx el-${el} ${s===2?'aw':''}${nm}" onclick="openCodex('${f.key}','${el}')" title="${esc((castOf(f.key,el)?castOf(f.key,el).n+' · ':'')+ELEM[el].n+' '+f.name)}">${art(f.key,el,'cxe')}</button>`:`<button class="cx unseen el-${el}${nm}" onclick="openCodex('${f.key}','${el}')" title="${esc(ELEM[el].n+' '+f.name)} (not yet summoned)">${art(f.key,el,'cxe')}</button>`}).join('')}</div>`}).join('');
     if(rows)html+=`<div class="cxgroup card" style="margin-top:16px"><h4 style="color:var(--gold)">${'★'.repeat(n)} Natural ${n}-star</h4>${rows}</div>`;
   }
-  if(act&&!shown)html+=`<p class="muted" style="margin-top:16px">No monsters match this search. <button class="btn sm" onclick="mqClear('codex')">Clear search</button></p>`;
+  if(act&&!shown)html+=`<p class="muted" style="margin-top:16px">No echoes match this search. <button class="btn sm" onclick="mqClear('codex')">Clear search</button></p>`;
   else if(act)html+=`<p class="muted small" style="margin-top:10px">${shown} match${shown===1?'':'es'}; matches are outlined in gold.</p>`;
   return html;
 }
@@ -2348,8 +2348,8 @@ function viewShop(){
   <div class="sigs">
       ${item('⚡','Energy','Flask +60 for 💎30, Jug +300 for 💎135, Cask +1,000 for 💎400, or refill to full.','Buy energy',"openEnergy()",true)}
       ${item('🔷','Arcane Sigil','One Arcane summon (counts toward pity).','💎120',"buy('arcane')",S.gems>=120)}
-   ${item('💠','Prismatic Sigil','A Light or Shadow monster, 3★–5★.','💎400',"buy('prismatic')",S.gems>=400)}
-   ${item2('🌟','Mythic Sigil',`A guaranteed 4★ or 5★ monster. You own <b>${S.sigils.mythic||0}</b>.`,'mythic',1500)}
+   ${item('💠','Prismatic Sigil','A Light or Shadow echo, 3★–5★.','💎400',"buy('prismatic')",S.gems>=400)}
+   ${item2('🌟','Mythic Sigil',`A guaranteed 4★ or 5★ echo. You own <b>${S.sigils.mythic||0}</b>.`,'mythic',1500)}
    ${item2('⛏️','Socket Chisel',`Rerolls how many glyph sockets one piece of gear has: 0 (39.5%), 1 (40%), 2 (19.5%) or 3 (1%, and a 3rd socket is wild). Glyphs in sockets it loses go back to your bag. Use it from a gear piece's Glyphs tab. You own <b>${items().socket}</b>.`,'socket',120)}
    ${item2('🔮','Reforge Stone',`Rerolls every substat on one piece of gear into new random ones. Use it from any gear piece's screen. You own <b>${items().reroll}</b>.`,'reroll',80)}
       ${item2('⚖️','Realignment Stone',`Keeps a gear piece's substat types and re-deals where its upgrade rolls landed, so the bonus points move between those same stats. Use it from any gear piece's screen. You own <b>${items().realign}</b>.`,'realign',100)}
@@ -2377,8 +2377,8 @@ function openSettings(){openModal(()=>`<h3>Save &amp; Settings</h3>
   <div class="sect"><h4>Restore from code</h4><textarea id="saveIn" placeholder="Paste a backup code"></textarea><div class="row" style="margin-top:6px"><button class="btn sm" onclick="importSave()">Load code</button></div></div>
   <div class="sect"><h4>Sound</h4><button class="btn sm" onclick="S.settings.sound=S.settings.sound===false;persist();refresh()">Sound effects: ${S.settings.sound===false?'Off':'On'}</button> <button class="btn sm" onclick="openSoundTest()">🔊 Sound test &amp; volume</button></div>
   <div class="sect"><h4>Redeem a gift code</h4><div class="row"><input id="codeIn" placeholder="Enter code" autocomplete="off" style="background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;min-width:0;flex:1"><button class="btn sm gold" onclick="redeemCode()">Redeem</button></div></div>
-  ${(()=>{const b=readBackup();if(!b)return'';const s=b.s;return `<div class="sect"><h4>Other save</h4><p class="small">${esc(b.label)} · ${s.mons.length} monsters · ${Object.keys(s.codex||{}).length} discovered · ${Object.keys(s.clears||{}).length} stages cleared · last played ${new Date(s.ts).toLocaleString()}</p>
-   <p class="muted small">When two saves disagree, the game keeps the one with more progress and holds the other here. You are on: ${S.mons.length} monsters · ${Object.keys(S.codex).length} discovered.</p><button class="btn sm" onclick="useBackup(this)">Switch to this save</button></div>`})()}
+  ${(()=>{const b=readBackup();if(!b)return'';const s=b.s;return `<div class="sect"><h4>Other save</h4><p class="small">${esc(b.label)} · ${s.mons.length} echoes · ${Object.keys(s.codex||{}).length} discovered · ${Object.keys(s.clears||{}).length} stages cleared · last played ${new Date(s.ts).toLocaleString()}</p>
+   <p class="muted small">When two saves disagree, the game keeps the one with more progress and holds the other here. You are on: ${S.mons.length} echoes · ${Object.keys(S.codex).length} discovered.</p><button class="btn sm" onclick="useBackup(this)">Switch to this save</button></div>`})()}
   <div class="sect"><h4>Start over</h4><p class="muted small">Resets only this save file. To keep it and start fresh, create a new save file from the home screen instead.</p><button class="btn sm danger" id="resetBtn" onclick="resetGame(this)">Erase this save file</button></div>`)}
 const CODES={PRISM1000:{sigils:{prismatic:1000},label:'1,000 Prismatic Sigils'},PRISM5000:{sigils:{prismatic:5000},label:'5,000 Prismatic Sigils'},INFINITECRYSTALS:{infGems:true,label:'infinite Gems'}};
 function redeemCode(){const c=document.getElementById('codeIn').value.trim().toUpperCase();const g=CODES[c];if(!g)return toast('That code is not valid.');
@@ -2392,7 +2392,7 @@ function resetGame(btn){if(btn.dataset.armed){backupSave(S,'Save before you eras
 function skillList(sk){return sk.map(s=>`<div class="skill"><span class="cd">${s.passive?'Passive':s.cd?'Cooldown '+s.cd:'Basic'}</span><b>${esc(s.name)}</b> <span class="small ${s.lv>1?'plus':'muted'}">Lv ${s.lv}/${s.max}</span><p>${descSkill(s)}</p></div>`).join('')}
 function openMon(uid){ui.mslot=null;openModal(()=>monDetail(uid))}
 function monDetail(uid){
-  const m=getMon(uid);if(!m)return '<p>This monster is gone.</p>';
+  const m=getMon(uid);if(!m)return '<p>This echo is gone.</p>';
   const f=FAM[m.fam],st=monStats(m),mx=maxLv(m.grade),need=xpNeed(m.level);
   const row=(k,l,p)=>{const b=st.base[k],t=st.total[k],d=t-b;return `<tr><td>${l}</td><td>${fmt(b)}${p?'%':''}</td><td class="plus">${d?'+'+fmt(d)+(p?'%':''):''}</td><td><b>${fmt(t)}${p?'%':''}</b></td></tr>`};
   const slots=[1,2,3,4,5,6].map(sl=>{const g=m.gl[sl-1]&&gById(m.gl[sl-1]);
@@ -2454,7 +2454,7 @@ function fodderPicker(target,filter,limit){
   <div class="scrollbox" data-keep="fod" style="max-height:44vh"><div class="mgrid">${stacks.map(st=>{const rep=st.mons[0],n=st.mons.filter(x=>pick$.sel.has(x.uid)).length,tot=st.mons.length;
    return `<div class="stack ${n?'on':''}">${mcard(rep,{click:`stackAdd('${st.key}')`,cls:n?'sel':'',tag:isDup(rep,target)?'SKILL+':''})}
     ${tot>1?`<span class="scount">×${tot}</span>`:''}${n?`<span class="ssel">${n}</span>`:''}
-    <div class="sctl"><button onclick="stackSub('${st.key}')" ${n?'':'disabled'} aria-label="Remove one">−</button><span>${n}/${tot}</span><button onclick="stackAdd('${st.key}')" ${n<tot?'':'disabled'} aria-label="Add one">+</button></div></div>`}).join('')||'<p class="muted">No eligible monsters. Locked and team monsters are excluded.</p>'}</div></div>`;
+    <div class="sctl"><button onclick="stackSub('${st.key}')" ${n?'':'disabled'} aria-label="Remove one">−</button><span>${n}/${tot}</span><button onclick="stackAdd('${st.key}')" ${n<tot?'':'disabled'} aria-label="Add one">+</button></div></div>`}).join('')||'<p class="muted">No eligible echoes. Locked and team echoes are excluded.</p>'}</div></div>`;
 }
 function stackMembers(key){const c=pick$.ctx,t=getMon(c.uid);return (fodderStacks(t,c.filter).find(st=>st.key===key)||{mons:[]}).mons}
 function stackAdd(key){const c=pick$.ctx;if(c.limit&&pick$.sel.size>=c.limit)return toast(`Select up to ${c.limit}.`);const x=stackMembers(key).find(x=>!pick$.sel.has(x.uid));if(x)pick$.sel.add(x.uid);drawModal()}
@@ -2467,13 +2467,13 @@ const fillPool=(m,g)=>fodderCands(m,()=>true).filter(x=>x.grade===g&&!x.aw&&!pic
 function fillGrade(uid,g){const m=getMon(uid);let need=xpToMax(m)-selXp();if(need<=0)return toast('Your selection already reaches max level.');
   const cands=fillPool(m,g).sort((a,b)=>fodderXp(a)-fodderXp(b));let added=0;
   for(const x of cands){if(need<=0)break;pick$.sel.add(x.uid);need-=fodderXp(x);added++}
-  if(!added)toast(`No unlocked ${g}★ monsters to use.`);else if(need>0)toast(`Added all ${added} unlocked ${g}★. Still ${fmt(need)} XP short of max level.`);else toast(`Added ${added} × ${g}★: just enough for max level.`);
+  if(!added)toast(`No unlocked ${g}★ echoes to use.`);else if(need>0)toast(`Added all ${added} unlocked ${g}★. Still ${fmt(need)} XP short of max level.`);else toast(`Added ${added} × ${g}★: just enough for max level.`);
   drawModal()}
 function clearFod(){pick$.sel=new Set();drawModal()}
 function openPowerUp(uid){pick$.sel=new Set();openModal(()=>{const m=getMon(uid);
   const xp=selXp(),sim={...m};gainXp(sim,xp);const cost=pick$.sel.size*200*m.grade;const ups=Math.min(dupCount(m),skillRoom(m)),room=skillRoom(m);
   const mx=maxLv(m.grade),maxed=m.level>=mx,need=xpToMax(m),over=!maxed&&xp>need?xp-need:0;
-  return `<h3>Power Up · ${esc(monName(m))}</h3><p class="muted small">Feed monsters to grant XP. Any ${esc(FAM[m.fam].name)} of any element (tagged SKILL+) also raises a random skill. Tap a card to add one copy; use − and + to adjust.<br>Lv ${m.level} → <b class="plus">${sim.level}${sim.level>=mx?' (MAX)':''}</b> (+${fmt(xp)} XP)${ups?` · <b class="plus">+${ups} skill-up${ups>1?'s':''}</b>`:''} · ${room} skill-up${room===1?'':'s'} left · Cost 🪙${fmt(cost)}${over?` · <span style="color:var(--warn)">${fmt(over)} XP past max</span>`:''}</p>
+  return `<h3>Power Up · ${esc(monName(m))}</h3><p class="muted small">Feed echoes to grant XP. Any ${esc(FAM[m.fam].name)} of any element (tagged SKILL+) also raises a random skill. Tap a card to add one copy; use − and + to adjust.<br>Lv ${m.level} → <b class="plus">${sim.level}${sim.level>=mx?' (MAX)':''}</b> (+${fmt(xp)} XP)${ups?` · <b class="plus">+${ups} skill-up${ups>1?'s':''}</b>`:''} · ${room} skill-up${room===1?'':'s'} left · Cost 🪙${fmt(cost)}${over?` · <span style="color:var(--warn)">${fmt(over)} XP past max</span>`:''}</p>
   <div class="row qfill"><span class="muted small">${maxed?'Already max level; feed copies for skill-ups.':`Fill to max level (${fmt(Math.max(0,need-xp))} XP to go):`}</span>
    ${[1,2,3].map(g=>{const c=fillPool(m,g).length;return `<button class="btn sm" ${maxed||!c||xp>=need?'disabled':''} onclick="fillGrade(${uid},${g})">${'★'.repeat(g)} <span class="muted">${c}</span></button>`}).join('')}
    <button class="btn sm" ${room?'':'disabled'} onclick="selectCopies(${uid})">Select copies</button><button class="btn sm" ${pick$.sel.size?'':'disabled'} onclick="clearFod()">Clear</button></div>
@@ -2485,7 +2485,7 @@ function confirmPowerUp(uid){const m=getMon(uid);let xp=0;const cost=pick$.sel.s
   const parts=[];if(l)parts.push(`gained ${l} level${l>1?'s':''}`);else if(m.level<maxLv(m.grade))parts.push(`+${fmt(xp)} XP`);if(ups.length)parts.push(`skill-up: ${ups.join(', ')}`);
   toast(`${monName(m)}: ${parts.join(' · ')||'no change'}`);closeModal()}
 function openEvolve(uid){pick$.sel=new Set();openModal(()=>{const m=getMon(uid);const need=m.grade,cost=1500*m.grade*m.grade;
-  return `<h3>Evolve · ${esc(monName(m))}</h3><p class="muted small">Sacrifice ${need} monster${need>1?'s':''} of ${m.grade}★ to raise ${esc(monName(m))} to ${m.grade+1}★. Its level resets to 1, but its stats climb much higher. Cost 🪙${fmt(cost)}. Selected ${pick$.sel.size}/${need}.</p>
+  return `<h3>Evolve · ${esc(monName(m))}</h3><p class="muted small">Sacrifice ${need} echo${need>1?'es':''} of ${m.grade}★ to raise ${esc(monName(m))} to ${m.grade+1}★. Its level resets to 1, but its stats climb much higher. Cost 🪙${fmt(cost)}. Selected ${pick$.sel.size}/${need}.</p>
   ${fodderPicker(m,x=>x.grade===m.grade,need)}<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn gold" ${pick$.sel.size===need&&S.gold>=cost?'':'disabled'} onclick="confirmEvolve(${uid})">Evolve to ${m.grade+1}★</button></div>`})}
 function confirmEvolve(uid){const m=getMon(uid);const cost=1500*m.grade*m.grade;if(pick$.sel.size!==m.grade||S.gold<cost||m.level<maxLv(m.grade))return;
   const ups=applyDupUps(m);
@@ -2518,7 +2518,7 @@ function paperDoll(m){const part=(sl,shape)=>{const g=m.gl[sl-1]&&gById(m.gl[sl-
 function selectSlot(sl){ui.mslot=ui.mslot===sl?null:sl;refresh();if(ui.mslot)requestAnimationFrame(()=>{const p=document.getElementById('gpanel');if(p)p.scrollIntoView({block:'nearest',behavior:'smooth'})})}
 /* a glyph worn by one monster can't be put on another: unequip it there first */
 function equip(uid,gid){const m=getMon(uid),g=gById(gid);if(!m||!g)return;
-  if(g.eq&&g.eq!==uid){const o=getMon(g.eq);return toast(`That gear is on ${o?monName(o):'another monster'}. Unequip it there first.`)}
+  if(g.eq&&g.eq!==uid){const o=getMon(g.eq);return toast(`That gear is on ${o?monName(o):'another echo'}. Unequip it there first.`)}
   const cur=m.gl[g.slot-1]&&gById(m.gl[g.slot-1]);if(cur)cur.eq=0;m.gl[g.slot-1]=gid;g.eq=uid;persist();toast('Gear equipped.');refresh()}
 function unequip(uid,slot){const m=getMon(uid);const g=gById(m.gl[slot-1]);if(g)g.eq=0;m.gl[slot-1]=0;persist();toast('Gear removed. It is back in your bag.');refresh()}
 function unequipGlyph(id){const g=gById(id);if(!g||!g.eq)return;const m=getMon(g.eq);if(m)m.gl[g.slot-1]=0;g.eq=0;persist();toast('Gear unequipped.');refresh()}
@@ -2557,9 +2557,9 @@ function glyphPanel(m){const sl=ui.mslot;if(!sl)return '';
      :'<p class="muted small">This slot is empty. Pick gear below to equip it.</p>'}
    <div class="row" style="justify-content:space-between;margin:12px 0 8px"><b class="small">${cur?'Swap for':'Equip'} · ${free.length} free piece${free.length===1?'':'s'}</b>
     <select onchange="ui.gpset=this.value;refresh()"><option value="all">All sets</option>${sets.map(k=>`<option value="${k}" ${ui.gpset===k?'selected':''}>${SETS[k].i} ${SETS[k].name}</option>`).join('')}</select></div>
-   ${onOthers?`<p class="muted small" style="margin:-4px 0 8px">${onOthers} more ${SLOTN[sl]} piece${onOthers===1?' is':'s are'} on other monsters. Unequip ${onOthers===1?'it':'them'} there to use ${onOthers===1?'it':'them'} here.</p>`:''}
+   ${onOthers?`<p class="muted small" style="margin:-4px 0 8px">${onOthers} more ${SLOTN[sl]} piece${onOthers===1?' is':'s are'} on other echoes. Unequip ${onOthers===1?'it':'them'} there to use ${onOthers===1?'it':'them'} here.</p>`:''}
    <div class="cands">${cands.map(c=>`<div class="cand">${glyphCard(c.g,{click:`equip(${m.uid},${c.g.id})`})}<div class="cdiff">${diff(c.d)}</div><button class="btn sm gold" onclick="equip(${m.uid},${c.g.id})">Equip</button></div>`).join('')||'<p class="muted small">No free gear for this slot. Farm the Foundry, Rift or Crypt for more.</p>'}</div>
-   <p class="muted small" style="margin-top:6px">Best upgrades for this monster are listed first. Numbers show how its total stats change, set bonuses included.</p></div>`}
+   <p class="muted small" style="margin-top:6px">Best upgrades for this echo are listed first. Numbers show how its total stats change, set bonuses included.</p></div>`}
 function openGlyph(id){openForge(id,'enh')}
 const items=()=>{const it=S.items||(S.items={});if(it.reroll==null)it.reroll=0;if(it.perfect==null)it.perfect=0;if(it.realign==null)it.realign=0;if(it.socket==null)it.socket=0;if(it.hammer==null)it.hammer=0;return it};
 /* each substat remembers how many rolls built it; older glyphs get an estimate from their value */
@@ -2654,7 +2654,7 @@ function rewardInfo(dk,s,st,cl){const d=DUNGEONS[dk],c=x=>`<span>${x}</span>`,ou
     else out.push(c(`Repeat: 🪙${fmt(Math.round(st.gold/4))}`));
     return out.join('')}
   out.push(c(`🪙${fmt(st.gold)}`),c(`✦ ${fmt(st.xp)} XP each`));
-  if(d.kind==='pg'){const n=pctOf(PG_NAT(s));out.push(c(`38% monster: ${Object.entries(n).map(([g,p])=>`${g}★ ${p}%`).join(' · ')}`),c('20% 📜 Common Sigil'))}
+  if(d.kind==='pg'){const n=pctOf(PG_NAT(s));out.push(c(`38% echo: ${Object.entries(n).map(([g,p])=>`${g}★ ${p}%`).join(' · ')}`),c('20% 📜 Common Sigil'))}
   if(d.kind==='glyph'){const g=pctOf(GLYPH_GRADE(s)),r=pctOf(GLYPH_RAR(s));
     out.push(c(`1–2 gear (30% for a 2nd)`),c(`Grade: ${Object.entries(g).map(([k,p])=>`${k}★ ${p}%`).join(' · ')}`),
       c(`<span class="rtext2">Rare ${r[2]}%</span> · <span class="rtext3">Epic ${r[3]}%</span> · <span class="rtext4">Legendary ${r[4]}%</span>`),c('6% 🔷 Arcane Sigil'))}
@@ -2680,33 +2680,33 @@ function rosterPicker(){const all=stackMons(monFilter(sortedMons(S.mons.filter(m
       <span class="pline stats"><span class="ppw">⚔ Power ${fmt(power(m))}</span> · HP ${fmt(t.hp)} · ATK ${fmt(t.atk)} · DEF ${fmt(t.def)} · SPD ${t.spd} · CRI ${t.cr}%</span></span>
      <span class="pchk">${sel?'✓':'+'}</span></button>
     <button class="btn sm pskill" onclick="ui.peek=ui.peek===${m.uid}?null:${m.uid};drawModal()">${open?'Hide':'Skills'}</button>
-    ${open?`<div class="ppeek">${skillList(buildSkills(f,m.el,m.aw,m.sl))}</div>`:''}</div>`}).join('')||'<p class="muted">No monsters match this filter.</p>'}${moreBtn(lim,all.length,'rosLim',60)}</div>`}
+    ${open?`<div class="ppeek">${skillList(buildSkills(f,m.el,m.aw,m.sl))}</div>`:''}</div>`}).join('')||'<p class="muted">No echoes match this filter.</p>'}${moreBtn(lim,all.length,'rosLim',60)}</div>`}
 function teamSlotsHTML(){return [0,1,2,3].map(i=>{const m=getMon(S.team[i]);if(!m)return '<div class="tslot"><div class="empty">Empty</div></div>';const pos=(S.teamPos||{})[m.uid]==='b'?'b':'f';
   return `<div class="tslot">${mcard(m,{click:`toggleTeam(${m.uid})`})}<button class="posbtn ${pos}" onclick="togglePos(${m.uid})" title="Tap to switch line">${pos==='f'?'⚔️ Front':'🛡 Back'}</button></div>`}).join('')}
 function togglePos(uid){S.teamPos=S.teamPos||{};S.teamPos[uid]=S.teamPos[uid]==='b'?'f':'b';persist();drawModal()}
 const LINE_HELP='<p class="muted small" style="margin:8px 0 0">⚔️ Front line takes single-target attacks first. 🛡 Back line takes 35% less damage, steps forward when its Attack Bar is half full, and returns after acting. If the whole front line falls, everyone moves up.</p>';
 function teamSummary(){return LINE_HELP+teamSummary0()}
-function teamSummary0(){const ms=S.team.map(getMon).filter(Boolean);if(!ms.length)return '<p class="muted small" style="margin-top:8px">Pick up to 4 monsters from your roster below.</p>';
+function teamSummary0(){const ms=S.team.map(getMon).filter(Boolean);if(!ms.length)return '<p class="muted small" style="margin-top:8px">Pick up to 4 echoes from your roster below.</p>';
   const have=new Set();ms.forEach(m=>roleTags(m.fam,m.el).forEach(r=>have.add(r)));
   return `<div class="tsum"><span class="muted small">Team covers:</span>${['heal','tank','break','nuke','stun','speed','buff','protect','cleanse','aoe'].map(r=>`<span class="chip ${have.has(r)?'on':'off'}">${have.has(r)?'✓ ':''}${ROLE_N[r]}</span>`).join('')}</div>`}
 function openPrep(dk,s){openModal(()=>{const st=stageInfo(dk,s),d=DUNGEONS[dk];S.team=S.team.filter(u=>getMon(u));
   const slots=teamSlotsHTML();
   const roster=sortedMons(S.mons);
-  return `<h3>${d.name} · ${d.kind==='spire'?'Floor':'Stage'} ${s}</h3><p class="muted small">Enemy Lv ${st.P} · ${st.cost?'⚡'+st.cost+' energy':'No energy cost'}. Tap monsters to add or remove them from your team.</p>
+  return `<h3>${d.name} · ${d.kind==='spire'?'Floor':'Stage'} ${s}</h3><p class="muted small">Enemy Lv ${st.P} · ${st.cost?'⚡'+st.cost+' energy':'No energy cost'}. Tap echoes to add or remove them from your team.</p>
   <div class="team">${slots}</div>${teamSummary()}
   <div class="row" style="margin:12px 0;justify-content:space-between">${sortBar()}<button class="btn gold" ${S.team.length?'':'disabled'} onclick="startBattle('${dk}',${s})">${S.energy>=st.cost?'Start battle':'Buy energy ⚡'}</button>${['pg','glyph','ess'].includes(d.kind)?`<button class="btn" ${S.team.length?'':'disabled'} onclick="startRepeat('${dk}',${s},10)" title="Runs this stage up to 10 times on auto">🔁 Repeat ×10 <span class="muted small">⚡${st.cost} each</span></button><button class="btn" ${S.team.length?'':'disabled'} onclick="startRepeat('${dk}',${s},30)" title="Runs this stage up to 30 times on auto">🔁 ×30</button>`:''}</div>
   ${rosterPicker()}`})}
-function toggleTeam(uid){if(inTeam(uid))S.team=S.team.filter(u=>u!==uid);else{if(S.team.length>=4)return toast('A team holds 4 monsters.');S.team.push(uid)}persist();drawModal()}
+function toggleTeam(uid){if(inTeam(uid))S.team=S.team.filter(u=>u!==uid);else{if(S.team.length>=4)return toast('A team holds 4 echoes.');S.team.push(uid)}persist();drawModal()}
 
 /* ============ battle ============ */
 let B=null,bseq=0,REP=null;
 /* auto-repeat: run one stage up to n times on auto, then show one combined summary */
-function startRepeat(dk,s,n){n=n||10;const st=stageInfo(dk,s);if(!S.team.map(getMon).filter(Boolean).length)return toast('Pick at least one monster.');if(S.energy<st.cost)return openEnergy();
+function startRepeat(dk,s,n){n=n||10;const st=stageInfo(dk,s);if(!S.team.map(getMon).filter(Boolean).length)return toast('Pick at least one echo.');if(S.energy<st.cost)return openEnergy();
   REP={dk,s,n,done:0,xp:0,mons:[],glyphs:[],stop:false,snap:{gold:S.gold,gems:S.gems,ess:{...S.ess},sigils:{...S.sigils},levels:Object.fromEntries(S.team.map(u=>[u,(getMon(u)||{}).level]))}};
   startBattle(dk,s)}
 function repStep(r){REP.done++;REP.xp+=B.st.xp||0;REP.mons.push(...r.mons);REP.glyphs.push(...r.glyphs);
   const st=stageInfo(REP.dk,REP.s);
-  const why=REP.done>=REP.n?'':REP.stop?'You stopped the run.':S.energy<st.cost?'Out of energy.':S.mons.length>=MON_CAP?'Monster storage is full.':S.glyphs.length>=GLYPH_CAP?'Gear bag is full.':'';
+  const why=REP.done>=REP.n?'':REP.stop?'You stopped the run.':S.energy<st.cost?'Out of energy.':S.mons.length>=MON_CAP?'Echo storage is full.':S.glyphs.length>=GLYPH_CAP?'Gear bag is full.':'';
   if(REP.done>=REP.n||why){sound('win');setTimeout(()=>repSummary(why),600);return}
   bmsg(`Victory! Run ${REP.done+1} of ${REP.n} starting…`);
   const id=B.id;setTimeout(()=>{if(!REP||!B||B.id!==id)return;B=null;startBattle(REP.dk,REP.s)},1100/(B.speed||1))}
@@ -2721,7 +2721,7 @@ function repSummary(why){const R0=REP;if(!R0)return;const sn=R0.snap,d=DUNGEONS[
    <p class="muted small">${esc(d.name)} · ${label} ${R0.s}${why?` · <b style="color:var(--warn)">Stopped early: ${esc(why)}</b>`:''}</p>
    <div class="sect"><h4>Total rewards</h4><div class="row">${lines.map(l=>`<span class="pill">${l}</span>`).join('')||'<span class="muted small">Nothing earned.</span>'}</div></div>
    ${lv.length?`<div class="sect"><h4>Level ups</h4><p class="small">${lv.map(esc).join(' · ')}</p></div>`:''}
-   ${R0.mons.length?`<div class="sect"><h4>New monsters (${R0.mons.length})</h4><div class="mgrid">${R0.mons.map(m=>mcard(m)).join('')}</div></div>`:''}
+   ${R0.mons.length?`<div class="sect"><h4>New echoes (${R0.mons.length})</h4><div class="mgrid">${R0.mons.map(m=>mcard(m)).join('')}</div></div>`:''}
    ${lootGearHTML('Gear found')}
    <div class="row mfoot">${lootSellBtn()}<button class="btn" onclick="endBattle()">Leave</button>
    <button class="btn gold" onclick="endBattle();startRepeat('${R0.dk}',${R0.s},${R0.n})">🔁 Repeat ×${R0.n} again</button></div>`)}
@@ -2753,7 +2753,7 @@ function edropPlan(st){const n=(st.waves||[]).reduce((a,w)=>a+w.length,0);if(!st
 function edropRoll(u){const E=B&&B.edrop;if(!E||B.sim||u.side!=='e')return;if(R()<E.p){E.got+=E.a;S.energy+=E.a;floatT(u,`+${E.a}⚡`,'nrg');renderTop&&renderTop()}}
 function startBattle(dk,s){
   const st=stageInfo(dk,s);if(dk==='arena')ARENA.prev[s]=ARENA.cur[s];const team=S.team.map(getMon).filter(Boolean);
-  if(!team.length)return toast('Pick at least one monster.');if(S.energy<st.cost)return openEnergy();
+  if(!team.length)return toast('Pick at least one echo.');if(S.energy<st.cost)return openEnergy();
   S.energy-=st.cost;if(S.energy<EMAX&&st.cost&&S.energy+st.cost>=EMAX)S.energyTs=Date.now();persist();
   MS.length=0;drawModal();
   bseq++;B={id:bseq,dk,s,st,stats:{},allies:team.map(playerUnit),enemies:[],wave:0,auto:REP&&REP.dk===dk&&REP.s===s?true:S.settings.auto,speed:S.settings.speed,over:false,waiting:null,sel:0,actor:null,turns:0,edrop:edropPlan(st)};
@@ -2855,7 +2855,7 @@ function updUnit(u){const el=document.getElementById('u-'+u.bid);if(!el)return;p
   el.querySelector('.sh').style.width=Math.min(100,u.shield/u.maxHp*100)+'%';
   el.querySelector('.atb i').style.width=Math.min(100,u.atb/10)+'%';hpShow(u,el);el.classList.toggle('overkill',!!B.duel&&u.hp<=0&&!u.dead);
   {const sp=el.querySelector('.uspd'),v=Math.round(eSpd(u)),up=v>u.spd,dn=v<u.spd;sp.textContent=`SPD ${v}`;sp.className='uspd'+(up?' sup':dn?' sdn':'');
-   sp.title=`Speed ${v}${up?` (base ${u.spd}, +30% from SPD▲)`:dn?` (base ${u.spd}, −30% from SLOW)`:''}. Faster monsters fill their Attack Bar sooner.`}
+   sp.title=`Speed ${v}${up?` (base ${u.spd}, +30% from SPD▲)`:dn?` (base ${u.spd}, −30% from SLOW)`:''}. Faster fighters fill their Attack Bar sooner.`}
   el.querySelector('.st').innerHTML=Object.entries(u.buffs).map(([k,v])=>`<span class="b" title="${EFFN[k]}: ${EFFD[k]||''}">${STL[k]}${v.turns}</span>`).join('')+Object.entries(u.debuffs).map(([k,v])=>{const n=k==='burn'?burnN(u):0;return `<span class="d" title="${n?`Burn ×${n}: loses ${n*(u.titan?4:6)}% max HP each turn (stacks up to ${BURN_MAX})`:EFFN[k]+': '+(EFFD[k]||'')}">${STL[k]}${n>1?'×'+n+' ':''}${v.turns}</span>`}).join('');
   el.classList.toggle('dead',u.dead);el.classList.toggle('turn',B.actor===u);el.classList.toggle('charging',u.charging!=null&&!u.dead);
   const on=new Set([...Object.keys(u.buffs),...Object.keys(u.debuffs)]);STATUS_KEYS.forEach(k=>el.classList.toggle('st-'+k,on.has(k)&&!u.dead));}
@@ -2909,7 +2909,7 @@ function showSkills(u,locked){if(B.sim)return;
 }
 function selSkill(i){const u=B.waiting;if(!u)return;const s=u.skills[i];if(s.passive||s.cdLeft)return;
   if(B.sel===i&&!['enemy','ally'].includes(s.target)){B.waiting=null;clearTargets();act(u,i,null);return}
-  B.sel=i;showSkills(u);if(!['enemy','ally'].includes(s.target))document.getElementById('skdesc').textContent=descSkill(s)+' Tap the skill again or any highlighted monster to use it.';}
+  B.sel=i;showSkills(u);if(!['enemy','ally'].includes(s.target))document.getElementById('skdesc').textContent=descSkill(s)+' Tap the skill again or any highlighted target to use it.';}
 function markTargets(u){clearTargets();const s=u.skills[B.sel];
   const foes=s.target==='enemy'||s.target==='allEnemies';let list=alive(foes?B.enemies:B.allies).filter(x=>s.target!=='self'||x===u);
   if(s.target==='enemy'){const fr=list.filter(x=>rowOf(x)==='f');if(fr.length)list=fr}
@@ -2921,7 +2921,7 @@ function clickUnit(bid){if(B&&B.duel&&D&&D.phase==='pick'){if(B.allies.some(x=>x
   if((s.target==='enemy'||s.target==='allEnemies')&&!foe)return;
   if((s.target==='ally'||s.target==='allAllies')&&foe)return;
   if(s.target==='self'&&t!==u)return;
-  if(s.target==='enemy'&&rowOf(t)==='b'&&frontOf(B.enemies).length)return toast('That monster is in the back line. Defeat the front line first, or wait until it steps forward.');
+  if(s.target==='enemy'&&rowOf(t)==='b'&&frontOf(B.enemies).length)return toast('That enemy is in the back line. Defeat the front line first, or wait until it steps forward.');
   B.waiting=null;clearTargets();act(u,B.sel,t);}
 function aiChoose(u){if(u.charging!=null){const s=u.skills[u.charging];if(s&&!s.cdLeft){const fo=alive(u.side==='a'?B.enemies:B.allies);return {i:u.charging,t:s.target==='enemy'?pickFoe(u,fo):null}}u.charging=null}
   const mine=alive(u.side==='a'?B.allies:B.enemies),foes=alive(u.side==='a'?B.enemies:B.allies);
@@ -3034,7 +3034,7 @@ function victory(){if(B.sim){B.over=true;B.res='win';return}
   setTimeout(()=>{openModal(()=>{const f=fresh;fresh=false;return `<h3 style="color:var(--gold)" class="${f?'vtitle':''}">Victory</h3>
    <div class="sect"><h4>Rewards</h4><div class="row">${r.lines.map((l,i)=>`<span class="pill ${f?'popin':''}" style="animation-delay:${i*90}ms">${l}</span>`).join('')}</div></div>
    ${r.lv.length?`<div class="sect"><h4>Level ups</h4><p class="small">${r.lv.map(x=>esc(x)).join(' · ')}</p></div>`:''}
-   ${r.mons.length?`<div class="sect"><h4>New monsters</h4><div class="mgrid">${r.mons.map((m,i)=>f?`<div class="flipw" style="animation-delay:${250+((r.glyphs||[]).length+i)*170}ms">${mcard(m)}</div>`:mcard(m)).join('')}</div></div>`:''}
+   ${r.mons.length?`<div class="sect"><h4>New echoes</h4><div class="mgrid">${r.mons.map((m,i)=>f?`<div class="flipw" style="animation-delay:${250+((r.glyphs||[]).length+i)*170}ms">${mcard(m)}</div>`:mcard(m)).join('')}</div></div>`:''}
    ${lootGearHTML('Gear found',f)}
    ${rep}
    <div class="row mfoot">${lootSellBtn()}<button class="btn" onclick="endBattle()">Leave</button>
@@ -3047,7 +3047,7 @@ function duelAgain(s){const q=s&&DUELQ&&DUELQ.s===s?DUELQ:null;endBattle();DUELQ
   if(!DS().team.some(u=>getMon(u)))return openModal(()=>duelPrep());startDuel()}
 function replay(dk,s){if(dk==='arena'){endBattle();openRival(s);return}const st=stageInfo(dk,s);if(S.energy<st.cost)return openEnergy();B=null;document.getElementById('battle').hidden=true;startBattle(dk,s)}
 function defeat(){if(B.sim){B.over=true;B.res='loss';return}if(B.run)return runLose();B.over=true;const eg=B.edrop&&B.edrop.got||0;if(eg){persist();if(REP)REP.nrg=(REP.nrg||0)+eg}if(REP&&REP.dk===B.dk&&REP.s===B.s){bmsg('Defeat…');sound('lose');document.getElementById('skbar').innerHTML='';setTimeout(()=>repSummary('Your team was defeated.'),1400);return}bmsg('Defeat…');sound('lose');document.getElementById('skbar').innerHTML='';const dk=B.dk,s=B.s;
-  const rep=battleReportHTML();setTimeout(()=>openModal(()=>`<h3>Defeat</h3><p class="muted">Your team fell. Level up, evolve, or equip better gear, then try again. Element advantage matters: bring monsters that counter what you face.</p>${eg?`<p class="small">⚡ You keep the <b>${eg} energy</b> dropped by defeated monsters.</p>`:''}${rep}
+  const rep=battleReportHTML();setTimeout(()=>openModal(()=>`<h3>Defeat</h3><p class="muted">Your team fell. Level up, evolve, or equip better gear, then try again. Element advantage matters: bring echoes that counter what you face.</p>${eg?`<p class="small">⚡ You keep the <b>${eg} energy</b> dropped by defeated monsters.</p>`:''}${rep}
   <div class="row" style="justify-content:flex-end"><button class="btn" onclick="endBattle()">Leave</button>${dk==='arena'?`<button class="btn" onclick="endBattle();openRival(${s})">Change team</button><button class="btn gold" onclick="rematchArena(${s})">Rematch ⚡${stageInfo('arena',s).cost}</button>`:`<button class="btn gold" onclick="endBattle();openPrep('${dk}',${s})">Change team</button>`}</div>`),1400)}
 function addGlyph(g,r){if(S.glyphs.length>=GLYPH_CAP){const v=sellGlyphVal(g);S.gold+=v;r.lines.push(`Gear bag full: sold for 🪙${fmt(v)}`);return}S.glyphs.push(g);r.glyphs.push(g)}
 function grantRewards(){
@@ -3071,7 +3071,7 @@ function grantRewards(){
     if(R()<.08){S.sigils.arcane++;r.lines.push('🔷 Arcane Sigil')}
     if(s>=6&&R()<.03){S.sigils.prismatic++;r.lines.push('💠 Prismatic Sigil')}
   }else if(d.kind==='fodder'){
-    const n=1+(R()<.25?1:0);for(let i=0;i<n;i++){if(S.mons.length>=MON_CAP){r.lines.push('Monster storage is full: a hatchling was lost');break}
+    const n=1+(R()<.25?1:0);for(let i=0;i<n;i++){if(S.mons.length>=MON_CAP){r.lines.push('Echo storage is full: a hatchling was lost');break}
       const g=R()*100<FOD5[s-1]?5:4;const {m}=addHatchling(g);r.mons.push(m)}
   }else if(d.kind==='arena'&&RIVALS[s-1].mirror){const R0=RIVALS[s-1],t=(ARENA.cur[s]&&ARENA.cur[s].tier)||0,rw=mirrorRewards(t);
     r.lines.unshift(`Power tier: ${tierLabel(t)}`);
@@ -3112,20 +3112,20 @@ function duelInfo(s){
 function duelFoes(info){const pool=[];FAMILIES.forEach(f=>{if(f.nat<info.minNat||f.nat>info.maxNat)return;ELEMENTS.forEach(el=>pool.push({f,el}))});
   const used=new Set(),out=[];for(let g=0;out.length<3&&g<500;g++){const p=pick(pool);if(used.has(p.f.key))continue;used.add(p.f.key);out.push({fam:p.f,el:p.el,P:info.P,pvp:{boost:info.boost,aw:info.aw,sl:info.sl}})}return out}
 const DUEL_RULES=`<ul class="duelrules small">
- <li>Bring up to 3 monsters. Each round, both sides secretly send one into a 1v1. Every monster fights only once.</li>
- <li>The faster monster attacks first in round 1; the first attacker then alternates in rounds 2 and 3.</li>
+ <li>Bring up to 3 echoes. Each round, both sides secretly send one into a 1v1. Every echo fights only once.</li>
+ <li>The faster echo attacks first in round 1; the first attacker then alternates in rounds 2 and 3.</li>
  <li>Each side rolls six dice (faces: 2 red, 2 yellow, 2 blue). Keep any dice, reroll the rest once. 🔴 = Skill 1, 🟡 = Skill 2, 🔵 = Skill 3, and each die is one use.</li>
  <li>Order: attacker's red, defender's red, attacker's yellow, defender's yellow, then blue. No cooldowns.</li>
  <li>No active 3rd skill? Blue becomes a <b>Strike</b> (skill-1 power) for the attacker, or a <b>Guard</b> (shield of 10% max HP) for the defender.</li>
- <li>Waiting monsters sit in the back row: AoE attacks, buffs, heals and debuffs still reach them, but they take only 30% damage. That damage carries over: a monster enters its round with whatever HP it has left. A waiting monster can't drop below 0 HP and is never knocked out.</li>
- <li>No knockouts mid-round: HP can drop below 0 and both fighters use all their dice. When all dice are used, <b>the fighter with more HP left wins the round</b> (HP can drop below 0, so overkill counts; heals and shields help). A monster that enters at 0 HP still fights all its dice. A waiting monster that was knocked down to 0 HP also enters with <b>Def Break for all 3 turns</b> of its round. Each monster fights only one round. No monster left to send means that round is lost. Win 2 of 3 to win the duel.</li>
- <li>Glyphs work too: Phantom, Riposte, Bane, Ward and on-hit effects fire as usual, and Quicken can add one extra use. Echo does nothing here (no cooldowns).</li></ul>`;
+ <li>Waiting echoes sit in the back row: AoE attacks, buffs, heals and debuffs still reach them, but they take only 30% damage. That damage carries over: an echo enters its round with whatever HP it has left. A waiting echo can't drop below 0 HP and is never knocked out.</li>
+ <li>No knockouts mid-round: HP can drop below 0 and both fighters use all their dice. When all dice are used, <b>the fighter with more HP left wins the round</b> (HP can drop below 0, so overkill counts; heals and shields help). An echo that enters at 0 HP still fights all its dice. A waiting echo that was knocked down to 0 HP also enters with <b>Def Break for all 3 turns</b> of its round. Each echo fights only one round. No echo left to send means that round is lost. Win 2 of 3 to win the duel.</li>
+ <li>Glyphs work too: Phantom, Riposte, Bane, Ward and on-hit effects fire as usual, and Quicken can add one extra use. The Echo glyph does nothing here (no cooldowns).</li></ul>`;
 function openDuelHall(){openModal(()=>{const d=DS();
   return `<h3>🎲 Dice Hall</h3><p class="muted small">Chi runs the table, and swears the house laughs if you win thirty in a row. Win duels to choose a glyph from three. Harder duelists offer higher tiers. ⚡${DUEL_COST} per duel.</p>
   <details><summary class="small" style="cursor:pointer">How a duel works</summary>${DUEL_RULES}</details>
   <div class="sect">${DUELISTS.map(([n,t],i)=>{const s=i+1,ok=duelOpen(s),wins=S.clears['duel_'+s]||0,info=duelInfo(s);
    return `<div class="stage ${ok?'':'locked'}"><div style="min-width:0"><b>#${s} ${esc(n)}</b> <span class="muted small">${esc(t)}</span>${wins?` <span class="plus small">✓ ${wins} win${wins>1?'s':''}</span>`:''}
-    <div class="muted small">Lv ${info.P} · ${info.minNat}★–${info.maxNat}★ monsters${info.aw?' · awakened':''}</div>
+    <div class="muted small">Lv ${info.P} · ${info.minNat}★–${info.maxNat}★ echoes${info.aw?' · awakened':''}</div>
     <div class="small">Win: 🪙${fmt(info.gold)} · choose 1 of 3 glyphs (tier ${TIERN[info.tiers[0]]}${info.tiers[1]>info.tiers[0]?'–'+TIERN[info.tiers[1]]:''})${!wins?` · <span class="plus">first win 💎${info.firstGems}</span>`:''}</div></div>
     <button class="btn sm ${ok?'gold':''}" ${ok?'':'disabled'} onclick="openDuel(${s})">${ok?'Challenge':'🔒'}</button></div>`}).join('')}
    ${(()=>{const ok=duelOpen(0),info=duelInfo(0);return `<div class="stage ${ok?'':'locked'}"><div style="min-width:0"><b>♾️ Endless duels</b> <span class="muted small">${isOpen('endless')?'Unlocks after #10':'🔒 Needs the 🌊 Fragment of Friendship'}</span>
@@ -3133,7 +3133,7 @@ function openDuelHall(){openModal(()=>{const d=DS();
     <div class="small">Next win (streak ${d.streak+1}): 🪙${fmt(info.gold)} · 🏅${endlessGlory(d.streak+1)} · choose 1 of 3 glyphs (tier ${dropTxt(info.tiers[0],PICK_MAX)}–${dropTxt(info.tiers[1],PICK_MAX)}) · ⚡${DUEL_ECOST}</div></div>
     <button class="btn sm ${ok?'gold':''}" ${ok?'':'disabled'} onclick="openDuel(0)">${ok?'Challenge':'🔒'}</button></div>`})()}</div>`})}
 function openDuel(s){DUELQ={s,foes:duelFoes(duelInfo(s))};openModal(()=>duelPrep())}
-function duelToggle(uid){const d=DS();if(d.team.includes(uid))d.team=d.team.filter(u=>u!==uid);else{if(d.team.length>=3)return toast('A duel team holds 3 monsters.');d.team.push(uid)}persist();drawModal()}
+function duelToggle(uid){const d=DS();if(d.team.includes(uid))d.team=d.team.filter(u=>u!==uid);else{if(d.team.length>=3)return toast('A duel team holds 3 echoes.');d.team.push(uid)}persist();drawModal()}
 function openDuelFoe(i){openModal(()=>{const sp=DUELQ.foes[i],f=sp.fam;
   return `<h3>${esc(rivalMonName(sp))}</h3><p class="muted small">${ARCHN[f.arch]} · ${ELEM[sp.el].n} · Natural ${f.nat}★${sp.pvp.aw?' · Awakened':''} · skills Lv ${sp.pvp.sl}</p>${skillList(buildSkills(f,sp.el,sp.pvp.aw,[sp.pvp.sl,sp.pvp.sl,sp.pvp.sl]))}`})}
 function duelPrep(){const d=DS(),info=duelInfo(DUELQ.s);d.team=d.team.filter(u=>getMon(u));
@@ -3149,16 +3149,16 @@ function duelPrep(){const d=DS(),info=duelInfo(DUELQ.s);d.team=d.team.filter(u=>
       <span class="pline stats"><span class="ppw">⚔ Power ${fmt(power(m))}</span> · HP ${fmt(t.hp)} · ATK ${fmt(t.atk)} · DEF ${fmt(t.def)} · SPD ${t.spd}</span></span>
      <span class="pchk">${sel?'✓':'+'}</span></button>
      <button class="btn sm pskill" onclick="ui.peek=ui.peek===${m.uid}?null:${m.uid};drawModal()">${ui.peek===m.uid?'Hide':'Skills'}</button>
-     ${ui.peek===m.uid?`<div class="ppeek">${skillList(sk)}</div>`:''}</div>`}).join('')||'<p class="muted">No monsters match this filter.</p>'}</div>`;
+     ${ui.peek===m.uid?`<div class="ppeek">${skillList(sk)}</div>`:''}</div>`}).join('')||'<p class="muted">No echoes match this filter.</p>'}</div>`;
   return `<h3>🎲 ${DUELQ.s?'#'+DUELQ.s+' ':''}${esc(info.name)} <span class="muted small">${esc(info.title)}</span></h3>
-  <div class="comp"><div class="row" style="justify-content:space-between"><span class="blabel">Their three monsters (Lv ${info.P})</span><button class="btn sm" onclick="DUELQ.foes=duelFoes(duelInfo(DUELQ.s));drawModal()">🔄 Scout another team</button></div>
-   <div class="rteam" style="margin-top:8px">${foes}</div><p class="muted small" style="margin-top:6px">They pick one each round in secret, just like you. Tap a monster to read its skills.</p></div>
+  <div class="comp"><div class="row" style="justify-content:space-between"><span class="blabel">Their three echoes (Lv ${info.P})</span><button class="btn sm" onclick="DUELQ.foes=duelFoes(duelInfo(DUELQ.s));drawModal()">🔄 Scout another team</button></div>
+   <div class="rteam" style="margin-top:8px">${foes}</div><p class="muted small" style="margin-top:6px">They pick one each round in secret, just like you. Tap an echo to read its skills.</p></div>
   <details style="margin:8px 0"><summary class="small" style="cursor:pointer">How a duel works</summary>${DUEL_RULES}</details>
   <div class="sect"><h4>Your duel team (${d.team.length}/3)</h4><div class="team">${slots}</div>
   <div class="row" style="margin:12px 0;justify-content:space-between">${sortBar()}<button class="btn gold" ${d.team.length?'':'disabled'} onclick="startDuel()">${S.energy>=info.cost?'Duel ⚡'+info.cost:'Buy energy ⚡'}</button></div>
   ${roster}</div>`}
 function startDuel(){const info=duelInfo(DUELQ.s),d=DS(),team=d.team.map(getMon).filter(Boolean);
-  if(!team.length)return toast('Pick at least one monster.');if(S.energy<info.cost)return openEnergy();
+  if(!team.length)return toast('Pick at least one echo.');if(S.energy<info.cost)return openEnergy();
   S.energy-=info.cost;if(S.energy<EMAX&&S.energy+info.cost>=EMAX)S.energyTs=Date.now();persist();
   MS.length=0;drawModal();
   bseq++;B={id:bseq,duel:true,dk:'duel',s:info.s,st:{waves:[]},allies:team.map(playerUnit),enemies:[],wave:0,auto:false,speed:S.settings.speed,over:false,waiting:null,sel:0,actor:null,turns:0,da:null,de:null};
@@ -3182,10 +3182,10 @@ const slotLbl=(u,c,first)=>{const s=u.skills[c];return s&&!s.passive?s.name:firs
 function duelPickPhase(){B.da=B.de=null;D.phase='pick';[...B.allies,...B.enemies].forEach(u=>{if(u.hp<0)u.hp=0});updAll();duelHead();
   const mine=alive(B.allies),theirs=alive(B.enemies);
   if(!mine.length||!theirs.length){const w=!mine.length&&!theirs.length?null:mine.length?'a':'e';
-    bmsg(w==='a'?'They have no monster left to send. Round to you!':w==='e'?'You have no monster left to send. Round to them.':'Neither side has a monster left.');return duelRoundEnd(w)}
+    bmsg(w==='a'?'They have no echo left to send. Round to you!':w==='e'?'You have no echo left to send. Round to them.':'Neither side has an echo left.');return duelRoundEnd(w)}
   mine.forEach(u=>{const c=document.getElementById('u-'+u.bid);if(c){c.classList.add('pickme');c.title=`Send ${u.name} in${u.zeroPen?' (fell to 0 HP: enters with Def Break for all 3 turns)':''}`}});
-  dpanel(`<div class="dtitle">Round ${D.round}: choose your fighter</div><p class="muted small" style="text-align:center;margin:0">Tap a monster in <b>Your team</b> on the left to send it in. Your opponent is choosing at the same time.</p>`);
-  bmsg(`Round ${D.round}: pick a monster.`)}
+  dpanel(`<div class="dtitle">Round ${D.round}: choose your fighter</div><p class="muted small" style="text-align:center;margin:0">Tap an echo in <b>Your team</b> on the left to send it in. Your opponent is choosing at the same time.</p>`);
+  bmsg(`Round ${D.round}: pick an echo.`)}
 function aiDuelPick(){const L=alive(B.enemies);const w=L.map(u=>(u.hp/u.maxHp)*(u.atk+u.def+u.maxHp/12)*(.5+R()));return L[w.indexOf(Math.max(...w))]}
 function duelPick(bid){if(!D||D.phase!=='pick')return;const u=B.allies.find(x=>x.bid===bid);if(!u||u.dead)return;document.querySelectorAll('.u.pickme').forEach(c=>{c.classList.remove('pickme');c.removeAttribute('title')});
   B.da=u;B.de=aiDuelPick();D.phase='reveal';
@@ -3296,7 +3296,7 @@ function duelResult(){const info=D.info,s=info.s,won=D.won;
    ${D.lines.length?`<div class="row" style="justify-content:center">${D.lines.map(l=>`<span class="pill">${l}</span>`).join('')}</div>`:''}
    ${won?`<p class="small" style="text-align:center;margin:0">${D.taken==null?'Choose one glyph to keep:':'Added to your glyphs.'}</p>
     <div class="gpicks">${D.offer.map((r,i)=>`<button class="gpick ${D.taken===i?'on':''}" ${D.taken!=null?'disabled':''} onclick="duelTake(${i})"><b>${esc(glyphName(r))}${r.n>1?' ×'+r.n:''}</b><span class="small muted">${esc(glyphDesc(r))}</span></button>`).join('')}</div>`
-   :`<p class="small" style="text-align:center;margin:0">${D.lost?'Level up, try different dice keeps, or bring monsters whose skills punish this team.':'No rewards for a draw.'}</p>`}
+   :`<p class="small" style="text-align:center;margin:0">${D.lost?'Level up, try different dice keeps, or bring echoes whose skills punish this team.':'No rewards for a draw.'}</p>`}
    <div class="dbtns"><button class="btn" onclick="endBattle()">Leave</button>
     <button class="btn" onclick="duelAgain(${s})">${s?'Rematch':'Next challenger'} ⚡${info.cost}</button>
     ${nextOk&&won?`<button class="btn gold" onclick="endBattle();openDuel(${s+1})">Next duelist</button>`:''}</div>`)}
@@ -3363,7 +3363,7 @@ function trialNextWave(){const T=B.trial;T.score=B.wave+1;
   alive(B.allies).forEach(u=>heal(u,Math.round(u.maxHp*.2)));trialHud();
   trialLoadWave(B.wave+1);if(!B.sim){drawRow('E');bmsg(`Wave ${B.wave+1}${(B.wave+1)%5===0?': elites lead the charge!':''}`)}later(step,1100)}
 function startTrial(mode){const team=S.team.map(getMon).filter(Boolean);
-  if(!team.length)return toast('Pick at least one monster.');if(S.energy<TR_COST)return openEnergy();
+  if(!team.length)return toast('Pick at least one echo.');if(S.energy<TR_COST)return openEnergy();
   S.energy-=TR_COST;if(S.energy<EMAX&&S.energy+TR_COST>=EMAX)S.energyTs=Date.now();persist();
   MS.length=0;drawModal();TRL=null;
   bseq++;B={id:bseq,dk:'trial',s:0,st:{waves:[]},allies:team.map(playerUnit),enemies:[],wave:0,auto:S.settings.auto,speed:S.settings.speed,over:false,waiting:null,sel:0,actor:null,turns:0,tick:0,
@@ -3397,7 +3397,7 @@ function trialResult(){const L=TRL,m=L.mode,nx=tierNeed(m,L.t+1);
     <div class="tbadge t${Math.min(8,L.t)}">${tierIcon(L.t)} ${tierName(L.t)}</div>${L.pb?'<div class="plus small">New personal best!</div>':''}
     <div class="muted small">${m==='boss'?dmgN(nx-L.v):nx-L.v} more ${m==='boss'?'damage':'waves'} for ${tierName(L.t+1)} (${rewardText(L.t+1,m)})</div></div>
    <div class="sect"><h4>Rewards</h4><div class="row">${L.lines.map(l=>`<span class="pill">${l}</span>`).join('')}</div></div>
-   ${L.contrib&&L.contrib.length?`<div class="sect"><h4>Damage by monster</h4><div class="tdmg tdres">${contribHTML(L.contrib)}</div></div>`:''}
+   ${L.contrib&&L.contrib.length?`<div class="sect"><h4>Damage by echo</h4><div class="tdmg tdres">${contribHTML(L.contrib)}</div></div>`:''}
    ${L.offer?`<div class="sect"><h4>${L.taken==null?'Choose one glyph to keep':'Glyph added'}</h4><div class="gpicks">${L.offer.map((r,i)=>`<button class="gpick ${L.taken===i?'on':''}" ${L.taken!=null?'disabled':''} onclick="trialTake(${i})"><b>${esc(glyphName(r))}${r.n>1?' ×'+r.n:''}</b><span class="small muted">${esc(glyphDesc(r))}</span></button>`).join('')}</div></div>`:''}
    <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn" onclick="endBattle()">Leave</button>
     <button class="btn" onclick="endBattle();openBoard('${m}')">🏆 Leaderboard</button>
@@ -3412,9 +3412,9 @@ const TRIAL_RULES={
  boss:`<ul class="duelrules small"><li>Your team of 4 fights the <b>Undying Colossus</b> for <b>60 battle seconds</b>. It can't die: each time you empty its health bar, the bar refills and counts as broken.</li>
   <li>Battle time only moves while Attack Bars fill, so picking skills by hand never costs time. Faster teams get more turns in the minute, and the 1×/2×/3× speed button doesn't change your score.</li>
   <li>The Colossus hits back and gets furious at 20 and 40 seconds (+30% ATK, +10% SPD). If your whole team falls, the run ends early with the damage you dealt.</li>
-  <li>Its element changes every day. Today it is <b>${'${EL}'}</b>, so ${'${CTR}'} monsters deal bonus damage.</li></ul>`,
+  <li>Its element changes every day. Today it is <b>${'${EL}'}</b>, so ${'${CTR}'} echoes deal bonus damage.</li></ul>`,
  waves:`<ul class="duelrules small"><li>Waves of <b>10 monsters</b> attack at once, five in front and five behind. Clear a wave and the next one arrives, a little stronger.</li>
-  <li>Your team carries its HP and cooldowns between waves and heals 20% of max HP after each clear. Fallen monsters stay down.</li>
+  <li>Your team carries its HP and cooldowns between waves and heals 20% of max HP after each clear. Fallen echoes stay down.</li>
   <li>Every 5th wave is led by two elites. From wave 22 the enemies are awakened and grow 7% stronger each wave, forever.</li>
   <li>The run ends when your team falls. You can also tap <b>End run</b> to stop and keep what you've earned. Your score is waves fully cleared.</li></ul>`};
 function trialRules(m){return TRIAL_RULES[m].replace('${EL}',`${ELEM[titanEl()].i} ${ELEM[titanEl()].n}`).replace('${CTR}',`${ELEM[counterOf(titanEl())].i} ${ELEM[counterOf(titanEl())].n}`)}
@@ -3502,7 +3502,7 @@ function gearPool(ctx){const f=GFS();
   if(ctx){const inPlan=new Set(ctx.plan.filter(Boolean));
     return S.glyphs.filter(g=>{if(inPlan.has(g.id))return false;const other=isEquipped(g)&&g.eq!==ctx.uid;return f.worn==='all'||(f.worn==='free'?!other:other)})}
   return S.glyphs.filter(g=>f.worn==='all'||(f.worn==='free')===!isEquipped(g))}
-const SORTS=[['gain','Best for this monster'],['quality','Quality score'],['grade','Stars'],['rar','Rarity'],['lv','Enhance level'],['new','Newest'],['main','Main stat value'],['sub','First substat filter'],['set','Set']];
+const SORTS=[['gain','Best for this echo'],['quality','Quality score'],['grade','Stars'],['rar','Rarity'],['lv','Enhance level'],['new','Newest'],['main','Main stat value'],['sub','First substat filter'],['set','Set']];
 function gearSort(list,ctx){const f=GFS();let sort=f.sort;if(sort==='gain'&&!ctx)sort='quality';if(sort==='sub'&&f.sub1==='all')sort='quality';
   const key={gain:g=>ctx.gain(g),quality:gearQ,grade:g=>g.grade*1e5+g.rar*1e4+g.lv*100+gearQ(g)/100,rar:g=>g.rar*1e5+g.grade*1e4+g.lv,lv:g=>g.lv*1e4+g.grade*100+g.rar,new:g=>g.id,
     main:g=>mainVal(g)/MAIN[g.main][1]*1e4+g.lv,sub:g=>{const s=g.subs.find(x=>x[0]===f.sub1);return s?s[1]:-1},set:g=>-(SETKEYS.indexOf(g.set)*10+g.slot)}[sort];
@@ -3566,7 +3566,7 @@ function invHTML(ctx){const f=GFS(),pool=gearPool(ctx),list=gearSort(pool.filter
     <span class="invn"><b>${list.length}</b>/${S.glyphs.length}</span><button class="btn sm" onclick="openSell()" title="Sell gear in bulk">🗑 Sell</button></div>
    <div class="rlegend">${RARN.map((n,i)=>`<span class="rtext${i}">● ${n}</span>`).join("")}</div><div class="gtgrid" data-keep="inv">${list.slice(0,ui.invLim||INV_PAGE).map(g=>{const d=gains&&gains.get(g.id);return gearTile(g,{uid:ctx&&ctx.uid,click:click(g),cls:!ctx&&ui.gsel===g.id?'sel':'',badge:d!=null&&d!==0?`<span class="gtd ${d>0?'up':'down'}">${d>0?'+':''}${fmt(d)}</span>`:''})}).join('')||`<p class="muted small" style="grid-column:1/-1">No gear matches these filters.${f.sets.length||f.slot||f.main!=='all'||f.sub1!=='all'||f.sub2!=='all'||active?' <button class="btn sm" onclick="gfReset()">Reset filters</button>':''}</p>`}</div>
    ${list.length>(ui.invLim||INV_PAGE)?`<button class="btn sm invmore" onclick="ui.invLim=${(ui.invLim||INV_PAGE)+INV_PAGE};refresh()">Show ${Math.min(INV_PAGE,list.length-(ui.invLim||INV_PAGE))} more · ${list.length-(ui.invLim||INV_PAGE)} not shown</button>`:''}
-   ${ctx?'<p class="muted small" style="margin:6px 0 0">Tap a piece to try it on. Numbers show the power change right now; its details, Power-up and Sell appear under After. Use ⚙ to also show gear worn by other monsters.</p>':''}
+   ${ctx?'<p class="muted small" style="margin:6px 0 0">Tap a piece to try it on. Numbers show the power change right now; its details, Power-up and Sell appear under After. Use ⚙ to also show gear worn by other echoes.</p>':''}
    ${gearPopHTML(pool,ctx)}</div>`}
 
 /* ---- the manager itself ---- */
@@ -3599,7 +3599,7 @@ function mgApply(){const m=getMon(MG.uid);if(!m)return;const took={};
   persist();const t=Object.entries(took);toast(t.length?`Gear applied. Moved ${t.map(([n,c])=>`${c} from ${n}`).join(', ')}.`:'Gear applied.');MG.plan=m.gl.slice();MG.sel=null;MG.armed=false;refresh()}
 function setChips(sets,other){const ks=new Set(other.map(x=>x.k+x.tier));
   return sets.map(x=>`<span class="chip on ${ks.has(x.k+x.tier)?'':'chg'}" title="${esc(setTierTxt(x.k))}">${SETS[x.k].i} ${SETS[x.k].name} ${x.tier}</span>`).join('')}
-function manageView(){const m=getMon(MG.uid);if(!m)return '<p>This monster is gone.</p>';
+function manageView(){const m=getMon(MG.uid);if(!m)return '<p>This echo is gone.</p>';
   MG.plan=MG.plan.map(id=>id&&gById(id)?id:0);
   const before=monStats(m),pm=planMon(m,MG.plan),after=monStats(pm),pw0=power(m),pw1=power(pm),changed=mgChanged();
   const rows=[['hp','HP'],['atk','ATK'],['def','DEF'],['spd','SPD'],['cr','Crit Rate',1],['cd','Crit Dmg',1],['res','Resistance',1],['acc','Accuracy',1]].map(([k,l,p])=>{
@@ -3630,7 +3630,7 @@ function manageView(){const m=getMon(MG.uid);if(!m)return '<p>This monster is go
    </section>
    <section class="mgr">${invHTML(ctx)}</section>
    <div class="mgbar"><span class="small">${changed?`Power ${fmt(pw0)} → <b class="${pw1>=pw0?'up':'down'}">${fmt(pw1)}</b>`:'No changes yet'}</span>
-    <span class="row"><button class="btn sm" onclick="mgBest()" title="Stage the strongest gear by potential: each piece counted as if enhanced to +15 (never takes gear from other monsters)">✨ Best<span class="wideonly"> free gear</span></button><button class="btn sm" onclick="mgClear()" title="Take off every piece">Clear</button><button class="btn sm" ${changed?'':'disabled'} onclick="mgReset()">Reset</button><button class="btn gold" ${changed?'':'disabled'} onclick="mgApply()">Apply</button></span></div>
+    <span class="row"><button class="btn sm" onclick="mgBest()" title="Stage the strongest gear by potential: each piece counted as if enhanced to +15 (never takes gear from other echoes)">✨ Best<span class="wideonly"> free gear</span></button><button class="btn sm" onclick="mgClear()" title="Take off every piece">Clear</button><button class="btn sm" ${changed?'':'disabled'} onclick="mgReset()">Reset</button><button class="btn gold" ${changed?'':'disabled'} onclick="mgApply()">Apply</button></span></div>
   </div>`}
 
 /* ---- power-up window: enhance to a target level with a preview, sockets, reforge, perfect, sell ---- */
@@ -3682,15 +3682,15 @@ function enhanceTo(id,tgt){const g=gById(id);if(!g)return;let fails=0,tries=0;co
 /* ---- pick a monster for a piece from the Gear tab ---- */
 function openEquipTo(gid){openModal(()=>{const g=gById(gid);if(!g)return '<p>That gear is gone.</p>';
   const rows=S.mons.map(m=>{const p=m.gl.slice();p[g.slot-1]=g.id;return {m,d:power(planMon(m,p))-power(m)}}).sort((a,b)=>inTeam(b.m.uid)-inTeam(a.m.uid)||b.d-a.d).slice(0,80);
-  return `<h3>Who should wear it?</h3><div class="row" style="margin-bottom:8px">${gearTile(g,{label:true})}<p class="muted small" style="margin:0;flex:1;min-width:180px">Ranked by how much each monster's power would change, team first. Picking one opens its gear with this piece staged; nothing changes until you tap Apply.</p></div>
+  return `<h3>Who should wear it?</h3><div class="row" style="margin-bottom:8px">${gearTile(g,{label:true})}<p class="muted small" style="margin:0;flex:1;min-width:180px">Ranked by how much each echo's power would change, team first. Picking one opens its gear with this piece staged; nothing changes until you tap Apply.</p></div>
    <div class="eqlist" data-keep="eqto">${rows.map(({m,d})=>`<button class="eqrow" onclick="equipVia(${gid},${m.uid})"><span class="mgav sm el-${m.el}">${art(m.fam,m.el,'por')}</span><span class="nm"><b>${esc(monName(m))}</b><span class="muted small">${stars(m.grade)} Lv ${m.level} · <span class="ppw">⚔ ${fmt(power(m))}</span>${inTeam(m.uid)?' · Team':''}${g.eq===m.uid?' · wearing it':''}</span></span><b class="${d>0?'up':d<0?'down':'muted'}">${d>0?'+':''}${fmt(d)}</b></button>`).join('')}</div>`})}
 function equipVia(gid,uid){const g=gById(gid);MS.pop();openManage(uid,g.slot);mgPut(gid)}
 
 /* ---- Gear tab ---- */
 function gSel(id){ui.gsel=ui.gsel===id?null:id;render()}
 function gearDetailHTML(){const g=ui.gsel&&gById(ui.gsel);
-  if(!g)return `<div class="gdet empty"><p class="muted small">Tap a piece to see it here, power it up, or find the monster it suits best.</p>
-    <p class="muted small">Each monster wears six pieces: Head (1), Arms (2), Hands (3), Chest (4), Legs (5) and Feet (6). Wearing 2, 4 or 6 pieces of one set unlocks growing set bonuses.</p></div>`;
+  if(!g)return `<div class="gdet empty"><p class="muted small">Tap a piece to see it here, power it up, or find the echo it suits best.</p>
+    <p class="muted small">Each echo wears six pieces: Head (1), Arms (2), Hands (3), Chest (4), Legs (5) and Feet (6). Wearing 2, 4 or 6 pieces of one set unlocks growing set bonuses.</p></div>`;
   const w=isEquipped(g)&&getMon(g.eq);
   return `<div class="gdet">${glyphCard(g)}<p class="muted small" style="margin:6px 0"><b>${SETS[g.set].name}</b>${setTierHTML(g.set)}Quality ${gearQ(g)} (100 = one top roll)</p>
    <div class="row"><button class="btn sm gold" onclick="openForge(${g.id})">⬆ Power-up</button><button class="btn sm" onclick="openForge(${g.id},'glyph')">🔮 Glyphs</button>
@@ -3797,15 +3797,15 @@ function mqName(ctx,v){MQ(ctx).name=v;render();const e=document.getElementById('
 function mqClear(ctx){ui.msq[ctx]=null;MQ(ctx);refresh()}
 function openMonSearch(ctx){openModal(()=>{const q=MQ(ctx),n=mqResults(ctx);
   const chips=(k,vals,lab)=>vals.map(v=>`<button class="chip ${q[k].includes(v)?'on':''}" onclick="mqToggle('${ctx}','${k}',${typeof v==='string'?`'${v}'`:v})">${lab(v)}</button>`).join('');
-  return `<h3>🔍 Search monsters</h3>
-   <div class="mqf"><label class="mql">Name</label><input class="tin" value="${esc(q.name)}" placeholder="e.g. Archon, Fire, Nyx…" oninput="mqName('${ctx}',this.value)" aria-label="Monster name"></div>
-   <div class="mqf"><span class="mql">Monster type</span><div class="row">${chips('arch',['attack','defense','hp','support'],a=>ARCHN[a])}</div></div>
+  return `<h3>🔍 Search echoes</h3>
+   <div class="mqf"><label class="mql">Name</label><input class="tin" value="${esc(q.name)}" placeholder="e.g. Archon, Fire, Nyx…" oninput="mqName('${ctx}',this.value)" aria-label="Echo name"></div>
+   <div class="mqf"><span class="mql">Echo type</span><div class="row">${chips('arch',['attack','defense','hp','support'],a=>ARCHN[a])}</div></div>
    <div class="mqf"><span class="mql">Element</span><div class="row">${chips('el',ELEMENTS,e=>`${ELEM[e].i} ${ELEM[e].n}`)}</div></div>
    <div class="mqf"><span class="mql">Natural stars</span><div class="row">${chips('nat',[1,2,3,4,5],v=>v+'★')}</div></div>
    ${ctx==='codex'?`<div class="mqf"><span class="mql">Collection</span><div class="row">${[['all','All'],['owned','Owned'],['missing','Not owned']].map(([k,l])=>`<button class="chip ${q.own===k?'on':''}" onclick="mqSet('${ctx}','own','${k}')">${l}</button>`).join('')}</div></div>`:''}
    ${STAG_GROUPS.map(([g,l])=>`<div class="mqsec"><h4>${l}</h4><div class="mqgrid">${Object.entries(STAG).filter(([,v])=>v[2]===g).map(([k,[lab,ic]])=>`<label class="mqc ${q.tags.includes(k)?'on':''}"><input type="checkbox" ${q.tags.includes(k)?'checked':''} onchange="mqToggle('${ctx}','tags','${k}')"><span class="mqi">${ic}</span>${lab}</label>`).join('')}</div></div>`).join('')}
    <div class="mqf" style="margin-top:10px"><span class="mql">Effects must</span><div class="row"><button class="chip ${q.mode==='all'?'on':''}" onclick="mqSet('${ctx}','mode','all')">Match all checked</button><button class="chip ${q.mode==='any'?'on':''}" onclick="mqSet('${ctx}','mode','any')">Match any checked</button></div></div>
-   <div class="mqbar"><button class="btn" ${mqCount(q)?'':'disabled'} onclick="mqClear('${ctx}')">Clear all</button><button class="btn gold" onclick="closeModal()">Show <span id="mqn">${n}</span> ${ctx==='mons'?'monster'+(n===1?'':'s'):'match'+(n===1?'':'es')}</button></div>`})}
+   <div class="mqbar"><button class="btn" ${mqCount(q)?'':'disabled'} onclick="mqClear('${ctx}')">Clear all</button><button class="btn gold" onclick="closeModal()">Show <span id="mqn">${n}</span> ${ctx==='mons'?'echo'+(n===1?'':'es'):'match'+(n===1?'':'es')}</button></div>`})}
 function mqSummary(ctx){const q=MQ(ctx),parts=[];if(q.name)parts.push(`“${esc(q.name)}”`);q.arch.forEach(a=>parts.push(ARCHN[a]));q.el.forEach(e=>parts.push(ELEM[e].i));q.nat.forEach(v=>parts.push(v+'★'));
   if(q.own!=='all')parts.push(q.own==='owned'?'Owned':'Not owned');q.tags.forEach(t=>parts.push(STAG[t][1]+' '+STAG[t][0]));
   return parts.length?`<div class="mqsum"><span class="muted small">Filter${q.tags.length>1?` (${q.mode==='all'?'all of':'any of'})`:''}:</span>${parts.map(p=>`<span class="chip on">${p}</span>`).join('')}<button class="btn sm" onclick="mqClear('${ctx}')">Clear</button></div>`:''}
@@ -3870,7 +3870,7 @@ DUNGEONS.grove={name:'Moonblade Grove',i:'🌙',kind:'glyph',stages:10,sets:['pr
 /* ============ Hatchery: 4★ and 5★ evolution fodder ============ */
 DUNGEONS.nursery={name:'Hatchery',i:'🥚',kind:'fodder',stages:10,minions:['glob','puffcap','hopper','sproutling','wisp','owlet','fennec','scuttler'],
  boss:{key:'b_brood',name:'Brood Matriarch',emoji:'🪺',nat:5,arch:'hp',s1e:'slow',sn:['Shell Slam','Nest Song','Brood Swarm']},
- desc:'A warm cavern where eggs hatch at 4★ and 5★, already grown. Every clear hatches 🐣 Hatchlings: skill-less evolution fodder that counts as one monster of its star grade. Deeper nests hatch more 5★.'};
+ desc:'A warm cavern where eggs hatch at 4★ and 5★, already grown. Every clear hatches 🐣 Hatchlings: skill-less evolution fodder that counts as one echo of its star grade. Deeper nests hatch more 5★.'};
 const FOD5=[0,0,0,15,25,35,50,65,80,100];
 
 /* ============ set bonuses: one line per tier, plus a guide to every set ============ */
@@ -3891,7 +3891,7 @@ function gearGuideView(){const tab=ui.guideTab||'sets';
      <table class="t"><tr><th>Substat</th><th>One roll at 6★</th></tr>${Object.keys(SUBL).map(k=>`<tr><td>${SUBL[k]}</td><td>+${SUBR[k][0]}–${SUBR[k][1]}${PCT.has(k)?'%':''}</td></tr>`).join('')}</table>
      <p class="muted small" style="margin-top:8px">Lower stars scale rolls the same way as main stats. Quality score counts each substat in top 6★ rolls, so 100 = one perfect roll.</p>`;
   const own={},worn={};S.glyphs.forEach(g=>{own[g.set]=(own[g.set]||0)+1;if(isEquipped(g))worn[g.set]=(worn[g.set]||0)+1});
-  return `<h3>📖 Gear reference</h3>${tabs}<p class="muted small">Wear 2, 4 or 6 pieces of one set on a monster. Only the highest tier you reach applies; it replaces the smaller one rather than adding to it.</p>
+  return `<h3>📖 Gear reference</h3>${tabs}<p class="muted small">Wear 2, 4 or 6 pieces of one set on an echo. Only the highest tier you reach applies; it replaces the smaller one rather than adding to it.</p>
    <div class="setguide">${SETKEYS.map(k=>{const s=SETS[k];return `<div class="sgc"><div class="sgi">${s.i}</div><b class="sgn">${s.name}</b>
      <div class="sgt">${[2,4,6].map(n=>`<div><span>Set ${n} Pieces</span><b>${bonusTxt(s.t[n])}</b></div>`).join('')}</div>
      <div class="muted small">Drops in: ${setSources(k)||'Coliseum rewards'}</div><div class="muted small">You own ${own[k]||0}${worn[k]?` · ${worn[k]} worn`:''}</div></div>`}).join('')}</div>`}
@@ -4050,7 +4050,7 @@ const famSeen=fk=>S&&S.codex?ELEMENTS.filter(el=>S.codex[fk+'|'+el]).length:0;
 function checkFamilies(quiet){if(!S)return;S.famDone=S.famDone||{};const done=[];
   FAMILIES.forEach(f=>{if(!S.famDone[f.key]&&famComplete(f.key)){S.famDone[f.key]=1;done.push(f);if(!S.infGems)S.gems+=100}});
   if(!done.length)return;persist();
-  toast(done.length===1?`📖 ${done[0].name} collection complete! Its monsters gain +${FAM_BONUS}% HP, ATK and DEF. +💎100`:`📖 ${done.length} family collections complete: +${FAM_BONUS}% HP, ATK and DEF for their monsters. +💎${100*done.length}`)}
+  toast(done.length===1?`📖 ${done[0].name} collection complete! Its echoes gain +${FAM_BONUS}% HP, ATK and DEF. +💎100`:`📖 ${done.length} family collections complete: +${FAM_BONUS}% HP, ATK and DEF for their echoes. +💎${100*done.length}`)}
 
 /* ============ tab badges: something is waiting for you here ============ */
 function tabBadge(k){if(!S)return '';
@@ -4339,15 +4339,15 @@ function gloryView(){const g=GLORY(),it=items(),can=p=>g>=p;
      <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm ${can(GPRICE.van)?'gold':''}" ${can(GPRICE.van)?'':'disabled'} onclick="buyGlory('v:${k}')">Buy · 🏅${fmt(GPRICE.van)}</button>${own?vanUpBtn(k):''}</div></div></div>`}).join('')}</div>`).join('');
   return `<h3>🏅 Glory Store</h3><p class="muted small">Glory comes from Coliseum and Dice Hall wins: rival or duelist #N pays N+2, endless duels pay 2 per streak win up to 40 (streak 20), then +1 more per win; The Mirror pays 10 + 5 per Power tier.</p>
    <div class="row" style="margin-bottom:10px"><span class="pill gloryp">🏅 ${fmt(g)} Glory</span></div>
-   <div class="sect"><h4>Skillwisp</h4><div class="card vitem"><div class="wispic">🧚</div><div><div class="muted small">A mischievous wisp that counts as a copy of any monster. Use it from a monster's screen to raise one of its skills by a level. You own <b>${it.wisp||0}</b>.</div>
+   <div class="sect"><h4>Skillwisp</h4><div class="card vitem"><div class="wispic">🧚</div><div><div class="muted small">A mischievous wisp that counts as a copy of any echo. Use it from an echo's screen to raise one of its skills by a level. You own <b>${it.wisp||0}</b>.</div>
     <button class="btn sm ${can(GPRICE.wisp)?'gold':''}" ${can(GPRICE.wisp)?'':'disabled'} onclick="buyGlory('wisp')">Buy · 🏅${GPRICE.wisp}</button></div></div></div>
    <div class="sect"><h4>Exclusive glyphs</h4><p class="muted small" style="margin-top:-4px">These three are found only here, from The Mirror, and from endless Dice Hall duels.</p><div class="gsxs">${glyphs}</div></div>
-   <div class="sect"><h4>Cosmetics</h4><p class="muted small" style="margin-top:-4px">Each one changes how a monster looks and raises one of its base stats: +10% at level 1, +2% more per level. Upgrade with gold (🪙1M, then 25% more each level) from here or the monster's screen; every copy you own shares the level. Wear one Wings, one Frame and one Particles per monster; equip them from the monster's screen.</p>${vans}</div>`}
+   <div class="sect"><h4>Cosmetics</h4><p class="muted small" style="margin-top:-4px">Each one changes how an echo looks and raises one of its base stats: +10% at level 1, +2% more per level. Upgrade with gold (🪙1M, then 25% more each level) from here or the echo's screen; every copy you own shares the level. Wear one Wings, one Frame and one Particles per echo; equip them from the echo's screen.</p>${vans}</div>`}
 function buyGlory(code){const it=items();let p=0,done='';
   if(code==='wisp'){p=GPRICE.wisp;if(GLORY()<p)return toast('Not enough Glory.');it.wisp=(it.wisp||0)+1;done='Skillwisp added.'}
   else if(code==='pack'){p=GPRICE.pack;if(GLORY()<p)return toast('Not enough Glory.');const g=packRoll(),r=addRune(g.type,g.tier);if(!r)return toast('Your glyph bag is full. Combine or sell some glyphs first.');S.glory=GLORY()-p;persist();sound(g.tier>=13?'up5':'up4');
     return openModal(()=>`<h3>🎁 Mystery Glyph Pack</h3><div class="chestpop ${g.tier>=13?'kc-l':g.tier>=9?'kc-m':'kc-s'}"><span>${GLYPHT[g.type].i}</span></div><p style="text-align:center;font-size:18px;margin:0"><b>${glyphName(r)}</b></p><p class="muted small" style="text-align:center">${esc(glyphDesc(r))}</p><div class="row" style="justify-content:flex-end;margin-top:12px">${GLORY()>=GPRICE.pack?`<button class="btn" onclick="closeModal();buyGlory('pack')">Open another · 🏅${fmt(GPRICE.pack)}</button>`:''}<button class="btn gold" onclick="closeModal()">Done</button></div>`)}
-  else if(code.startsWith('v:')){const k=code.slice(2);p=GPRICE.van;if(GLORY()<p)return toast('Not enough Glory.');VOWN()[k]=(VOWN()[k]||0)+1;done=`${VAN[k].name} bought. Equip it from a monster's screen.`}
+  else if(code.startsWith('v:')){const k=code.slice(2);p=GPRICE.van;if(GLORY()<p)return toast('Not enough Glory.');VOWN()[k]=(VOWN()[k]||0)+1;done=`${VAN[k].name} bought. Equip it from an echo's screen.`}
   S.glory=GLORY()-p;persist();sound('up4');toast(done);drawModal()}
 
 /* ============ cosmetics: wings, frames, particles ============ */
@@ -4400,7 +4400,7 @@ function vanBits(v){if(!v)return {cls:'',html:''};let cls='',html='';
   return {cls,html}}
 function vanSlots(m){return `<div class="vslots">${['wing','frame','aura'].map(kind=>{const k=m.van&&m.van[kind],V=k&&VAN[k];
   return `<button class="vslot ${V?'on':''}" onclick="openVanPick(${m.uid},'${kind}')"><span class="muted small">${VKIND[kind]}</span><b>${V?esc(V.name):'Empty'}</b><span class="small ${V?'plus':'muted'}">${V?`Lv ${vanLv(k)} · +${vanPctOf(k)}% base ${STATN[V.stat]}`:'tap to choose'}</span></button>`}).join('')}</div>`}
-function openVanPick(uid,kind){openModal(()=>{const m=getMon(uid);if(!m)return '<p>This monster is gone.</p>';const cur=m.van&&m.van[kind];
+function openVanPick(uid,kind){openModal(()=>{const m=getMon(uid);if(!m)return '<p>This echo is gone.</p>';const cur=m.van&&m.van[kind];
   const list=Object.entries(VAN).filter(([k,V])=>V.kind===kind&&(VOWN()[k]||0)>0);
   return `<h3>${VKIND[kind]} for ${esc(monName(m))}</h3>
    ${list.length?`<div class="vshop">${list.map(([k,V])=>{const free=vanFree(k)+(cur===k?1:0);
@@ -4408,7 +4408,7 @@ function openVanPick(uid,kind){openModal(()=>{const m=getMon(uid);if(!m)return '
       ${cur===k?`<button class="btn sm" onclick="setVan(${uid},'${kind}',null)">Remove</button>`:`<button class="btn sm gold" ${free>0?'':'disabled'} onclick="setVan(${uid},'${kind}','${k}')">${free>0?'Equip':'All in use'}</button>`}</div></div>`}).join('')}</div>`
    :`<p class="muted">You don't own any ${VKIND[kind]} yet. Buy them with Glory in the Coliseum's Glory Store.</p>`}
    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal();openGlory()">🏅 Glory Store</button><button class="btn gold" onclick="closeModal()">Done</button></div>`})}
-function setVan(uid,kind,k){const m=getMon(uid);if(!m)return;m.van=m.van||{};if(k){if(m.van[kind]!==k&&vanFree(k)<=0)return toast('Every copy is already worn by another monster.');m.van[kind]=k}else delete m.van[kind];
+function setVan(uid,kind,k){const m=getMon(uid);if(!m)return;m.van=m.van||{};if(k){if(m.van[kind]!==k&&vanFree(k)<=0)return toast('Every copy is already worn by another echo.');m.van[kind]=k}else delete m.van[kind];
   if(!Object.keys(m.van).length)delete m.van;persist();closeModal()}
 function useWisp(uid){const m=getMon(uid),it=items();if(!m||!(it.wisp>0))return;if(!skillRoom(m))return toast('All skills are already at max level.');
   const n=skillUp(m);if(!n)return;it.wisp--;persist();sound('up4');toast(`🧚 ${n} rose a level.`);refresh()}
@@ -4473,7 +4473,7 @@ const resHTML=()=>{if(!RUNRES)return '';const r=RUNRES;RUNRES=null;return `<div 
 /* ---------------- The Way ---------------- */
 const WAY_STEPS=12;
 const NODE={battle:{i:'⚔️',n:'Battle',d:'A fight. Pays gold.'},elite:{i:'💀',n:'Elite',d:'A much harder fight. Pays more gold and a Socket Chisel.'},
-  rest:{i:'🔥',n:'Rest',d:'Heal everyone 40% and revive fallen monsters at 30%.'},bless:{i:'✨',n:'Blessing',d:'Choose 1 of 3 blessings for the rest of the run.'},
+  rest:{i:'🔥',n:'Rest',d:'Heal everyone 40% and revive fallen echoes at 30%.'},bless:{i:'✨',n:'Blessing',d:'Choose 1 of 3 blessings for the rest of the run.'},
   treasure:{i:'💰',n:'Treasure',d:'Gold and gear stones, no fight.'},boss:{i:'👑',n:'Guardian',d:'The final fight. Clear it to finish The Way.'}};
 const BLESS={atk:['⚔️','+15% ATK'],hp:['❤️','+15% max HP'],def:['🛡️','+20% DEF'],spd:['🪽','+8 SPD'],cr:['🎯','+12% Crit Rate'],cd:['💢','+25% Crit Damage'],
   shield:['🔰','Start each fight with a Shield worth 15% HP'],atb:['⏩','Start each fight with 25% Attack Bar'],mend:['💚','Heal 15% HP after each fight'],leech:['🩸','+10% lifesteal']};
@@ -4519,7 +4519,7 @@ function wayView(){const W=WAY(),res=resHTML();
 /* each floor costs ⚡5; progress lasts a 24-hour window that starts on the first descent. A fall inside the window keeps the floor
    (the team comes back at full HP to retry it). Once the window is over, a living descent carries on until it falls; after that the next entry starts at floor 1. */
 const ABY_FLOOR_COST=5,ABY_WIN=864e5,ABY_TEAM=5;
-const CURSE={fury:['😡','Enemies +30% ATK'],bulk:['🪨','Enemies +40% HP'],haste:['💨','Enemies +15% SPD'],frail:['🦴','Your monsters −20% DEF'],wither:['🥀','Your healing is halved'],searing:['🔥','Burns on your monsters deal double']};
+const CURSE={fury:['😡','Enemies +30% ATK'],bulk:['🪨','Enemies +40% HP'],haste:['💨','Enemies +15% SPD'],frail:['🦴','Your echoes −20% DEF'],wither:['🥀','Your healing is halved'],searing:['🔥','Burns on your echoes deal double']};
 const ABY=()=>{const a=S.abyss||(S.abyss={best:0,run:null,firstWings:0});if(!Array.isArray(a.team))a.team=[];a.team=a.team.filter(u=>getMon(u)).slice(0,ABY_TEAM);
   if(!a.team.length){const pick5=[...S.team.filter(u=>getMon(u))];S.mons.filter(m=>!isFod(m)).sort((x,y)=>power(y)-power(x)).forEach(m=>{if(pick5.length<ABY_TEAM&&!pick5.includes(m.uid))pick5.push(m.uid)});a.team=pick5.slice(0,ABY_TEAM)}
   return a};
@@ -4556,9 +4556,9 @@ function abyEnd(r){const A=ABY();if(!r)return;const deep=r.floor-1;A.best=Math.m
   if(abyLeft(A)>0){r.died=true;r.hp={}}else{A.run=null;A.winStart=0}}
 /* Abyss team: up to five monsters, separate from your main team */
 function openAbyTeam(){openModal(abyTeamView)}
-function abyToggle(uid){const A=ABY(),i=A.team.indexOf(uid);if(i>=0)A.team.splice(i,1);else{if(A.team.length>=ABY_TEAM)return toast(`The Abyss team holds ${ABY_TEAM} monsters.`);A.team.push(uid)}persist();drawModal()}
+function abyToggle(uid){const A=ABY(),i=A.team.indexOf(uid);if(i>=0)A.team.splice(i,1);else{if(A.team.length>=ABY_TEAM)return toast(`The Abyss team holds ${ABY_TEAM} echoes.`);A.team.push(uid)}persist();drawModal()}
 function abyTeamView(){const A=ABY(),list=S.mons.filter(m=>!isFod(m)).sort((a,b)=>power(b)-power(a));
-  return `<h3>🟠 Abyss team (${A.team.length}/${ABY_TEAM})</h3><p class="muted small">Tap to add or remove. Five monsters fight here, separate from your main team. Monsters that join mid-descent start at full HP.</p>
+  return `<h3>🟠 Abyss team (${A.team.length}/${ABY_TEAM})</h3><p class="muted small">Tap to add or remove. Five echoes fight here, separate from your main team. Echoes that join mid-descent start at full HP.</p>
    <div class="rteam five">${Array.from({length:ABY_TEAM},(_,i)=>{const m=getMon(A.team[i]);return m?`<div class="rtm">${mcard(m,{click:`abyToggle(${m.uid})`,pw:false})}</div>`:'<div class="rtm"><div class="tslot"><div class="empty">Empty</div></div></div>'}).join('')}</div>
    <div class="mgrid" style="margin-top:12px" data-keep="abyroster">${list.map(m=>mcard(m,{click:`abyToggle(${m.uid})`,tag:A.team.includes(m.uid)?'IN':''})).join('')}</div>
    <div class="row mfoot"><button class="btn gold" onclick="closeModal()">Done</button></div>`}
@@ -4572,7 +4572,7 @@ function abyView(){const A=ABY(),r=A.run,res=resHTML(),left=abyLeft(A),fl=r?r.fl
   const body=r&&r.offer?`<h4>Checkpoint: take a curse?</h4><p class="small muted" style="margin-top:-4px">Each curse adds +25% to every reward until your progress resets.</p><div class="wopts">${r.offer.map(k=>`<button class="wopt curse" onclick="abyCurse('${k}')"><span class="wi">${CURSE[k][0]}</span><b>${CURSE[k][1]}</b><span class="small muted">+25% rewards</span></button>`).join('')}<button class="wopt" onclick="abyCurse(null)"><span class="wi">🚫</span><b>No curse</b><span class="small muted">Keep going as you are</span></button></div>`
     :`<div class="adepth"><span>Floor</span><b>${fl}</b>${fl%10===0?'<em>👑 Boss floor</em>':fl%5===0?'<em>💀 Elite floor</em>':''}<em class="small">Enemy team Power ~${dmgN(abyTarget(fl)*1.25)} · yours ${dmgN(tp)}</em>${fl>30?`<em class="small" style="color:#ffc23a">Abyssal hide: ×${abyTank(fl).hp.toFixed(1)} HP · ×${abyTank(fl).def.toFixed(1)} DEF · +${abyTank(fl).res}% Resistance</em>`:''}${fl>=20?`<em class="small">🔨 ${Math.min(100,10+fl-20)}% Mithril Hammer · 🔐 ${Math.min(100,10+fl-20)}% Large Key on this floor</em>`:''}${r&&r.died?'<em class="small">Your team has recovered: retry this floor.</em>':''}</div>${abyMechHTML(fl)}
      <div class="row" style="justify-content:center"><button class="btn gold" ${A.team.length?'':'disabled'} onclick="abyDescend()">${S.energy>=ABY_FLOOR_COST?`Descend to floor ${fl} ⚡${ABY_FLOOR_COST}`:'Buy energy ⚡'}</button></div>`;
-  const intro=r?'':`<ul class="small duelrules"><li>Each floor has a fixed strength: a target to build your team toward. Past floor 30 enemies grow far tankier while their attack grows slowly, so Burn (a share of max HP that ignores DEF) becomes your best weapon.</li><li>Five monsters a side. Your team's HP carries over and recovers 25% between floors; every 5 floors a checkpoint revives the fallen and offers a curse for +25% rewards.</li><li>Progress lasts 24 hours from your first descent. Fall inside that time and you retry the same floor at full HP; after it, the next fall resets you to floor 1.</li><li>Rewards each floor: gold and 🏅 Glory. Floor 10: 2 ⛏️ Socket Chisels · 20: 🗝️ Medium Key · 30: 🔐 Large Key (+ ✨ ${VAN.w_spire.name} the first time) · 40: 2 🌟 Mythic Sigils · every 10 after: 🔐 Large Key.</li><li>👑 Every 10th floor's boss has a trait (Wrath Clock, Soul Anchor, Bulwark Shell, Molten Hide, Feeds on Suffering) that raw power won't beat. From floor 60, bosses carry two. Read the counter before you descend.</li><li>🏵️ Abyss Marks: each 5 floors of your deepest dive permanently boost every monster you own, in every mode.</li><li>From floor 20, every floor cleared also has a chance of a 🔨 Mithril Hammer and, separately, a 🔐 Large Key: 10% at floor 20, +1% each floor deeper.</li></ul>`;
+  const intro=r?'':`<ul class="small duelrules"><li>Each floor has a fixed strength: a target to build your team toward. Past floor 30 enemies grow far tankier while their attack grows slowly, so Burn (a share of max HP that ignores DEF) becomes your best weapon.</li><li>Five a side. Your team's HP carries over and recovers 25% between floors; every 5 floors a checkpoint revives the fallen and offers a curse for +25% rewards.</li><li>Progress lasts 24 hours from your first descent. Fall inside that time and you retry the same floor at full HP; after it, the next fall resets you to floor 1.</li><li>Rewards each floor: gold and 🏅 Glory. Floor 10: 2 ⛏️ Socket Chisels · 20: 🗝️ Medium Key · 30: 🔐 Large Key (+ ✨ ${VAN.w_spire.name} the first time) · 40: 2 🌟 Mythic Sigils · every 10 after: 🔐 Large Key.</li><li>👑 Every 10th floor's boss has a trait (Wrath Clock, Soul Anchor, Bulwark Shell, Molten Hide, Feeds on Suffering) that raw power won't beat. From floor 60, bosses carry two. Read the counter before you descend.</li><li>🏵️ Abyss Marks: each 5 floors of your deepest dive permanently boost every echo you own, in every mode.</li><li>From floor 20, every floor cleared also has a chance of a 🔨 Mithril Hammer and, separately, a 🔐 Large Key: 10% at floor 20, +1% each floor deeper.</li></ul>`;
   return `${head}${res}${intro}${body}${curses}${abyMarksHTML()}
    <div class="row" style="justify-content:space-between;align-items:center;margin-top:12px"><h4 style="margin:0">Abyss team</h4><button class="btn sm" ${B?'disabled':''} onclick="openAbyTeam()">Change team</button></div>
    ${r?runTeamHTML({team:A.team,hp:r.hp}):`<div class="rteam five">${runMons(A.team).map(m=>`<div class="rtm">${mcard(m,{pw:false})}</div>`).join('')}</div>`}
@@ -4590,7 +4590,7 @@ const BMECH={
  clock:{i:'⏳',n:'Wrath Clock',d:'After 5 of its turns the boss enrages: ATK ×3 and SPD +30% for the rest of the fight. Stunned turns don\'t count.',c:'Every Weaken or Slow that lands on it winds the clock back a turn, and Stuns stall it. Bring Accuracy, or kill it fast.'},
  anchor:{i:'⚓',n:'Soul Anchor',d:'While any of its minions live, the boss takes 80% less damage. Every 2nd boss turn, while above half HP, it raises a fallen minion at 50% HP.',c:'Clear the minions with area attacks, then burst the boss below half HP so they stay down.'},
  shell:{i:'🐚',n:'Bulwark Shell',d:'A 12-layer shell cuts hit damage to the boss by 90% and blocks Burn. Every hit that lands strips one layer; the shell regrows every 3 boss turns.',c:'Multi-hit and area skills peel it fast. Land your Burns and big hits while it is broken.'},
- molten:{i:'🌋',n:'Molten Hide',d:'Every Burn placed on the boss splashes back: the monster that applied it is Burned for 2 turns.',c:'Resistance, Immunity (Tenacity set) and Cleanse protect your burners. Or win without Burn.'},
+ molten:{i:'🌋',n:'Molten Hide',d:'Every Burn placed on the boss splashes back: the echo that applied it is Burned for 2 turns.',c:'Resistance, Immunity (Tenacity set) and Cleanse protect your burners. Or win without Burn.'},
  feed:{i:'🩸',n:'Feeds on Suffering',d:'Its hits have a 60% chance to inflict Weaken, Defense Break or Slow, and after each of its turns it heals 3% max HP for every debuff on your team (up to 24%).',c:'Cleanse, Immunity and high Resistance starve it.'}
 };
 const BMECH_ORDER=['clock','anchor','shell','molten','feed'];
@@ -4635,17 +4635,17 @@ function abyMechHTML(f){const ms=abyMechs(f);
   return `<div class="bmechs">${ms.map(k=>{const M=BMECH[k];return `<div class="bmech"><b>${M.i} Boss trait: ${M.n}</b><span class="small">${M.d}</span><span class="small bmc">Counter: ${M.c}</span></div>`}).join('')}</div>`}
 
 /* ============ Abyss Marks: permanent, account-wide growth from your deepest floor ever ============ */
-const ABY_PERKS=[[10,'🛡️','+5 Resistance for every monster'],[20,'💗','Abyss: your team recovers 35% HP between floors (was 25%)'],[30,'💥','+10% Crit Damage for every monster'],[40,'🎯','+10 Accuracy for every monster'],[50,'💰','Abyss: +25% gold and Glory from every floor'],[60,'✨','Abyss: checkpoints revive the fallen at 50% HP (was 25%)'],[75,'💨','+5 SPD for every monster']];
+const ABY_PERKS=[[10,'🛡️','+5 Resistance for every echo'],[20,'💗','Abyss: your team recovers 35% HP between floors (was 25%)'],[30,'💥','+10% Crit Damage for every echo'],[40,'🎯','+10 Accuracy for every echo'],[50,'💰','Abyss: +25% gold and Glory from every floor'],[60,'✨','Abyss: checkpoints revive the fallen at 50% HP (was 25%)'],[75,'💨','+5 SPD for every echo']];
 function abyBest(){return (S&&S.abyss&&S.abyss.best)||0}
 function abyMarks(){return Math.floor(abyBest()/5)}
 function abyPerk(f){return abyBest()>=f}
 /* lines for the floor-clear summary when a new deepest floor earns a Mark or a milestone */
 function markLines(oldBest,newBest){const out=[],a=Math.floor(oldBest/5),b=Math.floor(newBest/5);
-  if(b>a)out.push(`🏵️ Abyss Mark ${b}: every monster now +${b}% HP, ATK and DEF`);
+  if(b>a)out.push(`🏵️ Abyss Mark ${b}: every echo now +${b}% HP, ATK and DEF`);
   ABY_PERKS.forEach(([f,i,t])=>{if(oldBest<f&&newBest>=f)out.push(`${i} Unlocked: ${t}`)});return out}
 function abyMarksHTML(){const b=abyBest(),mk=abyMarks(),nx=(mk+1)*5;
-  return `<details class="amarks"><summary><b>🏵️ Abyss Marks: ${mk}</b><span class="small muted"> · +${mk}% HP, ATK and DEF for every monster · next at floor ${nx}</span></summary>
-   <p class="small muted" style="margin:6px 0">Permanent, and never reset. Each 5 floors of your deepest-ever dive earns a Mark: +1% HP, ATK and DEF for all your monsters, in every mode. Milestones unlock more:</p>
+  return `<details class="amarks"><summary><b>🏵️ Abyss Marks: ${mk}</b><span class="small muted"> · +${mk}% HP, ATK and DEF for every echo · next at floor ${nx}</span></summary>
+   <p class="small muted" style="margin:6px 0">Permanent, and never reset. Each 5 floors of your deepest-ever dive earns a Mark: +1% HP, ATK and DEF for all your echoes, in every mode. Milestones unlock more:</p>
    <div class="aperks">${ABY_PERKS.map(([f,i,t])=>`<div class="aperk ${b>=f?'on':''}"><span>${i}</span><span class="small"><b>Floor ${f}</b> · ${t}</span><span class="small">${b>=f?'✓':'🔒'}</span></div>`).join('')}</div></details>`}
 
 /* ============ Auto-release: keep at most N copies of each monster, per natural star tier ============ */
@@ -4664,11 +4664,11 @@ function arPlan(){const out=[];const groups={};S.mons.forEach(m=>{if(isFod(m))re
 function arSet(nat,d){const cur=arLimit(nat);let v=cur==null?(d>0?1:null):cur+d;if(v!=null&&v<1)v=null;if(v!=null)v=Math.min(50,v);if(v==null)delete AR()[nat];else AR()[nat]=v;persist();drawModal()}
 function arTrim(btn){const plan=arPlan();if(!plan.length)return;
   if(!btn.dataset.armed){btn.dataset.armed=1;btn.textContent=`Tap again to release ${plan.length}`;setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;drawModal()}},3000);return}
-  const ids=new Set(plan.map(m=>m.uid));let g=0;plan.forEach(m=>g+=relGold(m));S.mons=S.mons.filter(m=>!ids.has(m.uid));S.gold+=g;persist();refresh();drawModal();toast(`Released ${plan.length} extra monster${plan.length>1?'s':''} for ${fmt(g)} gold.`)}
+  const ids=new Set(plan.map(m=>m.uid));let g=0;plan.forEach(m=>g+=relGold(m));S.mons=S.mons.filter(m=>!ids.has(m.uid));S.gold+=g;persist();refresh();drawModal();toast(`Released ${plan.length} extra echo${plan.length>1?'es':''} for ${fmt(g)} gold.`)}
 function openAutoRel(){openModal(()=>{const plan=arPlan(),g=plan.reduce((a,m)=>a+relGold(m),0);
-  return `<h3>♻️ Auto-release</h3><p class="muted small">Set how many copies of each monster to keep, by natural star tier. A copy is the same monster in the same element. When a summon or a Proving Grounds stray would go over the limit, it is released straight away for gold. Its Codex entry still counts. Hatchery hatchlings are never auto-released, since they are evolution fodder.</p>
+  return `<h3>♻️ Auto-release</h3><p class="muted small">Set how many copies of each echo to keep, by natural star tier. A copy is the same echo in the same element. When a summon or a Proving Grounds stray would go over the limit, it is released straight away for gold. Its Codex entry still counts. Hatchery hatchlings are never auto-released, since they are evolution fodder.</p>
    <div class="arrows">${[1,2,3,4,5].map(n=>{const L=arLimit(n);return `<div class="arrow"><b>${stars(n)}</b><span class="small ${L==null?'muted':''}">${L==null?'Off: keep every copy':`Keep ${L} cop${L>1?'ies':'y'} of each`}</span><span class="row" style="gap:6px"><button class="btn sm" onclick="arSet(${n},-1)" ${L==null?'disabled':''}>−</button><button class="btn sm" onclick="arSet(${n},1)">+</button></span></div>`}).join('')}</div>
-   <div class="sect"><h4>Already over the limit</h4>${plan.length?`<p class="small">${plan.length} untouched extra${plan.length>1?'s':''} (Lv 1, no gear, unlocked, in no team) can be released for 🪙${fmt(g)}. Monsters you have leveled, geared, locked or put in a team are always kept.</p><button class="btn gold" onclick="arTrim(this)">Release ${plan.length} extras · 🪙${fmt(g)}</button>`:'<p class="muted small">Nothing to release with these limits.</p>'}</div>
+   <div class="sect"><h4>Already over the limit</h4>${plan.length?`<p class="small">${plan.length} untouched extra${plan.length>1?'s':''} (Lv 1, no gear, unlocked, in no team) can be released for 🪙${fmt(g)}. Echoes you have leveled, geared, locked or put in a team are always kept.</p><button class="btn gold" onclick="arTrim(this)">Release ${plan.length} extras · 🪙${fmt(g)}</button>`:'<p class="muted small">Nothing to release with these limits.</p>'}</div>
    <div class="row mfoot"><button class="btn" onclick="closeModal()">Done</button></div>`})}
 
 /* ============ Hatchlings: one look, no skills, made only to be fed into evolutions ============ */
@@ -4680,7 +4680,7 @@ function addHatchling(g){const m={uid:S.nid++,fam:'hatchling',el:'light',grade:g
  toggleTeam=guard(toggleTeam);abyToggle=guard(abyToggle);duelToggle=guard(duelToggle)}
 {const base=monDetail;monDetail=function(uid){const m=getMon(uid);if(!isFod(m))return base(uid);
   return `<div class="mdh">${mcard(m)}<div style="min-width:0"><div class="mdname">🐣 Hatchling</div><div style="margin-top:6px"><span style="color:var(--gold)">${stars(m.grade)}</span> <span class="muted small">evolution fodder</span></div></div></div>
-   <div class="sect hatchd"><p>A Hatchling has no skills and can't join a team. It exists to be fed into an evolution: it counts as one ${m.grade}★ monster when you evolve any ${m.grade}★ monster to ${m.grade+1}★. You can also feed it in a Power Up for XP.</p>
+   <div class="sect hatchd"><p>A Hatchling has no skills and can't join a team. It exists to be fed into an evolution: it counts as one ${m.grade}★ echo when you evolve any ${m.grade}★ echo to ${m.grade+1}★. You can also feed it in a Power Up for XP.</p>
    <p class="small muted">Hatchlings come from the Hatchery. Deeper nests hatch more 5★.</p></div>
    <div class="row" style="margin-top:12px"><button class="btn sm" onclick="toggleLock(${uid})">${m.lock?'🔓 Unlock':'🔒 Lock'}</button><button class="btn sm danger" ${m.lock?'disabled':''} onclick="releaseMon(${uid},this)">Release</button></div>`}}
 
@@ -4945,11 +4945,11 @@ function mgRecent(uid){ui.mgRecent=[uid,...(ui.mgRecent||[]).filter(x=>x!==uid)]
 function mgStrip(){const team=S.team.filter(getMon),rec=[...new Set([MG.uid,...(ui.mgRecent||[])])].filter(u=>getMon(u)&&!team.includes(u)).slice(0,5);
   const chip=u=>{const m=getMon(u);return `<button class="mgch ${u===MG.uid?'on':''} el-${m.el}" onclick="mgSwitch(${u})" title="${esc(monName(m))}"><span class="mgchp">${art(m.fam,m.el,'por')}</span><span class="mgchn">${esc(monName(m))}</span><span class="mgchw">${fmt(power(m))}</span></button>`};
   return `<div class="mgstrip"><div class="mgchs">${team.length?`<span class="mglab">Team</span>${team.map(chip).join('')}`:''}${rec.length?`<span class="mglab">Recent</span>${rec.map(chip).join('')}`:''}
-    <button class="mgch add" onclick="openMgPick()" title="Gear another monster"><span class="mgchp">＋</span><span class="mgchn">Other</span></button></div>
+    <button class="mgch add" onclick="openMgPick()" title="Gear another echo"><span class="mgchp">＋</span><span class="mgchn">Other</span></button></div>
    <div class="row mgteamb"><button class="btn sm" ${getMon(MG.uid).gl.some(Boolean)?'':'disabled'} onclick="if(mgChanged())mgApply();openBulkEnh([${MG.uid}])">⬆ Enhance its gear</button>${team.length>1?`<button class="btn sm" onclick="if(mgChanged())mgApply();openBulkEnh([${team.join(',')}],1)">⬆ Enhance team gear</button>`:''}${team.length>1?`<button class="btn sm" onclick="mgTeamBest()" title="Give each team member, in team order, the strongest gear by potential from its own gear and unworn gear">✨ Best for whole team</button>`:''}${MG.undo?`<button class="btn sm" onclick="mgTeamUndo()">↶ Undo team gear</button>`:''}</div></div>`}
 /* pick any monster to gear (strongest first, paged) */
 function openMgPick(){ui.mgpLim=40;openModal(()=>{const list=S.mons.filter(m=>!isFod(m)).sort((a,b)=>power(b)-power(a)),lim=ui.mgpLim||40;
-  return `<h3>Gear another monster</h3><div class="mgpick">${list.slice(0,lim).map(m=>`<button class="mgch el-${m.el}" onclick="closeModal();mgSwitch(${m.uid})"><span class="mgchp">${art(m.fam,m.el,'por')}</span><span class="mgchn">${esc(monName(m))}</span><span class="mgchw">${stars(m.grade)} · ${fmt(power(m))}</span></button>`).join('')}</div>
+  return `<h3>Gear another echo</h3><div class="mgpick">${list.slice(0,lim).map(m=>`<button class="mgch el-${m.el}" onclick="closeModal();mgSwitch(${m.uid})"><span class="mgchp">${art(m.fam,m.el,'por')}</span><span class="mgchn">${esc(monName(m))}</span><span class="mgchw">${stars(m.grade)} · ${fmt(power(m))}</span></button>`).join('')}</div>
    ${list.length>lim?`<button class="btn sm" style="margin-top:10px" onclick="ui.mgpLim=${lim+40};drawModal()">Show more (${list.length-lim} left)</button>`:''}`})}
 /* gear the whole team in team order; keeps an undo of every piece it moved */
 function mgTeamBest(){if(mgChanged())mgApply();const team=S.team.map(getMon).filter(Boolean);
@@ -5122,7 +5122,7 @@ const KIN_SK={
 
 /* places: the dungeons are spots in the Ashura valley */
 (()=>{const P={
-  pg:['Wulin Crossroads','Where three mountain roads meet and every traveler with a sword stops. Train your team: earn XP, gold, Common Sigils and stray monsters that join your roster.'],
+  pg:['Wulin Crossroads','Where three mountain roads meet and every traveler with a sword stops. Train your team: earn XP, gold, Common Sigils and stray echoes that join your roster.'],
   foundry:['The Crawler Yards','Iron sheds where the crawler barons build engines that run on something no one names. Drops Aegis and Vitality gear (tank builds).','Bone-Fed Crawler'],
   rift:['Thunder Mesa','A storm-scarred mesa where the Stormcallers sing down lightning and something answers. Drops Might and Wrath gear (damage builds).','Stormcoil Wyrm'],
   crypt:['The Bone Wells','Ancient wells where the clans swear truces over the bones of their dead. Drops Tenacity and Leech gear (sustain builds).','The Well-Drowned King'],
@@ -5195,7 +5195,7 @@ const GUY_K='chronos|light';
 {const base=descSkill;descSkill=function(s){
   if(s.randomHits)return `Attacks ${s.hits} times; each hit strikes a random enemy (power ${Math.round(s.mult*7)}% of max HP in total). Ignores all Defense.`;
   let t=base(s);
-  if(s.eff&&s.eff.some(e=>e.ofCaster))t=t.replace(/[^;:.]*[Ss]hield[^;.]*/,m=>{const e=s.eff.find(x=>x.ofCaster);return ` a shield worth ${e.val}% of this monster's max HP for ${e.turns} turns`});
+  if(s.eff&&s.eff.some(e=>e.ofCaster))t=t.replace(/[^;:.]*[Ss]hield[^;.]*/,m=>{const e=s.eff.find(x=>x.ofCaster);return ` a shield worth ${e.val}% of this echo's max HP for ${e.turns} turns`});
   if(s.openImmune)t+=' At the start of every battle, all allies are Immune for 1 turn.';
   return t}}
 /* ---- 20_story_engine.js ---- */
@@ -6201,9 +6201,9 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
     [N,"Then the dark."]],
    reward:{gems:200,sig:['mythic',1]}}]});
 /* ---- 35_story_act5.js ---- */
-/* ---- Act V: the Age of Stars. Fragment of Family (the Abyss), then the First Verse at the Font ---- */
+/* ---- Act V: the Age of Stars. Fragment of Family (the Abyss), then the First Verse at the Font, sung by the five Song-kin children ---- */
 STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of Stars',bg:'st_halo',frag:'abyss',
- goal:"The surface is dead and the last people are leaving. At the bottom of the abyss, something has been alone since before the clans had names. Go down, close the oldest wound, then walk the Way to the Font and sing what the song never had words for.",
+ goal:"The surface is dead and the last people are leaving. At the bottom of the abyss, something has been alone since before the clans had names. Go down, close the oldest wound, then walk the Way to the Font, where the song finally gets the voice it was always waiting for.",
  chapters:[
   {id:'between',t:'Between the Pages',between:1,opt:1,bg:'st_ring',
    pre:[[N,"Dark. The humming is louder this time, and closer, as if whoever is humming has leaned in."],
@@ -6241,6 +6241,8 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [Y,"I’ve walked in it."],
     [SK.GUY,"…I believe you. I don’t know why I believe you."],
     [SK.ROBIN,"He hums when he dreams. The same tune, every night, for forty years."],
+    [SK.KAIA,"Emma and I have been trying to finish Dad’s tune since we were small. It doesn’t have an ending."],
+    [SK.EMMA,"It has words, too. We just don’t know them yet. Kaia thinks they’re sad. I think they’re for dancing."],
     [Y,"I know that tune. The Sigil makes that sound when I draw it."],
     [SK.GUY,"Does it? Huh. I always thought I made it up."],
     [SK.GUY,"The ships leave soon. Everyone’s going. Except there’s something down in the abyss that keeps calling. It sounds like… family. Like someone at the dinner table you forgot to set a place for."],
@@ -6251,6 +6253,7 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [SK.ALEX,"You’ve hardly aged. I have aged a great deal. Elves remember everything. I remember a terrace, and some cranes."],
     [SK.CARTER,"Ma’s been saying the abyss sounds like a lullaby."],
     [SK.JOSIE,"It does! A sad one. Like it’s singing to itself because nobody else will."],
+    [SK.CARTER,"Every song we start turns into that tune by the second verse. Josie says it’s the abyss. I say it’s Josie."],
     [SK.ALEX,"The things that live in the abyss were born where the Song broke. They are only Dissonance. But something in the deepest dark is not. Go carefully."],
     [N,"Something has crawled up from the abyss on a cargo lift and into the gardens. The leaves are going grey around it."]],
    fight:{P:60,boost:5.4,waves:[['treant|shadow','snaketail|shadow','manticore|shadow','batling|shadow'],['kraken|shadow','treant|shadow','skywhale|shadow']],bossAt:2},
@@ -6326,23 +6329,40 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [Y,"…Guy?"],
     [V,"Close. He is how I see the world from inside it. He doesn’t know. Let him not know. He’s happy."],
     [V,"I composed this world. Some call me the God of Song. I stepped into my own melody to learn what can only be learned from inside a life, and my song went quiet, and broke along the lines of what I learned."],
-    [V,"Disrespect. Peace. Friendship. Laughter. Family. I couldn’t sing them back. A composer inside his song is only one more note. I needed a singer from outside it."],
+    [V,"Disrespect. Peace. Friendship. Laughter. Family. I couldn’t sing them back. A composer inside his song is only one more note. I needed someone from outside it, to go and find the words."],
     [V,"I didn’t call you here to save my song, {name}. It was never going to end. It had just gone dull. I needed someone from outside it to make it worth listening to again."],
     [V,"And you did. Clans who learned to hear each other. A war that stopped for one breath. A line held by hands that hated each other. People laughing at the end of the world. A table set for everyone."],
     [V,"Some of what you did hurt people you loved, and you knew it would, and you did it anyway, because you thought it was right. Sometimes it was. Those are the notes I couldn’t have written myself. A song with no sad notes in it isn’t a song. It’s a jingle."],
     [Y,"Did I do it right?"],
     [V,"You did it. Nobody gets to do it right. That was never the job."],
-    [V,"Set the Fragments in the Font, {name}. Then sing."],
+    [V,"Set the Fragments in the Font, {name}."],
     [N,"You set them down, one by one. The Font fills with light."],
-    [N,"You don’t know the words. Then you do: the words the song never had."],
-    {who:null,t:"You sing the First Verse.",song:'final-verse'},
+    [N,"You don’t know the words. Then you do: the words the song never had. You open your mouth to sing them, because that’s what you thought you came for."],
+    [N,"Nothing comes out. The words are right there. They just aren’t yours."],
+    [Y,"I can’t. I know every word, and I can’t."],
+    [V,"No. You’re from outside the song, {name}. That’s what let you change it. It’s also why it can’t be your voice. A world has to be sung by the people who live in it."],
+    [V,"I wrote this song, and I can’t sing it either. So I’ll do what every composer does in the end. I’ll give it to the children."],
+    [N,"Footsteps on the Way behind you. Five sets."],
+    {who:null,t:()=>{const c=stCh('a5_lottery');return c===0?"Conor comes first, his battered fiddle under one arm and the hand of cards his father dealt him on the departures bench still in the other.":c===1||c===2?"Conor comes first, his battered fiddle under one arm and a boarding pass for the Cantor still in the other. He looks about twelve, and about a thousand.":"Conor comes first, his battered fiddle under his arm, looking around as if he’s walked into a dream he’s had before."}},
+    [N,"Then Carter, drumming his fingers on his own chest. Josie at a run, a page of lyrics crumpled in her fist. Emma with her three-stringed lute, and Kaia last, tuning her violin as she walks."],
+    [SK.KAIA,"We were at the Quiet Window. Then we were on a road, and Dad was humming. …This is his tune, isn’t it? This is where it goes."],
+    [SK.CONOR,"Every time I meet you, I promise you a song. I never finish it. It keeps turning into this one."],
+    [SK.CARTER,"Statue on a mountain, nose rubbed thin. I’ve had that first line forever. Never could find the second."],
+    [SK.EMMA,"I said we’d put you in a song. A dance one. I didn’t know it was already written."],
+    [SK.JOSIE,"I brought the chorus. It needed a happy ending. I think this is it."],
+    [V,"Every song they ever promised you was this one. I wrote it. They’ll sing it. You made it worth singing."],
+    [V,"This is Sonata’s voice, {name}. Not mine, and not yours. Theirs. Listen."],
+    {who:null,t:"Conor, Carter, Josie, Emma and Kaia sing the First Verse.",song:'final-verse'},
+    [N,"Five voices, one tune: the one the Sigil makes when you draw it, the one a man has hummed in his sleep for forty years. It was never meant for one voice."],
+    [N,"Some of it is about you. Some of it is laughing at you. All of it is fond."],
     [N,"Below you the valley answers, all of it at once: the grass sea, the trenches, the jade terraces, the Tower, the quiet dark. Every age, every note, in order. One melody."],
-    [V,"There it is. Thank you."],
-    [N,"Far away, in a cabin beside a window full of stars, a man stops humming, because for the first time in his life he knows how the song ends."],
+    [V,"There it is. Thank you. All six of you."],
+    [N,"Far away, in a cabin beside a window full of stars, a man stops humming, because his daughters are singing his tune, and for the first time in his life he knows how it ends."],
     [N,"And everything the crossings took comes back to you at once."],
     [N,"The name of your street. Dodgeball until the streetlights came on, and every prank you ever pulled or fell for. A friend’s frozen hand out a car window, and exactly why it was the funniest thing that ever happened. The blue of Earth’s sky."],
     [N,"Your mother’s voice, saying your name like a question."],
     [V,"I kept them safe for you. Nothing is lost. Not one note. Not even you."],
+    [SK.JOSIE,"Told you. It needed a happy ending."],
     [Y,"So what happens to me now?"],
     [V,"Whatever you like. You’re the only one in this whole song who ever got to choose where to stand. You still are."],
     [N,"Ascension. The end of the First Verse."]],
@@ -6484,7 +6504,7 @@ function openStake(){const t=ST().table;if(!t)return;DUELQ={s:'stake',stake:t.k,
   const note=`<p class="small stakenote">🎲 Stake: <b>💎${stakeGems(k)}</b>. Beat ${esc(kname(k))}’s three and ${esc(kname(k))} plays for you from now on, the living person, not an echo. Lose, flee or draw and the gems are gone, and so is ${esc(kname(k))}, until the next time the table fills.</p>`;
   return h.slice(0,i+5)+note+h.slice(i+5)}}
 {const base=startDuel;startDuel=function(){if(!(DUELQ&&DUELQ.stake))return base();const g=stakeGems(DUELQ.stake),d=DS();
-  if(!d.team.map(getMon).filter(Boolean).length)return toast('Pick at least one monster.');if(S.energy<DUEL_COST)return openEnergy();
+  if(!d.team.map(getMon).filter(Boolean).length)return toast('Pick at least one echo.');if(S.energy<DUEL_COST)return openEnergy();
   if(S.gems<g&&!S.infGems)return toast(`The stake is 💎${g}.`);if(!S.infGems)S.gems-=g;base();if(D)D.stakePaid=g}}
 {const base=duelOver;duelOver=function(){if(!(D&&D.info&&D.info.stake))return base();B.over=true;D.phase='over';
   const k=D.info.stake,won=D.wins.a>D.wins.e,st=ST();st.table=null;D.won=won;D.lost=!won;D.offer=null;const lines=[];
@@ -9410,11 +9430,11 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
 {const base=effText;effText=function(e,onEnemy){const c=e.ch&&e.ch<100?e.ch+'% chance to ':'';
   switch(e.t){
    case 'steal':return `${c}steal ${e.val>1?e.val+' beneficial effects':'a beneficial effect'} for itself`;
-   case 'atbSteal':return `${c}drain ${e.val}% of its Attack Bar into this monster’s`;
+   case 'atbSteal':return `${c}drain ${e.val}% of its Attack Bar into this echo’s`;
    case 'demi':return `Demi: cut its HP by ${e.val===25?'a quarter':e.val+'%'} of what it has left (bosses: a fifth as much)`;
    case 'reflect':return `Reflect for ${e.turns} turn${e.turns>1?'s':''} (${e.val}% of each hit taken goes back to the attacker)`;
-   case 'threat':return `Threat for ${e.turns} turn${e.turns>1?'s':''} (the next enemy to act must attack this monster with its first skill)`;
-   case 'defend':return `Defend the ${e.n>1?e.n+' allies':'ally'} with the lowest HP for ${e.turns} turns (this monster takes ${e.n>1?'their':'that ally’s'} hits at half damage and strikes back with its first skill)`}
+   case 'threat':return `Threat for ${e.turns} turn${e.turns>1?'s':''} (the next enemy to act must attack this echo with its first skill)`;
+   case 'defend':return `Defend the ${e.n>1?e.n+' allies':'ally'} with the lowest HP for ${e.turns} turns (this echo takes ${e.n>1?'their':'that ally’s'} hits at half damage and strikes back with its first skill)`}
   return base(e,onEnemy)}}
 {const base=descSkill;descSkill=function(s){if(!s)return '';let t;
   if(s.scale==='spd'&&s.mult){t=base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by SPD/100: the faster it is, the harder it hits)')}else t=base(s);
@@ -9876,9 +9896,9 @@ function loPieces(lo){return lo.gl.map(id=>id&&gById(id)).map(g=>g||null)}
 function loBar(uid){const n=LOS().length;
   return `<div class="row lobar" style="gap:6px;margin:8px 0 2px;flex-wrap:wrap"><button class="btn sm" onclick="loSave(${uid})">💾 Save loadout</button><button class="btn sm" ${n?'':'disabled'} onclick="openLoadouts(${uid})">📂 Wear loadout${n?' ('+n+')':''}</button><button class="btn sm" onclick="openGearSwap(${uid})">⇄ Swap gear with…</button></div>`}
 {const base=monDetail;monDetail=function(uid){const h=base(uid);const i=h.indexOf('<div class="sets">');return i<0?h:h.slice(0,i)+loBar(uid)+h.slice(i)}}
-function loSave(uid){const m=getMon(uid);if(!m)return;if(!m.gl.some(Boolean))return toast('This monster wears no gear to save.');
+function loSave(uid){const m=getMon(uid);if(!m)return;if(!m.gl.some(Boolean))return toast('This echo wears no gear to save.');
   if(LOS().length>=LO_MAX)return toast(`You can keep ${LO_MAX} presets. Delete one first (📂 Wear loadout).`);
-  const def=`${monName(m)}’s set`;openModal(()=>`<h3>💾 Save loadout</h3><p class="muted small">Saves the six pieces ${esc(monName(m))} wears, with their glyphs, as a preset you can put on any monster.</p>
+  const def=`${monName(m)}’s set`;openModal(()=>`<h3>💾 Save loadout</h3><p class="muted small">Saves the six pieces ${esc(monName(m))} wears, with their glyphs, as a preset you can put on any echo.</p>
    <div class="mqf"><label class="mql">Name</label><input class="tin" id="loName" maxlength="28" value="${esc(def)}" aria-label="Preset name"></div>
    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn gold" onclick="loSaveGo(${uid})">Save</button></div>`)}
 function loSaveGo(uid){const m=getMon(uid);if(!m)return;const el=document.getElementById('loName');const name=((el&&el.value)||'').trim().slice(0,28)||`${monName(m)}’s set`;
@@ -9886,7 +9906,7 @@ function loSaveGo(uid){const m=getMon(uid);if(!m)return;const el=document.getEle
 /* what wearing a preset would take from other monsters */
 function loTakes(lo,uid){const out=[];loPieces(lo).forEach((g,i)=>{if(g&&g.eq&&g.eq!==uid){const o=getMon(g.eq);if(o)out.push({slot:i+1,who:monName(o)})}});return out}
 function openLoadouts(uid){ui.loArm=null;openModal(()=>loView(uid))}
-function loView(uid){const m=getMon(uid);if(!m)return '<p>This monster is gone.</p>';
+function loView(uid){const m=getMon(uid);if(!m)return '<p>This echo is gone.</p>';
   const rows=LOS().map(lo=>{const ps=loPieces(lo),have=ps.filter(Boolean).length,takes=loTakes(lo,uid),armed=ui.loArm===lo.id;
     const sets={};ps.forEach(g=>{if(g)sets[g.set]=(sets[g.set]||0)+1});
     const setTxt=Object.entries(sets).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${SETS[k].i}${n}`).join(' ');
@@ -9894,8 +9914,8 @@ function loView(uid){const m=getMon(uid);if(!m)return '<p>This monster is gone.<
       <div class="muted small">${have}/6 pieces · ${setTxt||'no sets'}${have<lo.gl.filter(Boolean).length?' · some pieces were sold':''}</div>
       ${takes.length?`<div class="small" style="color:#f0b46a">${armed?'Tap again to take: ':'Takes from: '}${takes.map(t=>`Slot ${t.slot} from ${esc(t.who)}`).join(', ')}</div>`:''}</div>
       <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm danger" onclick="loDel(${lo.id},${uid})" aria-label="Delete preset">✕</button><button class="btn sm gold" ${have?'':'disabled'} onclick="loWear(${lo.id},${uid})">${armed?'Confirm':'Wear'}</button></div></div></div>`}).join('');
-  return `<h3>📂 Wear a loadout · ${esc(monName(m))}</h3><p class="muted small" style="margin-top:-4px">Pieces worn by other monsters move over. Slots a preset leaves empty keep what ${esc(monName(m))} wears now.</p>
-   ${rows||'<p class="muted">No presets yet. Use 💾 Save loadout on a monster that wears the gear you want.</p>'}
+  return `<h3>📂 Wear a loadout · ${esc(monName(m))}</h3><p class="muted small" style="margin-top:-4px">Pieces worn by other echoes move over. Slots a preset leaves empty keep what ${esc(monName(m))} wears now.</p>
+   ${rows||'<p class="muted">No presets yet. Use 💾 Save loadout on an echo that wears the gear you want.</p>'}
    <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" onclick="closeModal()">Close</button></div>`}
 function loWear(id,uid){const lo=LOS().find(x=>x.id===id),m=getMon(uid);if(!lo||!m)return;
   if(loTakes(lo,uid).length&&ui.loArm!==id){ui.loArm=id;return drawModal()}
@@ -9907,8 +9927,8 @@ function loDel(id,uid){LOS().splice(LOS().findIndex(x=>x.id===id),1);persist();d
 /* swap all six pieces between two monsters */
 function openGearSwap(uid){openModal(()=>{const m=getMon(uid);if(!m)return '';
   const list=S.mons.filter(x=>x.uid!==uid&&x.gl.some(Boolean)).sort((a,b)=>power(b)-power(a));
-  return `<h3>⇄ Swap gear · ${esc(monName(m))}</h3><p class="muted small" style="margin-top:-4px">Both monsters trade all six pieces, glyphs included. Only monsters wearing gear are listed.</p>
-   <div class="mgrid">${list.slice(0,ui.swapLim||24).map(x=>mcard(x,{click:`gearSwap(${uid},${x.uid})`})).join('')||'<p class="muted">No other monster wears gear.</p>'}</div>
+  return `<h3>⇄ Swap gear · ${esc(monName(m))}</h3><p class="muted small" style="margin-top:-4px">Both echoes trade all six pieces, glyphs included. Only echoes wearing gear are listed.</p>
+   <div class="mgrid">${list.slice(0,ui.swapLim||24).map(x=>mcard(x,{click:`gearSwap(${uid},${x.uid})`})).join('')||'<p class="muted">No other echo wears gear.</p>'}</div>
    ${list.length>(ui.swapLim||24)?`<button class="btn sm" onclick="ui.swapLim=(ui.swapLim||24)+24;drawModal()">Show more</button>`:''}
    <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" onclick="closeModal()">Close</button></div>`})}
 function gearSwap(a,b){const A=getMon(a),Bm=getMon(b);if(!A||!Bm)return;const ga=A.gl.slice(),gb=Bm.gl.slice();
@@ -10149,9 +10169,9 @@ function sgAbandon(btn){if(!btn.dataset.arm){btn.dataset.arm=1;btn.textContent='
 function sgResultView(c){const r=c.result||{};
   return `<h3>⚔️ ${r.cit?'Victory':'The siege is over'} · ${SG_LV[c.lv].n}</h3>
    <p>${r.tier?`<b>${r.icon} ${r.tier}</b>`:'No reward tier reached.'} · ${r.pts} points</p>
-   <p class="small">Citadel ${r.cit?'taken':'not taken'} · ${r.held} places held · ${r.spare} day${r.spare===1?'':'s'} to spare · ${r.fallen} monster${r.fallen===1?'':'s'} lost</p>
+   <p class="small">Citadel ${r.cit?'taken':'not taken'} · ${r.held} places held · ${r.spare} day${r.spare===1?'':'s'} to spare · ${r.fallen} echo${r.fallen===1?'':'es'} lost</p>
    ${r.lines&&r.lines.length?`<p class="small">${r.lines.join(' · ')}</p>`:''}
-   <p class="muted small">Tiers: 🥉 Bronze 60 · 🥈 Silver 120 (Citadel needed) · 🥇 Gold 170 · ♪ Resonant 220. Points: Citadel 100, each place 10, each day to spare 30, each monster lost −8.</p>
+   <p class="muted small">Tiers: 🥉 Bronze 60 · 🥈 Silver 120 (Citadel needed) · 🥇 Gold 170 · ♪ Resonant 220. Points: Citadel 100, each place 10, each day to spare 30, each echo lost −8.</p>
    <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" onclick="closeModal()">Close</button><button class="btn gold" onclick="ui.sgNew=1;ui.sgPick=null;drawModal()">New campaign</button></div>`}
 /* choose a siege level and form the war-bands */
 function sgSetupView(){const G=SG(),maxLv=Math.min(SG_LV.length-1,G.best||0);ui.sgLv=Math.min(ui.sgLv==null?maxLv:ui.sgLv,maxLv);
@@ -10159,7 +10179,7 @@ function sgSetupView(){const G=SG(),maxLv=Math.min(SG_LV.length-1,G.best||0);ui.
   const list=S.mons.filter(m=>!isFod(m)).sort((a,b)=>power(b)-power(a)).slice(0,ui.sgLim||40);
   return `<h3>⚔️ New siege campaign</h3>
    <div class="mqf"><span class="mql">Siege level</span><div class="row">${SG_LV.map((L,i)=>`<button class="chip ${ui.sgLv===i?'on':''}" ${i>maxLv?'disabled':''} onclick="ui.sgLv=${i};drawModal()">${L.n}${i>maxLv?' 🔒':''}</button>`).join('')}</div></div>
-   <p class="muted small" style="margin:4px 0">Form up to ${SG_BANDS} war-bands of ${SG_BAND_N}. A monster can serve in only one band. Clear a level's Citadel to unlock the next.</p>
+   <p class="muted small" style="margin:4px 0">Form up to ${SG_BANDS} war-bands of ${SG_BAND_N}. An echo can serve in only one band. Clear a level's Citadel to unlock the next.</p>
    <div class="row" style="gap:6px;flex-wrap:wrap">${ui.sgPick.map((p,i)=>`<button class="chip ${ui.sgCur===i?'on':''}" onclick="ui.sgCur=${i};drawModal()">Band ${i+1} · ${p.length}/${SG_BAND_N}</button>`).join('')}</div>
    <div class="mgrid" style="margin-top:8px">${list.map(m=>{const inB=ui.sgPick.findIndex(p=>p.includes(m.uid));return mcard(m,{click:`sgPickMon(${m.uid})`,tag:inB>=0?'BAND '+(inB+1):''})}).join('')}</div>
    ${S.mons.filter(m=>!isFod(m)).length>(ui.sgLim||40)?`<button class="btn sm" onclick="ui.sgLim=(ui.sgLim||40)+40;drawModal()">Show more</button>`:''}
@@ -10231,7 +10251,7 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
  html body .swpanel h4{color:#f2c46a}`;document.body.appendChild(st)}
 /* ---- 86_final_verse.js ---- */
 /* ============ The Final Verse (2026-12-01) ============
-   The song that plays when Zach sings the First Verse at the Font: the user's own track, "full mix mashup B"
+   The song that plays when Conor, Carter, Josie, Emma and Kaia sing the First Verse at the Font (the Voice’s song, sung through Sonata’s children; Zach can’t sing it, being from outside): the user's own track, "full mix mashup B"
    (~/Claude/Projects/Zach Diss Track/full-song/full-mix_mashup-B.wav, encoded to phone/music/final-verse.m4a).
    A story line with song:'final-verse' starts it (always from a tap, so iPhone allows it); skipping past that line starts it too.
    While it plays the area music steps aside (MUSET reports music off, without touching the saved setting), and it
@@ -10254,7 +10274,7 @@ document.addEventListener('visibilitychange',()=>{const el=FINALE.el;if(!el||!FI
 {const base=sceneSkip;sceneSkip=function(){if(SC&&!SC._song&&SC.lines.some((L,i)=>i>=SC.i&&L&&L.song)){SC._song=1;finalePlay()}return base.apply(this,arguments)}}
 /* the Story tab offers the song again once the First Verse has been sung */
 {const base=viewStory;viewStory=function(){const h=base();const a=STORY.find(x=>x.id==='a5'),c=a&&a.chapters.find(x=>x.id==='verse');
-  if(!c||!chDone(a,c))return h;const btn=`<button class="card snextc finc" onclick="${FINALE.on?'finaleStop()':'finalePlay()'};refresh()"><span class="di">♪</span><div><b>${FINALE.on?'Stop':'Hear'} The Final Verse</b><div class="muted small">The song Zach sang at the Font</div></div></button>`;
+  if(!c||!chDone(a,c))return h;const btn=`<button class="card snextc finc" onclick="${FINALE.on?'finaleStop()':'finalePlay()'};refresh()"><span class="di">♪</span><div><b>${FINALE.on?'Stop':'Hear'} The Final Verse</b><div class="muted small">The Voice’s song, sung at the Font by Conor, Carter, Josie, Emma and Kaia</div></div></button>`;
   const i=h.indexOf('<section class="sact');return i<0?h+btn:h.slice(0,i)+btn+h.slice(i)}}
 {const st=document.createElement('style');st.textContent=`#finbar{position:fixed;z-index:70;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 42px);display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:999px;background:#120f1ce8;border:1px solid #f2c46a88;box-shadow:0 6px 20px #000a;color:#ffe7b0;font-size:13px;white-space:nowrap}
 #finbar .btn{padding:3px 9px}.finc .di{color:var(--gold)}`;document.head.appendChild(st)}
@@ -10272,7 +10292,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='bbc7452d87',OFF_N=134;
+const OFF_VER='df3a3ed29f',OFF_N=134;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
