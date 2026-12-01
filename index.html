@@ -5651,7 +5651,7 @@ STORY.push({id:'a2',n:'Act II: The War That Would Not Die',short:'Act II',age:'T
     [V,"That’s about right. Your echoes came through with you. They always will; they’re notes, and notes don’t drown."],
     crossedLine(1,(n,c)=>`${n} came too. At the end, with the light coming up, they chose to. To the people left behind, ${n} walked into the Mirror with you and never came out. The clans will tell that story for a very long time.`),
     [V,"Now the cost. I told you every crossing takes something small from the life you came from."],
-    [N,"You reach for the street you grew up on. The bus stop. The corner store. The cracked hoop over the neighbor’s garage. It’s all still there in your head. The street’s name isn’t."],
+    [N,"You reach for the street you grew up on. The bus stop. The corner store. Dodgeball in the street until the streetlights came on. The pranks you pulled on your friends, and the worse ones they pulled on you. It’s all still there in your head. The street’s name isn’t."],
     [Y,"…What was it called? I walked down it every day for eighteen years."],
     [V,"I’m sorry. It isn’t gone. Nothing is gone. I’m only holding it for you."],
     [V,"Three thousand years have passed in the valley. Here is what your first life left behind."],
@@ -6019,8 +6019,8 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
     [V,"That isn’t a problem. That’s the reason I picked you."],
     crossedLine(3,(n,c)=>`${n} crossed with you. On the Summit, the disciples say they ascended. In the clan camps, they say they froze. Both stories get told at weddings.`),
     [V,"And the cost."],
-    [N,"You remember laughing so hard in the back of a car at two in the morning that you couldn’t breathe. Your friends were crying. Someone had to pull over."],
-    [N,"You can’t remember what was funny. Not that night, not any night. Every inside joke you ever had is gone. Only the laughing is left, like the outline of a missing tooth."],
+    [N,"You remember a car on a freezing winter night, and a friend who stuck a hand out the window on a dare and couldn’t bend the fingers afterward. You remember laughing so hard you couldn’t breathe. Everyone was crying. Someone had to pull over."],
+    [N,"You can’t remember why it was so funny. Not that night, not any night. Every inside joke you ever had is gone. Only the laughing is left, like the outline of a missing tooth."],
     [Y,"That’s a cruel one."],
     [V,"I know. I’m sorry. Hold on to the outline. This next age is going to need it."],
     [V,"A thousand years since the line held on the Summit. Six thousand since the grass. Here is what your third life became."],
@@ -6202,10 +6202,10 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
    reward:{gems:200,sig:['mythic',1]}}]});
 /* ---- 35_story_act5.js ---- */
 /* ---- Act V: the Age of Stars. Fragment of Family (the Abyss), then the First Verse at the Font ---- */
-STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of Stars',bg:'px_moon',frag:'abyss',
+STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of Stars',bg:'st_halo',frag:'abyss',
  goal:"The surface is dead and the last people are leaving. At the bottom of the abyss, something has been alone since before the clans had names. Go down, close the oldest wound, then walk the Way to the Font and sing what the song never had words for.",
  chapters:[
-  {id:'between',t:'Between the Pages',between:1,opt:1,bg:'moon',
+  {id:'between',t:'Between the Pages',between:1,opt:1,bg:'st_ring',
    pre:[[N,"Dark. The humming is louder this time, and closer, as if whoever is humming has leaned in."],
     [V,"The last crossing, {name}. One more life."],
     [Y,"Can I ask you something? Who are you?"],
@@ -6235,7 +6235,7 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [N,"In the ring’s oldest district there’s a museum. In the museum there’s a stone nose, rubbed smooth. The label says: origin unknown, possibly a lucky charm."]],
    reward:{gems:60,sig:['common',5]}},
 
-  {id:'window',t:'The Quiet Window',kin:1,bg:'px_moon',
+  {id:'window',t:'The Quiet Window',kin:1,bg:'st_window',
    pre:[[N,"Beside the Quiet Window on the Halo Ring, a man watches the dead world below the way other men watch a fire."],
     [SK.GUY,"There’s a valley down there. Was. I dream about it. Grass to my shoulders. A whole sea of it."],
     [Y,"I’ve walked in it."],
@@ -6246,7 +6246,7 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [SK.GUY,"The ships leave soon. Everyone’s going. Except there’s something down in the abyss that keeps calling. It sounds like… family. Like someone at the dinner table you forgot to set a place for."],
     [SK.GUY,"Somebody should go down there. Not me. I think it has to be someone from outside."]],
    reward:{gems:150,sig:['prismatic',1]}},
-  {id:'gardens',t:'The Last Gardens',kin:1,bg:'lotusboat',
+  {id:'gardens',t:'The Last Gardens',kin:1,bg:'st_gardens',
    pre:[[N,"The Hydro Gardens of the generation ship Cantor, overgrown on purpose. The gardeners leave the wildest tier alone."],
     [SK.ALEX,"You’ve hardly aged. I have aged a great deal. Elves remember everything. I remember a terrace, and some cranes."],
     [SK.CARTER,"Ma’s been saying the abyss sounds like a lullaby."],
@@ -6257,7 +6257,7 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
    post:[[SK.ALEX,"Thank you. Take this, for the dark down there."],
     [SK.JOSIE,"And come back! I’m writing the chorus about you. It needs a happy ending."]],
    reward:{gems:200,sig:['prismatic',1]}},
-  {id:'lottery',t:'The Second Lottery',opt:1,kin:1,bg:'px_moon',
+  {id:'lottery',t:'The Second Lottery',opt:1,kin:1,bg:'st_lottery',
    pre:[[N,"Deck Nine of the Halo Ring: the lottery hall. The second lottery was drawn this morning. Two hundred seats on the Cantor, the last ship. Twelve thousand names."],
     [N,"You’d know that laugh in any age. Chi is sitting at a card table by the departures board. He isn’t laughing now."],
     [SK.CHI,"Statue! …No. You don’t know me, this time. Funny. I feel like you should."],
@@ -6293,7 +6293,7 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
       [SK.KATE,"I’ve got her. I’ve got her, Marisol. I swear on everything I have."],
       [N,"Marisol and her older girl stay on Deck Nine and watch the ship go. Chi doesn’t look back. He can’t."]]}]}],
    reward:{gems:200,sig:['prismatic',1]}},
-  {id:'descent',t:'Into the Abyss',bg:'px_rift',
+  {id:'descent',t:'Into the Abyss',bg:'st_abyss',
    pre:[[N,"You go down alone. A shuttle from the Halo Ring leaves you on the last ledge above the abyss."],
     [N,"The dark below is not silent. It’s humming."],
     [SK.VESHKA,"Little Outsider. I have been at the bottom of this hole for seventeen thousand years, humming the Dissonance back into tune. It is very tiring."],
@@ -6301,7 +6301,7 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [SK.VESHKA,"Thirty floors down. Every floor is a fixed note: no faster, no slower. Come down when you are strong enough, and not before."],
     [N,"The Abyss is open. Clear floor 30 to earn the Fragment of Family."]],
    reward:{gems:150}},
-  {id:'frag',t:'The Fragment of Family',frag:'abyss',bg:'lotusboat',
+  {id:'frag',t:'The Fragment of Family',frag:'abyss',bg:'st_table',
    pre:[[N,"Floor thirty. The bottom of the oldest wound in the valley."],
     [N,"There’s nothing here but a small pool of light, and around it, impossibly, a long table. Set for everyone."],
     [N,"A seat for Sabra, and Wren, and Torva. For Halloway and Bel and the angel who doubted. For Hua Lian and Ilka, and a gambler and his wife."],
@@ -6318,7 +6318,7 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [SK.VESHKA,"…There. Do you hear it? The hum is quiet. The wound is closed."],
     [V,"All five. Come to the Font. Walk the Way."]],
    reward:{gems:300,sig:['mythic',2]}},
-  {id:'verse',t:'The First Verse',bg:'lake',req:()=>(S.wayWins||0)>0,reqTxt:'Walk The Way all the way to the Font once',
+  {id:'verse',t:'The First Verse',bg:'st_font',req:()=>(S.wayWins||0)>0,reqTxt:'Walk The Way all the way to the Font once',
    pre:[[N,"The Way runs white and dusty toward the head of the valley, through grass to your shoulders. It shouldn’t be here. The valley is gone. But the road remembers it, and so do you."],
     [N,"At the end of the road stands the Font of the First Verse: a pearl-white dome under a stone arch, the one place in Sonata that has never changed."],
     [V,"You came."],
@@ -6335,12 +6335,12 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [V,"Set the Fragments in the Font, {name}. Then sing."],
     [N,"You set them down, one by one. The Font fills with light."],
     [N,"You don’t know the words. Then you do: the words the song never had."],
-    [N,"You sing the First Verse."],
+    {who:null,t:"You sing the First Verse.",song:'final-verse'},
     [N,"Below you the valley answers, all of it at once: the grass sea, the trenches, the jade terraces, the Tower, the quiet dark. Every age, every note, in order. One melody."],
     [V,"There it is. Thank you."],
     [N,"Far away, in a cabin beside a window full of stars, a man stops humming, because for the first time in his life he knows how the song ends."],
     [N,"And everything the crossings took comes back to you at once."],
-    [N,"The name of your street. The cracked hoop over the neighbor’s garage. A joke in the back of a car at two in the morning, and why it was funny. The blue of Earth’s sky."],
+    [N,"The name of your street. Dodgeball until the streetlights came on, and every prank you ever pulled or fell for. A friend’s frozen hand out a car window, and exactly why it was the funniest thing that ever happened. The blue of Earth’s sky."],
     [N,"Your mother’s voice, saying your name like a question."],
     [V,"I kept them safe for you. Nothing is lost. Not one note. Not even you."],
     [Y,"So what happens to me now?"],
@@ -10229,6 +10229,35 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
 {const st=document.createElement('style');st.textContent=`html body .mcard.sw{box-shadow:0 0 0 2px #f2c46a,0 0 14px #f2c46a88}
  html body .swt{display:inline-block;font-size:11px;font-weight:800;color:#1b140e;background:linear-gradient(90deg,#f2c46a,#ffe7a8);border-radius:8px;padding:1px 6px;margin-right:6px;vertical-align:middle}
  html body .swpanel h4{color:#f2c46a}`;document.body.appendChild(st)}
+/* ---- 86_final_verse.js ---- */
+/* ============ The Final Verse (2026-12-01) ============
+   The song that plays when Zach sings the First Verse at the Font: the user's own track, "full mix mashup B"
+   (~/Claude/Projects/Zach Diss Track/full-song/full-mix_mashup-B.wav, encoded to phone/music/final-verse.m4a).
+   A story line with song:'final-verse' starts it (always from a tap, so iPhone allows it); skipping past that line starts it too.
+   While it plays the area music steps aside (MUSET reports music off, without touching the saved setting), and it
+   plays to the end unless stopped from the little bar. The Story tab can play it again once the story is finished.
+   It will later become a music video; for now it's the audio file. The claude.ai artifact can't load music files (blob: pages). */
+const FINALE={el:null,on:false,name:'The Final Verse'};
+{const base=MUSET;MUSET=function(){const m=base();if(!FINALE.on||!m)return m;const o=Object.create(m);o.music=false;return o}}
+function finaleBar(){let b=document.getElementById('finbar');if(!FINALE.on){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='finbar';document.body.appendChild(b)}
+  b.innerHTML=`<span>♪ ${esc(FINALE.name)}</span><button class="btn sm" onclick="finaleStop()" aria-label="Stop the song">■ Stop</button>`}
+function finalePlay(){if(location.protocol==='blob:'){toast('♪ The Final Verse plays in the phone and Mac apps.');return}
+  const st=S&&S.settings;if(st&&st.music===false){toast('♪ Music is off in ⚙ Settings, so The Final Verse stays quiet.');return}
+  let el=FINALE.el;if(!el){el=FINALE.el=new Audio();el.preload='auto';el.setAttribute('playsinline','');el.onended=()=>finaleStop()}
+  el.src='music/final-verse.m4a';try{el.volume=Math.max(.05,((st&&st.musicVol)??55)/100)}catch(e){}
+  FINALE.on=true;try{MUSIC.sync()}catch(e){}finaleBar();toast('♪ The Final Verse');
+  const p=el.play();if(p)p.catch(()=>{FINALE.on=false;finaleBar();try{MUSIC.sync()}catch(e){}})}
+function finaleStop(){FINALE.on=false;if(FINALE.el){FINALE.el.pause();FINALE.el.onended=null;FINALE.el.removeAttribute('src');FINALE.el.load();FINALE.el.onended=()=>finaleStop()}finaleBar();try{MUSIC.sync()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{const el=FINALE.el;if(!el||!FINALE.on)return;if(document.hidden)el.pause();else el.play().catch(()=>{})});
+{const base=drawScene;drawScene=function(){base.apply(this,arguments);const L=SC&&SC.lines[SC.i];if(L&&L.song&&!SC._song){SC._song=1;finalePlay()}}}
+{const base=sceneSkip;sceneSkip=function(){if(SC&&!SC._song&&SC.lines.some((L,i)=>i>=SC.i&&L&&L.song)){SC._song=1;finalePlay()}return base.apply(this,arguments)}}
+/* the Story tab offers the song again once the First Verse has been sung */
+{const base=viewStory;viewStory=function(){const h=base();const a=STORY.find(x=>x.id==='a5'),c=a&&a.chapters.find(x=>x.id==='verse');
+  if(!c||!chDone(a,c))return h;const btn=`<button class="card snextc finc" onclick="${FINALE.on?'finaleStop()':'finalePlay()'};refresh()"><span class="di">♪</span><div><b>${FINALE.on?'Stop':'Hear'} The Final Verse</b><div class="muted small">The song Zach sang at the Font</div></div></button>`;
+  const i=h.indexOf('<section class="sact');return i<0?h+btn:h.slice(0,i)+btn+h.slice(i)}}
+{const st=document.createElement('style');st.textContent=`#finbar{position:fixed;z-index:70;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 42px);display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:999px;background:#120f1ce8;border:1px solid #f2c46a88;box-shadow:0 6px 20px #000a;color:#ffe7b0;font-size:13px;white-space:nowrap}
+#finbar .btn{padding:3px 9px}.finc .di{color:var(--gold)}`;document.head.appendChild(st)}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -10243,7 +10272,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='88f439731b',OFF_N=125;
+const OFF_VER='bbc7452d87',OFF_N=134;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
