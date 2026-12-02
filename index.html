@@ -10353,7 +10353,9 @@ document.addEventListener('visibilitychange',()=>{const el=FINALE.el;if(!el||!FI
      <div class="sets">${sets}</div>
      <div class="row lobar"><button class="btn sm" onclick="loSave(${uid})">💾 Save loadout</button><button class="btn sm" ${n?'':'disabled'} onclick="openLoadouts(${uid})">📂 Wear loadout${n?' ('+n+')':''}</button></div></div>
     <div class="msec">${sh('Glyphs')}${gly}</div>`}
-  return `<div class="mpage">${head}${tabs}<div class="mbody">${body}</div>${mPop(m)}</div>`}
+  ui.mcur=uid;const nl=mNavList(uid),ni=nl.indexOf(uid);
+  const nav=nl.length>1?`<div class="mnav"><button class="iconbtn" onclick="mNav(-1)" aria-label="Previous echo">‹</button><span class="mnavn">${ni+1} / ${nl.length}</span><button class="iconbtn" onclick="mNav(1)" aria-label="Next echo">›</button></div>`:'';
+  return `<div class="mpage">${nav}${head}${tabs}<div class="mbody">${body}</div>${mPop(m)}</div>`}
 }
 openMon=function(uid){ui.mslot=null;ui.mtab='stats';ui.mpop=null;openModal(()=>monDetail(uid))};
 function mGear(uid,sl){ui.mpop={k:'gear',sl};drawModal()}
@@ -10438,8 +10440,11 @@ manageView=function(){const m=getMon(MG.uid);if(!m)return '<p>This echo is gone.
 html body .mgearb{position:absolute;top:12px;right:50px;z-index:20;width:30px;height:30px;font-size:15px;line-height:1;color:var(--fg)}
 html body .mgearb.lk{border-color:var(--gold);box-shadow:0 0 8px -3px var(--gold)}
 html body .mgearb .mglk{position:absolute;right:-6px;bottom:-5px;font-size:11px;line-height:1;background:none;padding:0}
-html body .mpage .mdname{padding-right:66px}
-@media (max-width:560px){html body .mtab{font-size:12.5px}html body .mpage{padding-top:30px}html body .mpage .mdname{padding-right:0}}
+html body .mpage{padding-top:32px}
+@media (max-width:560px){html body .mtab{font-size:12.5px}}
+html body .mnav{position:absolute;top:12px;left:14px;z-index:20;display:flex;align-items:center;gap:6px}
+html body .mnav .iconbtn{width:30px;height:30px;font-size:20px;line-height:1;padding-bottom:3px;color:var(--gold)}
+html body .mnavn{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
 html body .mdl{display:flex;flex-direction:column;gap:8px;min-width:0}
 html body .mdl>.mcard{width:100%}
 html body .mdh:has(.mdl .mcard.hasvw){grid-template-columns:250px minmax(0,1fr);padding-top:44px}
@@ -10507,6 +10512,30 @@ html body .mgbar .row .btn{white-space:nowrap}
 html body .mgbar .row .btn.gold{flex:1.7 0 auto}
 @media (max-width:560px){html body .sx6{width:112px;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr)}html body .sxb{height:34px}}
 `;document.body.appendChild(st)}
+
+/* ---- Previous / next echo (2026-12-02) ----
+   ‹ › at the top of the echo page (or a sideways swipe) steps through the Echoes tab's current order, sort and filter
+   included, and keeps the tab you're on (Skills stays Skills). Hatchlings are skipped. If the open echo isn't in the
+   filtered list, the whole roster in that order is used. It wraps around at the ends. */
+function mNavList(uid){const all=sortedMons(S.mons.filter(m=>!isFod(m)));const f=sortedMons(monFilter(S.mons).filter(m=>!isFod(m)));
+  return (f.some(m=>m.uid===uid)?f:all).map(m=>m.uid)}
+function mNav(d){if(!MS.length||ui.mcur==null)return;const L=mNavList(ui.mcur),i=L.indexOf(ui.mcur);if(L.length<2||i<0)return;
+  const n=L[(i+d+L.length)%L.length];ui.mpop=null;MS[MS.length-1]=()=>monDetail(n);drawModal();
+  const r=document.getElementById('modalRoot');if(r)r.scrollTop=0}
+{let sx=null,sy=0;const root=()=>document.getElementById('modalRoot');
+ document.addEventListener('touchstart',e=>{sx=null;const t=e.target;if(!t.closest||!t.closest('#modalRoot .mpage')||t.closest('.pop,.popbg,.tscroll,.mtabs,input,select,textarea'))return;
+   if(ui.mpop)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+ document.addEventListener('touchend',e=>{if(sx==null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;
+   if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)&&document.querySelector('#modalRoot .mpage'))mNav(dx<0?1:-1)},{passive:true})}
+
+/* ---- The Glory Store as a tab of the Shop (2026-12-02) ----
+   Shop | Glory. The Glory tab shows the same store the Coliseum opens (it still opens there too). */
+{const base=viewShop;viewShop=function(){const tabs=`<nav class="mtabs shtabs" role="tablist"><button class="mtab ${ui.shopTab!=='glory'?'on':''}" onclick="ui.shopTab='shop';render()">🛒 Shop</button><button class="mtab ${ui.shopTab==='glory'?'on':''}" onclick="ui.shopTab='glory';render()">🏅 Glory · ${fmt(GLORY())}</button></nav>`;
+  if(ui.shopTab==='glory')return `<div class="vh"><h2>Shop</h2></div>${tabs}<div class="shglory">${gloryView().replace(/^\s*<h3>[^<]*<\/h3>/,'')}</div>`;
+  const h=base(),i=h.indexOf('</div>');return i<0?tabs+h:h.slice(0,i+6)+tabs+h.slice(i+6)}}
+{const b=buyGlory;buyGlory=function(){const r=b.apply(this,arguments);if(!MS.length)render();return r}}
+{const b=upVan;upVan=function(){const r=b.apply(this,arguments);if(!MS.length)render();return r}}
+{const st=document.createElement('style');st.textContent=`html body .shtabs{grid-template-columns:repeat(2,1fr);margin:4px 0 14px}`;document.body.appendChild(st)}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -10521,7 +10550,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='34a029a5c0',OFF_N=134;
+const OFF_VER='9fc6f1f7c3',OFF_N=134;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
