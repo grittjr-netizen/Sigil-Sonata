@@ -4424,7 +4424,7 @@ function useWisp(uid){const m=getMon(uid),it=items();if(!m||!(it.wisp>0))return;
     let hid=e.isIntersecting?b.bottom-e.intersectionRect.bottom:0;hid=Math.round(Math.max(0,Math.min(220,hid)));
     if(Math.abs(hid-last)>=2){last=hid;document.documentElement.style.setProperty('--hidb',hid+'px')}},{threshold:th}).observe(el)})();
 /* ============ Portals: The Way (daily path run) and The Abyss (endless descent) ============ */
-DUNGEONS.way={name:'The Way',i:'🔵',kind:'way',stages:12,desc:'A daily journey of twelve stops.'};
+DUNGEONS.way={name:'The Way',i:'🔵',kind:'way',stages:12,desc:'A walk through moving cloud to the Font.'};
 DUNGEONS.abyss={name:'The Abyss',i:'🟠',kind:'abyss',stages:9999,desc:'An endless descent.'};
 const dayKey=()=>new Date().toISOString().slice(0,10);
 const runMons=uids=>(uids||[]).map(getMon).filter(Boolean);
@@ -4479,7 +4479,7 @@ const NODE={battle:{i:'⚔️',n:'Battle',d:'A fight. Pays gold.'},elite:{i:'�
   treasure:{i:'💰',n:'Treasure',d:'Gold and gear stones, no fight.'},boss:{i:'👑',n:'Guardian',d:'The final fight. Clear it to finish The Way.'}};
 const BLESS={atk:['⚔️','+15% ATK'],hp:['❤️','+15% max HP'],def:['🛡️','+20% DEF'],spd:['🪽','+8 SPD'],cr:['🎯','+12% Crit Rate'],cd:['💢','+25% Crit Damage'],
   shield:['🔰','Start each fight with a Shield worth 15% HP'],atb:['⏩','Start each fight with 25% Attack Bar'],mend:['💚','Heal 15% HP after each fight'],leech:['🩸','+10% lifesteal']};
-const WAY=()=>{const w=S.way||(S.way={});if(w.day!==dayKey())Object.assign(w,{day:dayKey(),status:'new',team:[],step:0,path:[],opts:null,hp:{},bless:[],blessOffer:null,earned:{}});return w};
+const WAY=()=>{const w=S.way||(S.way={});if(w.v!==2){const paid=w.status==='won'&&w.day===dayKey()?w.day:'';for(const k in w)delete w[k];Object.assign(w,{v:2,status:'new',team:[],step:1,hp:{},bless:[],blessOffer:null,enc:[],done:[],opts:null,side:0,wait:0,fight:null,scene:null,paid})}return w};
 const wayMult=st=>.55+.035*st;
 function wayOpts(st){if(st>=WAY_STEPS)return ['boss'];const w={battle:45,elite:st>=3?15:0,rest:st>=3?15:0,bless:15,treasure:10};const out=new Set();
   if(st===6)out.add('rest');let g=0;while(out.size<3&&g++<50)out.add(wpick(w));return [...out]}
@@ -10536,6 +10536,243 @@ function mNav(d){if(!MS.length||ui.mcur==null)return;const L=mNavList(ui.mcur),i
 {const b=buyGlory;buyGlory=function(){const r=b.apply(this,arguments);if(!MS.length)render();return r}}
 {const b=upVan;upVan=function(){const r=b.apply(this,arguments);if(!MS.length)render();return r}}
 {const st=document.createElement('style');st.textContent=`html body .shtabs{grid-template-columns:repeat(2,1fr);margin:4px 0 14px}`;document.body.appendChild(st)}
+/* ---- 89_the_way.js ---- */
+/* ============ The Way, rebuilt (2026-12-02): moving cloud on the road to the Font ============
+   The people who died because of you linger on the Way.
+   · Those you killed yourself (ST().dead, minus the three below) fight you. Winning settles them for good (S.waySettled).
+   · Those who died because of your choices are resolutions: a short scene and one choice, no fight.
+     WAY_RES: the Horde camp (a1_torque 1/2), Halloway (a2_inquiry 1), Hua Lian's 29 juniors (a3_amnesty 1),
+     Kessa (a4_merchant 0), the meadow's 406 with Ruka (a4_lowground 1), Marisol's family (a5_lottery 1).
+   · More dead, a longer Way: the unsettled, oldest age first, up to WAY_MAX a walk; never fewer than WAY_MIN (strangers fill in).
+   · Every stop offers gaps in the cloud: up to two lingering, plus one side path (rest, blessing, treasure) unless you just
+     took one. Some gaps are veiled. "Wait for the wind" redraws the gaps but makes every later fight on this walk 8% harder.
+   · Fights are fixed targets, not scaled to your team: 60% → 110% of Act V's hardest story fight as you near the Font.
+   · Walk whenever you like. The Font's big prize pays once a day (W.paid), gold after that. S.wayWins opens Act V's last chapter.
+   State: S.way {v:2,status,team,hp,bless,blessOffer,enc:[{t:'kill'|'res'|'nameless',k,age}],done:[enc index],opts,side,wait,fight,scene,paid}.
+   W.scene queues what plays when The Way opens next: {res:i} a resolution, {settle:k} a farewell, {font:1} the arrival. */
+const WAY_MIN=5,WAY_MAX=8,WAY_WAIT=.08;
+const WAY_RES={
+ horde:{age:1,n:'The Horde camp',i:'🏕️',bg:'sun',when:()=>[1,2].includes(stCh('a1_torque'))},
+ halloway:{age:2,n:'Sergeant Halloway',k:SK.HALLOWAY,bg:'px_armor',when:()=>stCh('a2_inquiry')===1&&stDead(SK.HALLOWAY)},
+ juniors:{age:3,n:'The twenty-nine',i:'🥋',bg:'pagoda',when:()=>stCh('a3_amnesty')===1},
+ kessa:{age:4,n:'Boss Kessa',k:SK.KESSA,bg:'px_rift',when:()=>stCh('a4_merchant')===0&&stDead(SK.KESSA)},
+ meadow:{age:4,n:'The four hundred and six',i:'🥁',bg:'px_rift',when:()=>stCh('a4_lowground')===1},
+ marisol:{age:5,n:'Marisol and her daughters',i:'🎟️',bg:'st_lottery',when:()=>stCh('a5_lottery')===1}};
+const WAY_NAMELESS=[[1,'A rider of the Horde'],[2,'A trench soldier'],[3,'A Summit disciple'],[4,'A climber off the Tower'],[5,'A face from the Halo Ring']];
+const WAY_BYE={
+ [SK.VENN]:"You never read what I wrote, did you? Somebody should. …It was about the river. Mostly it was about the river.",
+ [SK.DASKA]:"Better than the first time. Rurik would hate this. Ride well, Outsider.",
+ [SK.URIAH]:"I doubted once, and you were the answer to the doubt. I still don’t know if that was fair. I think I can stop asking.",
+ [SK.GRIEVE]:"Account closed. I’d say no hard feelings, but that isn’t how ledgers work. Balanced, then.",
+ [SK.MOSS]:"Every loan comes due, even mine. Consider this one paid in full.",
+ [SK.NEEDLE]:"Customary. I told you I wouldn’t hold it against you. I don’t. Go on.",
+ [SK.CRIMSON]:"Darling. You came all this way to see me again. I’m flattered. …Go, before I start trying.",
+ [SK.KRELL]:"Ha! Still swinging. Good. Burn bright, statue. Everything burns in the end.",
+ [SK.JIN]:"You made room, and something filled it. Something always does. That isn’t your fault, and it isn’t your excuse.",
+ [SK.SILT]:"Finally hit something. Mark the account settled. No interest. Just this once.",
+ [SK.SAAL]:"I really did think I was protecting them. I still think it, a little. That’s the worst part.",
+ [SK.MERCHANT]:"A fair fight. How unusual. Consider your name… uncircled."};
+const WSET=()=>S.waySettled||(S.waySettled={});
+const wayKey=e=>e.t==='res'?'r_'+e.k:e.k;
+const wayEN=e=>e.t==='kill'?kname(e.k):e.t==='res'?WAY_RES[e.k].n:e.k;
+/* everyone who died because of you, oldest age first */
+function wayDead(){const L=[];
+  for(const r in WAY_RES)if(WAY_RES[r].when())L.push({t:'res',k:r,age:WAY_RES[r].age});
+  for(const k in (ST().dead||{})){if(!CAST[k]||isKin(k))continue;
+    if(k===SK.HALLOWAY&&WAY_RES.halloway.when()||k===SK.KESSA&&WAY_RES.kessa.when()||k===SK.RUKA&&WAY_RES.meadow.when())continue;
+    L.push({t:'kill',k,age:Math.max(1,HOME[k]||1)})}
+  return L.sort((a,b)=>a.age-b.age)}
+function wayPlan(){const open=wayDead().filter(e=>!WSET()[wayKey(e)]).slice(0,WAY_MAX);
+  for(let j=0;open.length<WAY_MIN;j++){const [age,n]=WAY_NAMELESS[j%WAY_NAMELESS.length];open.push({t:'nameless',k:n,age})}
+  return open.sort((a,b)=>a.age-b.age)}
+function wayArt(e){const k=e.t==='kill'?e.k:e.t==='res'?WAY_RES[e.k].k:null;
+  if(k){const [fk,el]=k.split('|');return art(fk,el,'por')}return `<span class="por">${e.t==='res'?WAY_RES[e.k].i:'👤'}</span>`}
+
+/* ---- difficulty: fixed targets measured against Act V ---- */
+let WAY_A5=0;
+const wayA5=()=>WAY_A5||(WAY_A5=Math.max(1,...(STORY.find(a=>a.id==='a5')||STORY[STORY.length-1]).chapters.filter(c=>c.fight).map(chPower)));
+function wayTarget(W){const E=W.enc.length,f=E>1?W.done.length/(E-1):1;return wayA5()*(.6+.5*Math.min(1,f))*(1+WAY_WAIT*W.wait)}
+function wayFoes(W,e){const tgt=wayTarget(W)*(e.t==='nameless'?.85:1);let specs;
+  if(e.t==='kill'){const [fk,el]=e.k.split('|'),n=Math.max(3,FAM[fk].nat),free=f=>!CAST[f.key+'|'+el],g=FAMILIES.filter(f=>f.nat>=n-1&&f.nat<=n&&free(f));
+    specs=[{fam:FAM[fk],el,P:60,boss:true,pvp:{boost:1,aw:true,sl:5}},...[0,1,2].map(()=>({fam:pick(g.length?g:FAMILIES.filter(f=>f.nat>=3&&free(f))),el,P:60,pvp:{boost:1,aw:true,sl:4}}))]}
+  else{const pool=[];FAMILIES.filter(f=>f.nat>=3&&f.nat<=4).forEach(f=>ELEMENTS.forEach(el=>{if(!CAST[f.key+'|'+el])pool.push([f,el])}));
+    specs=[0,1,2,3].map(i=>{const [fam,el]=pick(pool);return {fam,el,P:60,elite:i===0,pvp:{boost:1,aw:true,sl:4}}})}
+  let f=1;for(let i=0;i<4;i++){specs.forEach(sp=>sp.pvp.boost=f);const p=specs.reduce((a,sp)=>a+specPower(sp)*(sp.boss?2.2:sp.elite?1.5:1),0);f=Math.max(.05,f*tgt/Math.max(1,p))}
+  specs.forEach(sp=>sp.pvp.boost=+f.toFixed(3));return specs}
+
+/* ---- the gaps in the cloud ---- */
+function wayGaps(W){const left=W.enc.map((e,i)=>i).filter(i=>!W.done.includes(i));if(!left.length)return [];
+  const g=left.sort(()=>R()-.5).slice(0,2).map(i=>({e:i}));
+  if(!W.side)g.push({s:wpick({rest:W.done.length?35:5,bless:40,treasure:25})});
+  g.forEach(x=>x.veil=g.length>1&&R()<.3);return g.sort(()=>R()-.5)}
+function wayHeal(W,h,rv){runMons(W.team).forEach(m=>{const f=W.hp[m.uid]==null?1:W.hp[m.uid];W.hp[m.uid]=f<=0?rv:Math.min(1,f+h)})}
+function wayNext(W,lines){W.step=W.done.length+1;if(W.done.length>=W.enc.length)return wayFont(W,lines);W.opts=wayGaps(W)}
+function wayFont(W,lines){W.status='won';W.opts=null;S.wayWins=(S.wayWins||0)+1;
+  if(W.paid!==dayKey()){W.paid=dayKey();givePrize({gems:300,sig:['arcane',3],socket:2,key:'medium',gold:80000},lines)}else givePrize({gold:30000},lines);
+  if(!S.wayFirst){S.wayFirst=1;givePrize({van:'f_spire'},lines)}W.scene={...(W.scene||{}),font:1}}
+function wayVerseDone(){const a=STORY.find(x=>x.id==='a5'),c=a&&a.chapters.find(x=>x.id==='verse');return !!(c&&chDone(a,c))}
+
+wayStart=function(){const W=WAY();if(W.status==='active')return;const team=S.team.map(getMon).filter(Boolean);
+  if(!team.length)return toast('Pick a team first (Battle → any stage → team).');
+  Object.assign(W,{status:'active',team:team.map(m=>m.uid),hp:{},bless:[],blessOffer:null,enc:wayPlan(),done:[],side:0,wait:0,fight:null,scene:null,step:1});
+  W.opts=wayGaps(W);persist();drawModal()};
+wayAdvance=function(){const W=WAY(),lines=[];wayNext(W,lines);if(lines.length)RUNRES={win:true,lines}};
+wayPick=function(i){const W=WAY();if(W.status!=='active'||!W.opts||W.blessOffer||W.fight!=null||B||SC)return;const g=W.opts[i];if(!g)return;W.opts=null;
+  if(g.e!=null){const e=W.enc[g.e];W.side=0;W.step=W.done.length+1;
+    if(e.t==='res'){W.scene={res:g.e};persist();return wayScene()}
+    W.fight=g.e;persist();return wayFight()}
+  W.side=1;const lines=[];
+  if(g.s==='rest'){wayHeal(W,.4,.3);lines.push('🔥 Rested: +40% HP, fallen revived at 30%')}
+  if(g.s==='treasure'){const z={gold:5000*(W.done.length+1)};z[R()<.5?'reroll':'realign']=R()<.5?3:2;givePrize(z,lines)}
+  if(g.s==='bless')W.blessOffer=Object.keys(BLESS).sort(()=>R()-.5).slice(0,3);else W.opts=wayGaps(W);
+  RUNRES=lines.length?{win:true,lines}:null;persist();drawModal()};
+wayBless=function(k){const W=WAY();if(!W.blessOffer||!W.blessOffer.includes(k))return;W.bless.push(k);W.blessOffer=null;
+  const lines=[`${BLESS[k][0]} Blessing: ${BLESS[k][1]}`];wayNext(W,lines);RUNRES={win:true,lines};persist();if(W.scene)return wayScene();drawModal()};
+function wayWait(){const W=WAY();if(W.status!=='active'||!W.opts||W.blessOffer||W.fight!=null)return;W.wait++;W.opts=wayGaps(W);persist();drawModal()}
+wayFight=function(){const W=WAY();if(W.fight==null)return;const e=W.enc[W.fight];W.step=W.done.length+1;runBattle('way',[wayFoes(W,e)]);
+  if(B&&B.run==='way'){if(e.t==='kill'&&B.enemies[0])B.enemies[0].name=kname(e.k);drawBattle();bmsg(e.t==='kill'?`${kname(e.k)} is waiting.`:'A stranger blocks the Way.')}};
+wayWon=function(){const W=WAY(),i=W.fight,e=W.enc[i],lines=[];W.fight=null;if(!e)return lines;W.done.push(i);
+  givePrize({gold:(e.t==='nameless'?3000:4500)*W.done.length},lines);
+  if(e.t==='kill'){if(!WSET()[e.k]){WSET()[e.k]=Date.now();givePrize({gems:40},lines)}lines.push(`🕊️ ${kname(e.k)} is settled`);W.scene={settle:e.k}}
+  wayNext(W,lines);return lines};
+wayAbandon=function(btn){if(btn&&!btn.dataset.armed){btn.dataset.armed=1;btn.textContent='Tap again to end this walk';return}
+  const W=WAY();W.status='lost';W.opts=null;persist();drawModal()};
+{const base=runLose;runLose=function(why){const way=B&&B.run==='way'&&!(B.over&&why!=='fled');base(why);
+  if(way&&RUNRES)RUNRES.msg=why==='fled'?'You turned back, and the cloud closed over the path. Whoever you settled stays settled.':'Your team fell, and the cloud closed over the path. Whoever you settled stays settled. Walk again when you’re ready.'}}
+
+/* ---- the scenes: resolutions, farewells, the Font ---- */
+function wayResLines(r){const H=SK.HALLOWAY,K=SK.KESSA,RU=SK.RUKA;return {
+ horde:[[N,"The cloud thins, and there is grass in it. Short grass, trampled flat. A cookfire nobody has tended in three thousand years."],
+  [N,"The Horde camp is here: the grandmothers with their kitchen knives across their knees, the children quiet the way children are quiet somewhere that doesn’t feel safe."],
+  {who:N,if:()=>stCh('a1_torque')===1,t:"You rode with Sabra. You don’t remember the hour clearly. They do."},
+  {who:N,if:()=>stCh('a1_torque')===2,t:"You stayed at the waystones and told yourself it wasn’t your world. It was theirs."},
+  ['A grandmother',"The Outsider. They said you were a god. Gods don’t come back to look."]],
+ halloway:[[N,"Through a gap in the cloud: a wall pocked with bullet holes, behind a field hospital that hasn’t existed for two thousand years."],
+  [H,"Statue. Took your time. Did you look after her?"],
+  {who:Y,if:()=>stDead(SK.BEL),t:"No. I didn’t."},{who:Y,if:()=>!stDead(SK.BEL),t:"She lived. She never forgave me."},
+  [H,"Good. Somebody shouldn’t. It was my lie, statue. You just didn’t stop it. That’s a smaller sin. Not much smaller."]],
+ juniors:[[N,"The cloud parts on a terrace of white stone. Twenty-nine young disciples are practising the dawn form, all slightly out of time."],
+  [N,"You know the number. Hua Lian said every name, and you stood there and listened to every one."],
+  ['A junior disciple',"Elder Sister says you’re the one who wouldn’t sign. She says you were right, and she’ll never forgive you. Is that allowed? Both?"],
+  [Y,"It’s allowed."]],
+ kessa:[[N,"Floor twelve of the Tower hangs in the cloud with nothing above it and nothing below. Boss Kessa sits against the wall with her eyes open."],
+  [K,"Six hundred gems. I asked around. That’s what I went for."],
+  [K,"I’m not angry. Union rule: you don’t get angry at a bad contract, you stop signing them. I’d have liked to know, is all."]],
+ meadow:[[N,"Drums, coming up through the cloud. The meadow is here, all of it: the graves, the fires, the torn-down fences. Four hundred and six people, dancing."],
+  {who:RU,if:()=>stDead(RU),t:"Outsider! You came down after all. Did you look back?"},
+  {who:'A dancer',if:()=>!stDead(RU),t:"The Outsider! Ruka said you’d come down one day. Did you look back?"},
+  [Y,"Of course I looked back."],
+  {who:RU,if:()=>stDead(RU),t:"Good. You let us choose. Nobody had ever let us choose. Don’t you dare be sorry for that."},
+  {who:'A dancer',if:()=>!stDead(RU),t:"Good. You let us choose. Tell Ruka we kept the drums going all the way down."}],
+ marisol:[[N,"Deck Nine of the Halo Ring, adrift in the cloud. The lottery hall. The departures board still says CLERICAL ERROR."],
+  ['Marisol',"You. The statue from the museum. You stood right there and said nothing."],
+  ['Marisol',"We were on the Ring when the air went. I held them both. It wasn’t so bad. I’ve had worse shifts."],
+  [N,"Her little one, Pip, is watching you over her mother’s shoulder."]]}[r]}
+const WAY_RES_CH={
+ horde:[["Sit down at their fire",[[N,"You sit. A child sits beside you, not touching, the way you’d sit beside a dog you weren’t sure of. When the fire goes out, the camp goes with it, gently."]]],
+  ["Tell them Wren remembers",[[Y,"Wren remembers you. She never stopped."],['A grandmother',"Then it’s enough. Go on, Outsider. The road is that way."]]]],
+ halloway:[["Salute him",[[SK.HALLOWAY,"Worst salute I’ve ever seen. Elbow up. …Better. Dismissed, statue."]]],
+  ["Stand with him at the wall",[[N,"You stand where he stood. He criticizes your posture. Then he’s gone, and the wall with him."]]]],
+ juniors:[["Watch the dawn form to the end",[[N,"They finish the form together, in time with each other for once. Then they bow, and the terrace is only cloud."]]],
+  ["Say their names back to them",[[N,"You don’t know all twenty-nine names. You say the ones you know. The others tell you theirs, one by one, before they go."]]]],
+ kessa:[["Tell her you’re sorry",[[SK.KESSA,"Yeah. I know. It doesn’t fix it. That’s not what sorry’s for. …Go on. Climb."]]],
+  ["Give her the gems back",[[N,"You hold out your hand. There’s nothing in it. Kessa laughs, loud enough to shake the floor."],[SK.KESSA,"Keep your change, statue."]]]],
+ meadow:[["Dance once",[[N,"You dance badly, and get laughed at the whole time. When the drums stop, the meadow is cloud again, and you’re standing on the Way."]]],
+  ["Read Dr. Imre’s list while they dance",[[N,"Four hundred and six names. You read every one while they dance. It takes until the cloud goes gold."]]]],
+ marisol:[["Tell Pip the color of the new sky",[[Y,"I never saw it. I think it’s whatever color you need it to be."],['Pip',"Then it’s yellow. Mama, it’s yellow!"],[N,"Marisol shuts her eyes and holds her girls, and the hall goes quiet, and then it’s gone."]]],
+  ["Sit on the floor with them",[[N,"You sit on the lottery-hall floor with Marisol and her daughters and listen to the boarding call play, and play, and stop."]]]]};
+function wayScene(){const W=WAY(),sc=W.scene;if(!sc)return false;closeAll();MS.length=0;
+  if(sc.res!=null){const i=sc.res,e=W.enc[i],RS=WAY_RES[e.k];
+    const choice=WAY_RES_CH[e.k].map(([t,then],c)=>({t:t+(c===0?' · 💚 your team heals':' · ✨ choose a blessing'),then,do:()=>{const W=WAY();if(!W.scene||W.scene.res!==i)return;W.scene=null;W.done.push(i);
+      const lines=[`🕯️ ${RS.n}: heard`];if(!WSET()['r_'+e.k]){WSET()['r_'+e.k]=Date.now();givePrize({gems:40},lines)}
+      if(c===0){wayHeal(W,.35,.25);lines.push('💚 Your team heals 35%');wayNext(W,lines)}else{W.blessOffer=Object.keys(BLESS).sort(()=>R()-.5).slice(0,3);W.step=W.done.length+1}
+      RUNRES={win:true,title:'Heard',lines}}}));
+    playScene([...wayResLines(e.k),{who:null,t:'They don’t want a fight. They want to be heard.',choice}],{bg:RS.bg,title:'The Way: '+RS.n,done:()=>openWay()});return true}
+  if(sc.settle){const k=sc.settle,n=kname(k);
+    playScene([[k,WAY_BYE[k]||"You again. Fine. It’s finished now, for both of us."],[N,`${n} steps back into the cloud and doesn’t come out. Whatever was lingering is gone. The way ahead clears a little.`]],
+      {bg:(STORY[Math.max(1,HOME[k]||1)]||{}).bg,title:'Settled',done:()=>{const W=WAY();if(W.scene){delete W.scene.settle;if(!W.scene.font)W.scene=null}persist();openWay()}});return true}
+  if(sc.font){const met=W.enc.filter(e=>e.t!=='nameless').map(e=>e.t==='res'?wayEN(e).replace(/^The /,'the '):wayEN(e)),fin=wayVerseDone();
+    playScene([[N,"The cloud opens all at once, the way a held breath does."],
+      [N,"Ahead stands the stone arch, and under it a pearl of white light that hasn’t changed since the first note was struck. Behind you the Way is already closing. It doesn’t matter. You won’t need it again today."],
+      [N,met.length?`Somewhere behind you, ${listN(met)} ${met.length>1?'have':'has'} stopped waiting.`:"Nobody you knew was waiting on the Way today. Only strangers. That’s its own kind of mercy."],
+      [V,fin?"Back again. Good. I like the company.":"You walked it, all of it, and all of them. Come to the Font, {name}. Bring the Fragments."]],
+      {bg:'st_font',title:'The Font',done:()=>{WAY().scene=null;persist();openWay()}});return true}
+  W.scene=null;return false}
+{const base=openWay;openWay=function(){if(isOpen('way')&&!B&&!SC&&WAY().scene)return wayScene();return base()}}
+
+/* ---- the view ---- */
+function wayGapHTML(g,i){if(g.veil)return `<button class="wgap veil" onclick="wayPick(${i})"><span class="wga"><span class="por">☁️</span></span><b>Thick cloud</b><small>Could be anyone</small></button>`;
+  if(g.e!=null){const W=WAY(),e=W.enc[g.e];return `<button class="wgap ${e.t}" onclick="wayPick(${i})"><span class="wga">${wayArt(e)}</span><b>${esc(wayEN(e))}</b><small>${e.t==='res'?'🕯️ Be heard':'⚔️ Fight'}</small></button>`}
+  const nd=NODE[g.s];return `<button class="wgap side" onclick="wayPick(${i})"><span class="wga"><span class="por">${nd.i}</span></span><b>${nd.n}</b><small>${g.s==='rest'?'Heal 40%':g.s==='bless'?'Pick 1 of 3':'Gold, stones'}</small></button>`}
+const wayPips=(W)=>`<div class="wpips">${W.enc.map((e,i)=>`<span class="wpip ${W.done.includes(i)?'done':''} ${e.t}" title="${esc(wayEN(e))}">${wayArt(e)}</span>`).join('<i></i>')}<i></i><span class="wpip font" title="The Font">✦</span></div>`;
+wayView=function(){const W=WAY(),res=resHTML();
+  const head=`<div class="phead way"><span class="pmini way"></span><div><h3 style="margin:0">The Way</h3><div class="muted small">The road through the cloud to the Font · free · walk whenever you like</div></div></div>`;
+  const dead=wayDead(),open=dead.filter(e=>!WSET()[wayKey(e)]),setl=dead.length-open.length,fights=open.filter(e=>e.t==='kill').length,heard=open.length-fights;
+  const sky=(W2,inner)=>`<div class="wsky${inner?'':' calm'}" style="--p:${W2&&W2.enc.length?(W2.done.length/W2.enc.length).toFixed(2):0}"><div class="wfont"></div><div class="wcl c1"></div><div class="wcl c2"></div><div class="wcl c3"></div>${inner||''}</div>`;
+  if(W.status!=='active'){
+    const plan=wayPlan(),who=`<div class="wsum small"><span>⚔️ <b>${fights}</b> to fight</span><span>🕯️ <b>${heard}</b> to hear</span><span>🕊️ <b>${setl}</b> settled</span></div>
+      <div class="wpips">${plan.map(e=>`<span class="wpip ${e.t}" title="${esc(wayEN(e))}">${wayArt(e)}</span>`).join('<i></i>')}<i></i><span class="wpip font">✦</span></div>
+      <p class="muted small" style="text-align:center;margin:2px 0 8px">Your next walk: ${plan.length} on the Way${open.length>WAY_MAX?`, and ${open.length-WAY_MAX} more waiting further back`:''}${plan.some(e=>e.t==='nameless')?'. Strangers fill the gaps':''}.</p>`;
+    const msg=W.status==='won'?`<p>🏆 You reached the Font.${W.paid===dayKey()?' Today’s big prize is paid; later walks today pay gold.':''}</p>`:W.status==='lost'?'<p>The cloud closed over the path. Whoever you settled stays settled.</p>':'';
+    const rules=W.status==='new'||!S.wayWins?`<p>The Way runs through cloud that never holds still. Every gap you cut through it opens somewhere new, and the people who died because of you are waiting along it.</p>
+     <ul class="small duelrules"><li><b>Those you killed</b> fight you. Beat them and they’re settled for good.</li><li><b>Those who died because of your choices</b> don’t fight. They want to be heard: a short scene and one choice.</li>
+      <li>The more who died, the longer the Way: up to ${WAY_MAX} on a walk, never fewer than ${WAY_MIN}.</li><li>Fights don’t scale to your team. They’re fixed, and get harder the closer you get to the Font. Your team’s HP carries over.</li>
+      <li>Walk whenever you like. Reaching the Font pays 💎300, 3 🔷 Arcane Sigils, 2 ⛏️ Socket Chisels, a 🗝️ Medium Key and gold once a day, and gold after that.${S.wayFirst?'':` Your first walk also gives the ✨ ${VAN.f_spire.name}.`}</li></ul>`:'';
+    const story=W.status==='won'&&!wayVerseDone()?`<div class="row" style="justify-content:center;margin:0 0 8px"><button class="btn gold" onclick="closeAll();setTab('story')">📜 Go to the Font: The First Verse</button></div>`:'';
+    return `${head}${res}${sky(W.status==='won'?{enc:[1],done:[1]}:null)}${msg}${story}${who}${rules}
+     <p class="small">Your current team goes in: ${S.team.map(getMon).filter(Boolean).map(m=>esc(monName(m))).join(', ')||'<b>no team picked</b>'}.</p>
+     <div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" ${S.team.length?'':'disabled'} onclick="wayStart()">${W.status==='new'?'Begin the walk':'Walk again'}</button></div>`}
+  const bless=W.bless.length?`<div class="small" style="margin:6px 0">Blessings: ${W.bless.map(k=>`<span class="chip">${BLESS[k][0]} ${BLESS[k][1]}</span>`).join(' ')}</div>`:'';
+  let mid;
+  if(W.fight!=null){const e=W.enc[W.fight];mid=sky(W,`<div class="wgaps"><button class="wgap ${e.t}" onclick="wayFight()"><span class="wga">${wayArt(e)}</span><b>${esc(wayEN(e))}</b><small>⚔️ Continue</small></button></div>`)}
+  else if(W.blessOffer)mid=sky(W)+`<h4>Choose a blessing</h4><div class="wopts">${W.blessOffer.map(k=>`<button class="wopt" onclick="wayBless('${k}')"><span class="wi">${BLESS[k][0]}</span><b>${BLESS[k][1]}</b></button>`).join('')}</div>`;
+  else{const gaps=W.opts||[];
+    mid=sky(W,`<div class="wgaps">${gaps.map(wayGapHTML).join('')}</div>`)+`<p class="muted small wnote">${W.side?'The cloud closes behind you. Only the lingering are ahead.':'Choose a gap in the cloud.'}${W.wait?` The lingering are restless: fights +${Math.round(W.wait*WAY_WAIT*100)}%.`:''}</p>
+     <div class="row" style="justify-content:center"><button class="btn sm" onclick="wayWait()">🌬️ Wait for the wind <span class="muted">· fights +${Math.round(WAY_WAIT*100)}%</span></button></div>`}
+  return `${head}${res}${mid}${wayPips(W)}${bless}<h4 style="margin-top:12px">Your team</h4>${runTeamHTML(W)}
+   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn sm danger" onclick="wayAbandon(this)">End walk</button><button class="btn" onclick="closeModal()">Close</button></div>`};
+{const base=portalsHTML;portalsHTML=function(){const W=WAY(),h=base();
+  const ws=W.status==='active'?`${W.done.length}/${W.enc.length} met · walking`:W.paid===dayKey()?'Reached the Font today ✓':'The cloud is open';
+  return h.replace(/(<b>The Way<\/b><small>)[^<]*/,'$1'+ws)}}
+/* fights on the Way happen in the cloud, under the Font's light */
+{const base=drawBattle;drawBattle=function(){base();const el=document.getElementById('battle');if(!el)return;
+  if(B&&B.run==='way'){el.style.background=`linear-gradient(180deg,#0d1430cc,#1b2442d8 55%,#0b0a12f0),url('${storyBg('st_font')}') center/cover`;el.dataset.wbg=1}
+  else if(el.dataset.wbg){el.style.background='';delete el.dataset.wbg}}}
+
+{const st=document.createElement('style');st.textContent=`
+html body .wsky{position:relative;height:290px;border-radius:16px;overflow:hidden;margin:10px 0 6px;border:1px solid #ffffff22;
+ background:linear-gradient(180deg,#0b1230 0%,#243460 42%,#6f7fae 78%,#a9b3d3 100%)}
+html body .wfont{position:absolute;left:50%;top:16px;width:46px;height:46px;margin-left:-23px;border-radius:50%;z-index:1;
+ background:radial-gradient(circle,#fff 0,#f7f3ff 28%,#c9d6ff88 55%,transparent 72%);box-shadow:0 0 50px 14px #dfe6ff44;
+ opacity:calc(.3 + var(--p,0)*.7);transform:scale(calc(.65 + var(--p,0)*.8));animation:wglow 4s ease-in-out infinite alternate}
+@keyframes wglow{to{filter:brightness(1.25)}}
+html body .wcl{position:absolute;left:-60%;right:-60%;pointer-events:none;z-index:2;
+ background:radial-gradient(ellipse 18% 40% at 12% 50%,#f4f6ffcc,transparent 70%),radial-gradient(ellipse 22% 50% at 34% 60%,#e6ebfabb,transparent 70%),
+  radial-gradient(ellipse 16% 38% at 55% 40%,#f7f8ffcc,transparent 70%),radial-gradient(ellipse 24% 52% at 78% 58%,#dfe5f6bb,transparent 70%),radial-gradient(ellipse 14% 36% at 95% 45%,#f4f6ffcc,transparent 70%)}
+html body .wcl.c1{top:6%;height:30%;opacity:.55;animation:wdrift 46s linear infinite alternate}
+html body .wcl.c2{top:30%;height:34%;opacity:.7;animation:wdrift 34s linear infinite alternate-reverse}
+html body .wcl.c3{bottom:-8%;height:40%;opacity:.85;animation:wdrift 27s linear infinite alternate}
+@keyframes wdrift{from{transform:translateX(-14%)}to{transform:translateX(14%)}}
+html body .wgaps{position:absolute;left:0;right:0;bottom:14px;z-index:3;display:flex;justify-content:center;gap:8px;padding:0 10px}
+html body .wgap{flex:1 1 0;max-width:132px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px 10px;cursor:pointer;color:#141832;
+ border-radius:46% 46% 18px 18px/38% 38% 18px 18px;border:1px solid #ffffff88;background:radial-gradient(ellipse at 50% 32%,#fffdf0 0,#e5ecffe6 48%,#cdd7f2cc 100%);
+ box-shadow:0 6px 20px #0b123066,inset 0 0 18px #ffffff;animation:wbob 5.5s ease-in-out infinite}
+html body .wgap:nth-child(2){animation-delay:-1.8s}html body .wgap:nth-child(3){animation-delay:-3.6s}
+@keyframes wbob{50%{transform:translateY(-5px)}}
+html body .wgap:active{transform:scale(.96)}
+html body .wgap b{font-size:12px;line-height:1.15;text-align:center;overflow-wrap:anywhere}html body .wgap small{font-size:10.5px;opacity:.8}
+html body .wga{width:54px;height:54px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#ffffff99;box-shadow:0 0 0 2px #ffffffcc}
+html body .wga .pimg{width:100%;height:100%;object-fit:cover}html body .wga .por{font-size:30px;line-height:1}
+html body .wgap.kill .wga{box-shadow:0 0 0 2px #c2416b,0 0 12px #c2416b88}html body .wgap.res .wga{box-shadow:0 0 0 2px #f2c46a,0 0 12px #f2c46a88}
+html body .wgap.veil{background:radial-gradient(ellipse at 50% 40%,#f3f5fb 0,#d4dbeaee 60%,#bfc8dcdd 100%)}html body .wgap.veil .wga{background:none;box-shadow:none}
+html body .wsky.calm{height:150px}html body .wnote{text-align:center;margin:4px 0 8px}
+html body .wpips{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 0;margin:8px 0}
+html body .wpips>i{width:8px;height:2px;background:var(--line);flex:none}
+html body .wpip{width:30px;height:30px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid var(--line);background:var(--panel);font-size:15px}
+html body .wpip .pimg{width:100%;height:100%;object-fit:cover}html body .wpip .por{font-size:16px;line-height:1}
+html body .wpip.kill{border-color:#c2416b}html body .wpip.res{border-color:#f2c46a}html body .wpip.done{opacity:.4;filter:grayscale(.7)}
+html body .wpip.font{color:#fff;background:radial-gradient(circle,#fff 0,#c9d6ff 45%,#3b4a80 100%);border-color:#c9d6ff}
+html body .wsum{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:6px 0 0}`;document.body.appendChild(st)}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -10550,7 +10787,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='9fc6f1f7c3',OFF_N=134;
+const OFF_VER='e27fdefe21',OFF_N=134;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
