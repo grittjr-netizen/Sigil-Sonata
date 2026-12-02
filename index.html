@@ -10280,9 +10280,9 @@ document.addEventListener('visibilitychange',()=>{const el=FINALE.el;if(!el||!FI
 #finbar .btn{padding:3px 9px}.finc .di{color:var(--gold)}`;document.head.appendChild(st)}
 /* ---- 88_echo_page.js ---- */
 /* ============ The echo page and the gear manager, rebuilt for phones (2026-12-01) ============
-   Echo page: the card with a 2×2 of Power Up, Evolve, Awaken and ⚙ (lock toggle + two-tap Release) under it, the
-   info beside it, then three tabs: Stats (default: stats and skills), Enhance (Power Up / Evolve / Awaken, Resonance,
-   Song-woken, Cosmetics) and Gear (⚙ Manage Gear, Quick Manage, Equipped, set bonus, loadouts, Glyphs).
+   Echo page: the card with the info beside it, a small ⚙ beside the window's ✕ (lock toggle + two-tap Release; 🔒 on it
+   when locked), then four tabs: Stats (default), Enhance (Power Up / Evolve / Awaken, Resonance,
+   Song-woken, Cosmetics), Skills and Gear (⚙ Manage Gear, Quick Manage, Equipped, set bonus, loadouts, Glyphs).
    Tapping worn gear opens a small window (Take Off, Power Up, Sell); an empty slot asks "Want to Manage Gear?".
    Both close when you tap outside them.
    Manage Gear: Before/After are now Equipped/Fitting (tiles show their main stat). Gear Compare is always shown:
@@ -10316,25 +10316,23 @@ document.addEventListener('visibilitychange',()=>{const el=FINALE.el;if(!el||!FI
       <div class="mpact"><button class="btn" onclick="ui.mpop=null;drawModal()">No</button><button class="btn gold" onclick="ui.mpop=null;openManage(${uid},${p.sl})">Yes</button></div>`}
    return `<div class="popbg" onclick="ui.mpop=null;drawModal()"></div><div class="pop mpop" role="dialog" aria-modal="true"><button class="iconbtn x" onclick="ui.mpop=null;drawModal()" aria-label="Close">✕</button>${body}</div>`}
  monDetail=function(uid){const m=getMon(uid);if(!m||isFod(m))return prev(uid);
-  const f=FAM[m.fam],st=monStats(m),mx=maxLv(m.grade),need=xpNeed(m.level),tab=['stats','enh','gear'].includes(ui.mtab)?ui.mtab:'stats';
+  const f=FAM[m.fam],st=monStats(m),mx=maxLv(m.grade),need=xpNeed(m.level),tab=['stats','enh','skills','gear'].includes(ui.mtab)?ui.mtab:'stats';
   const row=(k,l,p)=>{const b=st.base[k],t=st.total[k],d=t-b;return `<tr><td>${l}</td><td>${fmt(b)}${p?'%':''}</td><td class="plus">${d?'+'+fmt(d)+(p?'%':''):''}</td><td><b>${fmt(t)}${p?'%':''}</b></td></tr>`};
   const canPU=!(m.level>=mx&&!skillRoom(m)),canEv=!(m.level<mx||m.grade>=6),awC=awakenCost(f,m.el),sw=typeof songWoken==='function'&&songWoken(m);
-  const head=`<div class="mdh mhead"><div class="mdl">${mcard(m)}<div class="mact">
-     <button class="mab gold" ${canPU?'':'disabled'} onclick="openPowerUp(${uid})"><span>⬆</span>Power Up</button>
-     <button class="mab" ${canEv?'':'disabled'} onclick="openEvolve(${uid})" title="Needs max level"><span>⭐</span>${m.grade>=6?'Max ★':'Evolve'}</button>
-     <button class="mab" ${m.aw?'disabled':''} onclick="openAwaken(${uid})"><span>✨</span>${m.aw?'Awakened':'Awaken'}</button>
-     <button class="mab ${m.lock?'lk':''}" onclick="ui.mpop={k:'set'};drawModal()" aria-label="Lock and release"><span>⚙</span>${m.lock?'🔒 Locked':'Settings'}</button></div></div>
+  const head=`<button class="iconbtn mgearb ${m.lock?'lk':''}" onclick="ui.mpop={k:'set'};drawModal()" aria-label="Lock and release${m.lock?' (locked)':''}" title="Lock and release">⚙${m.lock?'<span class="mglk" aria-hidden="true">🔒</span>':''}</button>
+   <div class="mdh mhead"><div class="mdl">${mcard(m)}</div>
    <div style="min-width:0"><div class="mdname">${sw?'<span class="swt">🎵 Song-woken</span> ':''}${esc(monName(m))}</div>
    <div class="muted small">${m.aw||castOf(m.fam,m.el)?esc(ELEM[m.el].n+' '+f.name)+(m.aw?' · Awakened':'')+' · ':''}${ARCHN[f.arch]} · ${ELEM[m.el].n} · Natural ${f.nat}★${inTeam(uid)?' · In team':''}</div>${castBioHTML(m.fam,m.el)}
    <div style="margin-top:6px"><span style="color:var(--gold)">${stars(m.grade)}</span> Lv <b>${m.level}</b>/${mx} ${m.level<mx?`<span class="muted small">· ${fmt(m.xp)}/${fmt(need)} XP</span>`:''}</div>
    <div class="xpbar"><i style="width:${m.level>=mx?100:m.xp/need*100}%"></i></div><div class="muted small" style="margin-top:4px">Power ${fmt(power(m))}</div><div class="small" style="margin-top:2px">${famComplete(m.fam)?`<span class="famok">📖 Family bonus +${FAM_BONUS}% HP, ATK, DEF</span>`:`<span class="muted">📖 ${famSeen(m.fam)}/5 ${esc(f.name)} elements discovered · all 5 gives +${FAM_BONUS}% HP, ATK, DEF</span>`}</div></div></div>`;
-  const tabs=`<nav class="mtabs" role="tablist">${vt(tab,'stats','📊 Stats')}${vt(tab,'enh','✨ Enhance')}${vt(tab,'gear','🛡️ Gear')}</nav>`;
+  const tabs=`<nav class="mtabs" role="tablist">${vt(tab,'stats','📊 Stats')}${vt(tab,'enh','✨ Enhance')}${vt(tab,'skills','📜 Skills')}${vt(tab,'gear','🛡️ Gear')}</nav>`;
   let body='';
-  if(tab==='stats'){const sk=swApply(m,resApply(m,buildSkills(f,m.el,m.aw,m.sl)));
+  if(tab==='stats'){
    body=`<div class="msec">${sh('Stats')}<div class="tscroll"><table class="t"><tr><th></th><th>Base</th><th>Gear</th><th>Total</th></tr>
      ${row('hp','HP')}${row('atk','ATK')}${row('def','DEF')}${row('spd','SPD')}${row('cr','Crit Rate',1)}${row('cd','Crit Dmg',1)}${row('res','Resistance',1)}${row('acc','Accuracy',1)}</table></div>
-     ${st.leech?`<p class="small plus">Heals ${st.leech}% of damage dealt.</p>`:''}</div>
-    <div class="msec">${sh('Skills')}<p class="muted small" style="margin-top:0">${skillRoom(m)?`${skillRoom(m)} skill-up${skillRoom(m)>1?'s':''} left. Feed or evolve with any ${esc(f.name)}, of any element, to raise a random skill: +8% damage, +5% effect chance and +3% heals/shields per level; max level also cuts the cooldown by 1.`:'All skills are at max level.'}${items().wisp&&skillRoom(m)?` <button class="btn sm" onclick="useWisp(${uid})">🧚 Use a Skillwisp (${items().wisp})</button>`:''}</p>${skillList(sk)}</div>`}
+     ${st.leech?`<p class="small plus">Heals ${st.leech}% of damage dealt.</p>`:''}</div>`}
+  else if(tab==='skills'){const sk=swApply(m,resApply(m,buildSkills(f,m.el,m.aw,m.sl)));
+   body=`<div class="msec">${sh('Skills')}<p class="muted small" style="margin-top:0">${skillRoom(m)?`${skillRoom(m)} skill-up${skillRoom(m)>1?'s':''} left. Feed or evolve with any ${esc(f.name)}, of any element, to raise a random skill: +8% damage, +5% effect chance and +3% heals/shields per level; max level also cuts the cooldown by 1.`:'All skills are at max level.'}${items().wisp&&skillRoom(m)?` <button class="btn sm" onclick="useWisp(${uid})">🧚 Use a Skillwisp (${items().wisp})</button>`:''}</p>${skillList(sk)}</div>`}
   else if(tab==='enh'){const room=skillRoom(m);
    const cta=(i,t,d,btn)=>`<div class="ecta"><span class="eci">${i}</span><div class="ect"><b>${t}</b><span class="muted small">${d}</span></div>${btn}</div>`;
    body=`<div class="msec">${sh('Grow')}
@@ -10434,20 +10432,19 @@ manageView=function(){const m=getMon(MG.uid);if(!m)return '<p>This echo is gone.
     <span class="row"><button class="btn sm" onclick="mgBest()" title="Stage the strongest gear by potential: each piece counted as if enhanced to +15 (never takes gear from other echoes)">✨ Best<span class="wideonly"> free gear</span></button><button class="btn sm" onclick="mgClear()" title="Take off every piece">Clear</button><button class="btn sm" ${changed?'':'disabled'} onclick="mgReset()">Reset</button><button class="btn gold" ${changed?'':'disabled'} onclick="mgApply()">Apply</button></span></div>
   </div>`};
 {const st=document.createElement('style');st.textContent=`
-html body .mpage .mhead{align-items:start}
+html body .mgearb{position:absolute;top:12px;right:50px;z-index:20;width:30px;height:30px;font-size:15px;line-height:1;color:var(--fg)}
+html body .mgearb.lk{border-color:var(--gold);box-shadow:0 0 8px -3px var(--gold)}
+html body .mgearb .mglk{position:absolute;right:-6px;bottom:-5px;font-size:11px;line-height:1;background:none;padding:0}
+html body .mpage .mdname{padding-right:66px}
+@media (max-width:560px){html body .mtab{font-size:12.5px}html body .mpage{padding-top:30px}html body .mpage .mdname{padding-right:0}}
 html body .mdl{display:flex;flex-direction:column;gap:8px;min-width:0}
 html body .mdl>.mcard{width:100%}
-html body .mact{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-html body .mab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:44px;padding:4px 2px;border-radius:10px;border:1px solid var(--gold-deep);background:linear-gradient(180deg,#3a2e22,#241b13);color:var(--fg);font:inherit;font-size:10.5px;font-weight:800;line-height:1.1;text-align:center;cursor:pointer}
-html body .mab span{font-size:15px;line-height:1}
-html body .mab.gold{background:linear-gradient(180deg,#f2c46a,#b8862f);color:#2b1d05;border-color:#f2c46a}
-html body .mab:disabled{opacity:.42;cursor:default}
-html body .mab.lk{border-color:var(--gold);box-shadow:0 0 8px -3px var(--gold)}
 html body .mdh:has(.mdl .mcard.hasvw){grid-template-columns:250px minmax(0,1fr);padding-top:44px}
 html body .mdl>.mcard.hasvw{width:110px;align-self:center}
 @media (max-width:560px){html body .mdh:has(.mdl .mcard.hasvw){grid-template-columns:150px minmax(0,1fr);padding-top:30px}html body .mdl>.mcard.hasvw{width:96px}}
 html body .mtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:16px 0 4px;padding:4px;border-radius:12px;background:#0005;border:1px solid var(--line)}
-html body .mtab{padding:9px 4px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-weight:800;font-size:13.5px;cursor:pointer}
+html body .mtabs{grid-template-columns:repeat(4,1fr)}
+html body .mtab{padding:9px 2px;white-space:nowrap;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-weight:800;font-size:13.5px;cursor:pointer}
 html body .mtab.on{background:linear-gradient(180deg,#f2c46a,#b8862f);color:#2b1d05}
 html body .msh,html body .mpage .sect>h4{margin:18px 0 10px;padding-bottom:7px;border-bottom:1px solid color-mix(in srgb,var(--gold-deep) 70%,var(--line))}
 html body .mpage .sect{margin-top:0}
@@ -10519,7 +10516,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='6c22501646',OFF_N=134;
+const OFF_VER='f643691ef9',OFF_N=134;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
