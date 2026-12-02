@@ -10278,6 +10278,233 @@ document.addEventListener('visibilitychange',()=>{const el=FINALE.el;if(!el||!FI
   const i=h.indexOf('<section class="sact');return i<0?h+btn:h.slice(0,i)+btn+h.slice(i)}}
 {const st=document.createElement('style');st.textContent=`#finbar{position:fixed;z-index:70;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 42px);display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:999px;background:#120f1ce8;border:1px solid #f2c46a88;box-shadow:0 6px 20px #000a;color:#ffe7b0;font-size:13px;white-space:nowrap}
 #finbar .btn{padding:3px 9px}.finc .di{color:var(--gold)}`;document.head.appendChild(st)}
+/* ---- 88_echo_page.js ---- */
+/* ============ The echo page and the gear manager, rebuilt for phones (2026-12-01) ============
+   Echo page: the card with a 2×2 of Power Up, Evolve, Awaken and ⚙ (lock toggle + two-tap Release) under it, the
+   info beside it, then three tabs: Stats (default: stats and skills), Enhance (Power Up / Evolve / Awaken, Resonance,
+   Song-woken, Cosmetics) and Gear (⚙ Manage Gear, Quick Manage, Equipped, set bonus, loadouts, Glyphs).
+   Tapping worn gear opens a small window (Take Off, Power Up, Sell); an empty slot asks "Want to Manage Gear?".
+   Both close when you tap outside them.
+   Manage Gear: Before/After are now Equipped/Fitting (tiles show their main stat). Gear Compare is always shown:
+   tapping a Fitting slot, an Equipped slot or a piece in the bag puts it side by side with what's equipped in that
+   slot; a bag piece goes in only with "Set to Fitting". The slot filter is two columns of three with All between,
+   laid out like the echo page (Head, Chest, Legs | Arms, Hands, Feet).
+   Fitting is kept when the manager closes without Apply (S.fit, per echo: only the slots that differ, with who wore
+   each staged piece when it was staged). A staged piece drops out if a different echo equips it later.
+   Replaces monDetail (hatchlings keep their old page), openMon, openManage, manageView, mgPick, slotHex; wraps invHTML. */
+{const prev=monDetail;
+ const vt=(s,i,l)=>`<button class="mtab ${s===i?'on':''}" onclick="ui.mtab='${i}';ui.mpop=null;drawModal()">${l}</button>`;
+ const sh=t=>`<h4 class="msh">${t}</h4>`;
+ function eqSlot(m,sl){const g=m.gl[sl-1]&&gById(m.gl[sl-1]);
+   return `<button class="eqs ${g?'has ra'+g.rar:''}" onclick="mGear(${m.uid},${sl})" title="${SLOTN[sl]}${g?': '+esc(SETS[g.set].name)+' +'+g.lv:' (empty)'}">
+    <span class="eqi">${g?gearIcon(g):slotGhost(sl)}<i class="eqn">${sl}</i></span>
+    <span class="eqt">${g?`<b>${SETS[g.set].i} <span class="glv">+${g.lv}</span></b><span class="eqm">${mvTxt(g)}</span>`:`<b>${SLOTN[sl]}</b><span class="muted">Empty</span>`}</span></button>`}
+ function eqDoll(m){const d=paperDoll(m),i=d.indexOf('<div class="dbody">'),j=d.indexOf('</svg></div>',i);
+   const body=i<0||j<0?'<div></div>':d.slice(i,j+12).replace(/onclick="openManage\(/g,'onclick="mGear(');
+   return `<div class="doll eqdoll"><div class="dcol">${eqSlot(m,1)}${eqSlot(m,4)}${eqSlot(m,5)}</div>${body}<div class="dcol">${eqSlot(m,2)}${eqSlot(m,3)}${eqSlot(m,6)}</div></div>`}
+ function mPop(m){const p=ui.mpop;if(!p)return '';const uid=m.uid;let body='';
+   if(p.k==='set'){const team=inTeam(uid);
+     body=`<h4>⚙ ${esc(monName(m))}</h4>
+      <label class="tgl"><input type="checkbox" ${m.lock?'checked':''} onchange="toggleLock(${uid})"><span class="tgs" aria-hidden="true"></span><span><b>${m.lock?'🔒 Locked':'🔓 Unlocked'}</b><br><span class="muted small">Locked echoes can't be released or fed to other echoes.</span></span></label>
+      <div class="mrel"><button class="btn danger" ${m.lock||team?'disabled':''} onclick="releaseMon(${uid},this)">Release</button>
+       <span class="muted small">${m.lock?'Unlock it first to release it.':team?'It\'s in your team. Take it out first.':`Gives 🪙${fmt(100*m.grade*m.grade)}. Its gear goes back to your bag.`}</span></div>`}
+   else{const g=m.gl[p.sl-1]&&gById(m.gl[p.sl-1]);
+     if(g)body=`<h4>${SLOTN[g.slot]} · slot ${g.slot}</h4><div class="mgpc">${glyphCard(g)}</div>
+      <p class="muted small" style="margin:6px 0 0"><b>${SETS[g.set].name}</b>: ${esc(setTierTxt(g.set)).replace(/\n/g,' · ')}</p>
+      <div class="mpact"><button class="btn sm" onclick="ui.mpop=null;unequip(${uid},${g.slot})">Take Off</button><button class="btn sm gold" onclick="ui.mpop=null;openForge(${g.id})">⬆ Power Up</button><button class="btn sm danger" onclick="mSell(${g.id},this)">🗑 Sell · 🪙${fmt(sellGlyphVal(g))}</button></div>`;
+     else body=`<h4>${SLOTN[p.sl]} · slot ${p.sl}</h4><p style="margin:4px 0 14px">Want to Manage Gear?</p>
+      <div class="mpact"><button class="btn" onclick="ui.mpop=null;drawModal()">No</button><button class="btn gold" onclick="ui.mpop=null;openManage(${uid},${p.sl})">Yes</button></div>`}
+   return `<div class="popbg" onclick="ui.mpop=null;drawModal()"></div><div class="pop mpop" role="dialog" aria-modal="true"><button class="iconbtn x" onclick="ui.mpop=null;drawModal()" aria-label="Close">✕</button>${body}</div>`}
+ monDetail=function(uid){const m=getMon(uid);if(!m||isFod(m))return prev(uid);
+  const f=FAM[m.fam],st=monStats(m),mx=maxLv(m.grade),need=xpNeed(m.level),tab=['stats','enh','gear'].includes(ui.mtab)?ui.mtab:'stats';
+  const row=(k,l,p)=>{const b=st.base[k],t=st.total[k],d=t-b;return `<tr><td>${l}</td><td>${fmt(b)}${p?'%':''}</td><td class="plus">${d?'+'+fmt(d)+(p?'%':''):''}</td><td><b>${fmt(t)}${p?'%':''}</b></td></tr>`};
+  const canPU=!(m.level>=mx&&!skillRoom(m)),canEv=!(m.level<mx||m.grade>=6),awC=awakenCost(f,m.el),sw=typeof songWoken==='function'&&songWoken(m);
+  const head=`<div class="mdh mhead"><div class="mdl">${mcard(m)}<div class="mact">
+     <button class="mab gold" ${canPU?'':'disabled'} onclick="openPowerUp(${uid})"><span>⬆</span>Power Up</button>
+     <button class="mab" ${canEv?'':'disabled'} onclick="openEvolve(${uid})" title="Needs max level"><span>⭐</span>${m.grade>=6?'Max ★':'Evolve'}</button>
+     <button class="mab" ${m.aw?'disabled':''} onclick="openAwaken(${uid})"><span>✨</span>${m.aw?'Awakened':'Awaken'}</button>
+     <button class="mab ${m.lock?'lk':''}" onclick="ui.mpop={k:'set'};drawModal()" aria-label="Lock and release"><span>⚙</span>${m.lock?'🔒 Locked':'Settings'}</button></div></div>
+   <div style="min-width:0"><div class="mdname">${sw?'<span class="swt">🎵 Song-woken</span> ':''}${esc(monName(m))}</div>
+   <div class="muted small">${m.aw||castOf(m.fam,m.el)?esc(ELEM[m.el].n+' '+f.name)+(m.aw?' · Awakened':'')+' · ':''}${ARCHN[f.arch]} · ${ELEM[m.el].n} · Natural ${f.nat}★${inTeam(uid)?' · In team':''}</div>${castBioHTML(m.fam,m.el)}
+   <div style="margin-top:6px"><span style="color:var(--gold)">${stars(m.grade)}</span> Lv <b>${m.level}</b>/${mx} ${m.level<mx?`<span class="muted small">· ${fmt(m.xp)}/${fmt(need)} XP</span>`:''}</div>
+   <div class="xpbar"><i style="width:${m.level>=mx?100:m.xp/need*100}%"></i></div><div class="muted small" style="margin-top:4px">Power ${fmt(power(m))}</div><div class="small" style="margin-top:2px">${famComplete(m.fam)?`<span class="famok">📖 Family bonus +${FAM_BONUS}% HP, ATK, DEF</span>`:`<span class="muted">📖 ${famSeen(m.fam)}/5 ${esc(f.name)} elements discovered · all 5 gives +${FAM_BONUS}% HP, ATK, DEF</span>`}</div></div></div>`;
+  const tabs=`<nav class="mtabs" role="tablist">${vt(tab,'stats','📊 Stats')}${vt(tab,'enh','✨ Enhance')}${vt(tab,'gear','🛡️ Gear')}</nav>`;
+  let body='';
+  if(tab==='stats'){const sk=swApply(m,resApply(m,buildSkills(f,m.el,m.aw,m.sl)));
+   body=`<div class="msec">${sh('Stats')}<div class="tscroll"><table class="t"><tr><th></th><th>Base</th><th>Gear</th><th>Total</th></tr>
+     ${row('hp','HP')}${row('atk','ATK')}${row('def','DEF')}${row('spd','SPD')}${row('cr','Crit Rate',1)}${row('cd','Crit Dmg',1)}${row('res','Resistance',1)}${row('acc','Accuracy',1)}</table></div>
+     ${st.leech?`<p class="small plus">Heals ${st.leech}% of damage dealt.</p>`:''}</div>
+    <div class="msec">${sh('Skills')}<p class="muted small" style="margin-top:0">${skillRoom(m)?`${skillRoom(m)} skill-up${skillRoom(m)>1?'s':''} left. Feed or evolve with any ${esc(f.name)}, of any element, to raise a random skill: +8% damage, +5% effect chance and +3% heals/shields per level; max level also cuts the cooldown by 1.`:'All skills are at max level.'}${items().wisp&&skillRoom(m)?` <button class="btn sm" onclick="useWisp(${uid})">🧚 Use a Skillwisp (${items().wisp})</button>`:''}</p>${skillList(sk)}</div>`}
+  else if(tab==='enh'){const room=skillRoom(m);
+   const cta=(i,t,d,btn)=>`<div class="ecta"><span class="eci">${i}</span><div class="ect"><b>${t}</b><span class="muted small">${d}</span></div>${btn}</div>`;
+   body=`<div class="msec">${sh('Grow')}
+     ${cta('⬆','Power Up',`Lv ${m.level}/${mx}. Feed echoes for XP; any ${esc(f.name)} also raises a skill (${room} skill-up${room===1?'':'s'} left).`,`<button class="btn sm gold" ${canPU?'':'disabled'} onclick="openPowerUp(${uid})">Power Up</button>`)}
+     ${cta('⭐','Evolve',m.grade>=6?'Already 6★, the highest grade.':`At max level, sacrifice ${m.grade} echo${m.grade>1?'es':''} of ${m.grade}★ to reach ${m.grade+1}★.${m.level<mx?` Needs Lv ${mx}.`:''}`,`<button class="btn sm" ${canEv?'':'disabled'} onclick="openEvolve(${uid})">Evolve</button>`)}
+     ${cta('✨','Awaken',m.aw?'Awakened.':`${castOf(m.fam,m.el)?`Awakening ${esc(castOf(m.fam,m.el).n)} gives`:`Becomes <b style="color:#e6b3ff">${esc(AWN[m.fam+'|'+m.el])}</b>:`} ${awBonus(f,m.el).t}, +8% HP/ATK/DEF, stronger skills. Costs ${awC.ess} ${ELEM[m.el].n} Essence, ${awC.dust} Arcane Dust, 🪙${fmt(awC.gold)}.`,`<button class="btn sm" ${m.aw?'disabled':''} onclick="openAwaken(${uid})">${m.aw?'Done':'Awaken'}</button>`)}</div>
+    ${resPanel(m)}${swEligible(m)?swPanel(m):''}
+    <div class="msec">${sh('Cosmetics')}${vanSlots(m)}</div>`}
+  else{const has=m.gl.some(Boolean),n=LOS().length;
+   const sets=st.sets.length?st.sets.map(x=>`<span class="chip on" title="${esc(setTierTxt(x.k))}">${SETS[x.k].i} ${SETS[x.k].name} ${x.tier}pc: ${bonusTxt(SETS[x.k].t[x.tier])}${x.tier<6?` <span class="muted">(next at ${x.tier+2})</span>`:''}</span>`).join(''):'<span class="muted small">No set bonus yet. Wear 2, 4 or 6 pieces of one set.</span>';
+   const gly=monGlyphs(m).replace('<span class="muted small">Glyphs:</span> ','');
+   body=`<button class="btn gold mgbig" onclick="openManage(${uid})">⚙ Manage Gear</button>
+    <div class="msec">${sh('Quick Manage')}<div class="qgrid"><button class="btn sm" ${has?'':'disabled'} onclick="takeOffGear(${uid})">Remove all Gear</button><button class="btn sm" ${monRuneCount(m)?'':'disabled'} onclick="removeAllGlyphs(${uid})">🔮 Remove Glyphs</button><button class="btn sm" ${has?'':'disabled'} onclick="openBulkEnh([${uid}])">⬆ Enhance All</button><button class="btn sm" onclick="openGearSwap(${uid})">⇄ Swap with…</button></div></div>
+    <div class="msec">${sh('Equipped')}${eqDoll(m)}
+     <div class="sets">${sets}</div>
+     <div class="row lobar"><button class="btn sm" onclick="loSave(${uid})">💾 Save loadout</button><button class="btn sm" ${n?'':'disabled'} onclick="openLoadouts(${uid})">📂 Wear loadout${n?' ('+n+')':''}</button></div></div>
+    <div class="msec">${sh('Glyphs')}${gly}</div>`}
+  return `<div class="mpage">${head}${tabs}<div class="mbody">${body}</div>${mPop(m)}</div>`}
+}
+openMon=function(uid){ui.mslot=null;ui.mtab='stats';ui.mpop=null;openModal(()=>monDetail(uid))};
+function mGear(uid,sl){ui.mpop={k:'gear',sl};drawModal()}
+function mSell(id,btn){const armed=!!btn.dataset.armed;mgSell(id,btn);if(armed){ui.mpop=null;drawModal()}}
+
+/* ---- Manage Gear ---- */
+/* Fitting survives closing the manager: S.fit[uid] = {slot:[gid or 0, who wore it when staged]} */
+function fitLoad(m){const plan=m.gl.slice(),F=(S.fit||{})[m.uid];if(!F)return plan;
+  for(const k in F){const sl=+k,[id,own]=F[k];if(!(sl>=1&&sl<=6))continue;
+    if(!id){plan[sl-1]=0;continue}const g=gById(id);if(!g||g.slot!==sl)continue;
+    if(isEquipped(g)&&g.eq!==m.uid&&g.eq!==own)continue;plan[sl-1]=id}
+  return plan}
+function fitSave(m){if(!S)return;const prev=(S.fit||{})[m.uid]||{},d={};
+  MG.plan.forEach((id,i)=>{if((id||0)===(m.gl[i]||0))return;const sl=i+1,g=id&&gById(id);
+    d[sl]=[id||0,prev[sl]&&prev[sl][0]===id?prev[sl][1]:(g&&isEquipped(g)?g.eq:0)]});
+  S.fit=S.fit||{};if(Object.keys(d).length)S.fit[m.uid]=d;else delete S.fit[m.uid];
+  for(const u in S.fit)if(!getMon(+u))delete S.fit[u]}
+openManage=function(uid,slot){const m=getMon(uid);if(!m)return;ui.invLim=0;ui.gpop=null;
+  MG={uid,plan:fitLoad(m),sel:null,armed:false,cmp:null};
+  if(slot!=null){GFS().slot=slot;MG.cmp={sl:slot,gid:MG.plan[slot-1]||0}}if(GFS().sort==='quality')GFS().sort='gain';
+  const fn=()=>manageView();fn.cls='wide';fn.guard=()=>{if(MG&&mgChanged()){const mm=getMon(MG.uid);if(mm)fitSave(mm);persist();toast('Your Fitting is kept for next time.')}return true};openModal(fn)};
+{const base=mgSwitch;mgSwitch=function(uid){base(uid);if(MG&&MG.uid===uid){MG.plan=fitLoad(getMon(uid));MG.cmp=null;drawModal()}}}
+mgPick=function(sl){const id=MG.plan[sl-1];MG.sel=id||null;GFS().slot=sl;ui.invLim=0;MG.cmp={sl,gid:id||0};drawModal()};
+function mgEqTap(sl){GFS().slot=sl;gfSave();ui.invLim=0;MG.sel=MG.plan[sl-1]||null;MG.cmp={sl,gid:MG.plan[sl-1]||0};drawModal()}
+function mgLook(gid){const g=gById(gid);if(!g||!MG)return;MG.cmp={sl:g.slot,gid};drawModal();
+  requestAnimationFrame(()=>{const e=document.getElementById('gcmp');if(!e)return;const r=e.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.55)e.scrollIntoView({block:'start',behavior:'smooth'})})}
+function mgSetFit(gid){const g=gById(gid);if(!g||!MG)return;MG.cmp={sl:g.slot,gid};mgPut(gid)}
+{const base=mgUndo;mgUndo=function(sl){base(sl);if(MG){MG.cmp={sl,gid:MG.plan[sl-1]||0};drawModal()}}}
+/* the slot filter: two columns of three, All between, like the echo page */
+slotHex=function(cur){const b=s=>`<button class="sxb ${cur===s?'on':''}" onclick="gfSet('slot',${cur===s?0:s})" title="${SLOTN[s]}"><b>${s}</b><small>${SLOTN[s]}</small></button>`;
+  return `<div class="sx6" role="group" aria-label="Gear slot"><div class="sxc">${b(1)}${b(4)}${b(5)}</div><button class="sxb all ${!cur?'on':''}" onclick="gfSet('slot',0)" title="All slots"><b>All</b></button><div class="sxc">${b(2)}${b(3)}${b(6)}</div></div>`};
+{const base=invHTML;invHTML=function(ctx){const h=base(ctx);if(!ctx)return h;
+  return h.replace(/onclick="mgPut\(/g,'onclick="mgLook(').replace(/Tap a piece to try it on\.[^<]*/,'Tap a piece to see it under Gear Compare, next to what’s equipped; Set to Fitting puts it in. Numbers show the power change if it goes into Fitting. Use ⚙ to also show gear worn by other echoes.')}}
+function gearCmpHTML(m){const c=MG.cmp;
+  if(c&&c.gid&&!gById(c.gid))MG.cmp=null;
+  if(!MG.cmp)return `<p class="muted small" style="margin:0">Tap a slot under Equipped or Fitting, or a piece in your gear below, to compare it with what’s equipped in that slot.</p>`;
+  const sl=MG.cmp.sl,eqG=m.gl[sl-1]&&gById(m.gl[sl-1]),g=MG.cmp.gid&&gById(MG.cmp.gid),inFit=!!g&&MG.plan[sl-1]===g.id,same=!!g&&!!eqG&&g.id===eqG.id;
+  const empty=t=>`<div class="glyph gempty"><span class="muted small">${t}</span></div>`;
+  let delta='';if(g&&!same){const base=inFit?m.gl:MG.plan,p=base.slice();p[sl-1]=g.id;
+    const t0=monStats(planMon(m,base)).total,t1=monStats(planMon(m,p)).total,d=power(planMon(m,p))-power(planMon(m,base));
+    const rows=[['hp','HP'],['atk','ATK'],['def','DEF'],['spd','SPD'],['cr','Crit Rate',1],['cd','Crit Dmg',1],['res','Resistance',1],['acc','Accuracy',1]].filter(([k])=>t1[k]!==t0[k])
+     .map(([k,l,pc])=>{const v=t1[k]-t0[k];return `<span class="${v>0?'up':'down'}">${l} ${v>0?'+':''}${fmt(v)}${pc?'%':''}</span>`}).join('');
+    delta=`<div class="pdelta"><span class="muted small">${inFit?'Fitting vs Equipped':'If set to Fitting'}:</span> <b class="${d>=0?'up':'down'}">Power ${d>=0?'+':''}${fmt(d)}</b>${rows}</div>`}
+  const w=g&&isEquipped(g)&&g.eq!==m.uid&&getMon(g.eq);
+  const acts=!g?(MG.plan[sl-1]!==(m.gl[sl-1]||0)?`<button class="btn sm" onclick="mgUndo(${sl})">Undo slot</button>`:''):inFit
+    ?`${(m.gl[sl-1]||0)!==(MG.plan[sl-1]||0)?`<button class="btn sm" onclick="mgUndo(${sl})">Undo slot</button>`:''}<button class="btn sm" onclick="mgOff(${sl})">Take off</button><button class="btn sm" onclick="openForge(${g.id})">⬆ Power-up</button><button class="btn sm danger" onclick="mgSell(${g.id},this)">🗑 Sell · 🪙${fmt(sellGlyphVal(g))}</button>`
+    :`<button class="btn sm gold" onclick="mgSetFit(${g.id})">Set to Fitting</button><button class="btn sm" onclick="openForge(${g.id})">⬆ Power-up</button><button class="btn sm danger" onclick="mgSell(${g.id},this)">🗑 Sell · 🪙${fmt(sellGlyphVal(g))}</button>`;
+  return `<div class="gcmp"><div><div class="bal">Equipped · ${SLOTN[sl]}</div>${eqG?glyphCard(eqG):empty('Nothing equipped')}</div>
+    <div><div class="bal">${g?(inFit?'Fitting':'From your gear'):'Fitting'}</div>${g?glyphCard(g):empty(MG.plan[sl-1]?'':'Empty in Fitting')}<div class="gcact">${acts}</div></div></div>
+   ${delta}${w?`<p class="small warnline">Worn by ${esc(monName(w))}. If it goes into Fitting and you Apply, it moves here.</p>`:''}`}
+manageView=function(){const m=getMon(MG.uid);if(!m)return '<p>This echo is gone.</p>';
+  MG.plan=MG.plan.map(id=>id&&gById(id)?id:0);fitSave(m);
+  const before=monStats(m),pm=planMon(m,MG.plan),after=monStats(pm),pw0=power(m),pw1=power(pm),changed=mgChanged();
+  const rows=[['hp','HP'],['atk','ATK'],['def','DEF'],['spd','SPD'],['cr','Crit Rate',1],['cd','Crit Dmg',1],['res','Resistance',1],['acc','Accuracy',1]].map(([k,l,p])=>{
+    const b=before.base[k],g=before.total[k]-b,d=after.total[k]-before.total[k],u=p?'%':'';
+    return `<tr><td>${l}</td><td>${fmt(b)}${u}</td><td class="plus">${g?'+'+fmt(g)+u:''}</td><td class="dl ${d>0?'up':d<0?'down':''}">${d?`${d>0?'▲':'▼'}${fmt(Math.abs(d))}${u}`:''}</td></tr>`}).join('');
+  const lostL=before.leech!==after.leech?` <span class="${after.leech>before.leech?'up':'down'}">${after.leech>before.leech?'▲':'▼'}${Math.abs(after.leech-before.leech)}%</span>`:'';
+  const cs=MG.cmp&&MG.cmp.sl;
+  const grid=(ids,fit)=>`<div class="lgrid">${[1,2,3,4,5,6].map(sl=>{const id=ids[sl-1],g=id&&gById(id),diff=fit&&(id||0)!==(m.gl[sl-1]||0);
+    const cls=`${diff?'chg':''} ${cs===sl?'sel':''}`,click=fit?`mgPick(${sl})`:`mgEqTap(${sl})`;
+    return g?gearTile(g,{uid:m.uid,click,cls,label:false,badge:`<span class="gtm gtmf">${mvTxt(g)}</span>`}):emptyTile(sl,{click,cls,label:false})}).join('')}</div>`;
+  const moving=MG.plan.map(id=>id&&gById(id)).filter(g=>g&&isEquipped(g)&&g.eq!==m.uid);
+  const ctx={uid:m.uid,plan:MG.plan,gain:g=>{const p=MG.plan.slice();p[g.slot-1]=g.id;return power(planMon(m,p))-pw1}};
+  return `<div class="mg">${mgStrip()}
+   <section class="mgl">
+    <div class="mghd"><div class="mgav el-${m.el}">${art(m.fam,m.el,'por')}</div><div style="min-width:0"><div class="mdname" style="font-size:18px">${esc(monName(m))}</div>
+      <div class="muted small"><span style="color:var(--gold)">${stars(m.grade)}</span> Lv ${m.level} · ${ELEM[m.el].i} ${ARCHN[FAM[m.fam].arch]}</div>
+      <div class="small">Power <b>${fmt(pw0)}</b>${changed&&pw1!==pw0?` → <b class="${pw1>pw0?'up':'down'}">${fmt(pw1)} (${pw1>pw0?'+':''}${fmt(pw1-pw0)})</b>`:''}</div></div></div>
+    <table class="t mgst"><tr><th></th><th>Base</th><th>Gear</th><th>Change</th></tr>${rows}</table>
+    ${before.leech||after.leech?`<p class="small plus" style="margin:4px 0 0">Lifesteal ${after.leech}%${lostL}</p>`:''}
+    <div class="mgsets"><span class="muted small">Set bonus:</span> ${after.sets.length?setChips(after.sets,before.sets):'<span class="muted small">none</span>'}${before.sets.filter(x=>!after.sets.some(y=>y.k===x.k&&y.tier===x.tier)).map(x=>`<span class="chip lost">${SETS[x.k].i} ${SETS[x.k].name} ${x.tier}</span>`).join('')}</div>
+    ${monRuneCount(m)?`<div class="mgoff"><button class="btn sm" onclick="removeAllGlyphs(${m.uid})">🔮 Remove all ${monRuneCount(m)} glyphs</button></div>`:''}
+    <div class="ba"><div><div class="bal">Equipped</div>${grid(m.gl,false)}</div><div class="baar">›</div><div><div class="bal">Fitting ${changed?'<span class="dot"></span>':''}</div>${grid(MG.plan,true)}</div></div>
+    ${moving.length?`<p class="small warnline">Apply moves ${moving.map(g=>`${SETS[g.set].i} ${SLOTN[g.slot]} from <b>${esc(monName(getMon(g.eq)))}</b>`).join(', ')}.</p>`:''}
+    <div class="gcmpw" id="gcmp"><h4 class="msh">Gear Compare</h4>${gearCmpHTML(m)}</div>
+   </section>
+   <section class="mgr">${invHTML(ctx)}</section>
+   <div class="mgbar"><span class="small">${changed?`Power ${fmt(pw0)} → <b class="${pw1>=pw0?'up':'down'}">${fmt(pw1)}</b>`:'No changes yet'}</span>
+    <span class="row"><button class="btn sm" onclick="mgBest()" title="Stage the strongest gear by potential: each piece counted as if enhanced to +15 (never takes gear from other echoes)">✨ Best<span class="wideonly"> free gear</span></button><button class="btn sm" onclick="mgClear()" title="Take off every piece">Clear</button><button class="btn sm" ${changed?'':'disabled'} onclick="mgReset()">Reset</button><button class="btn gold" ${changed?'':'disabled'} onclick="mgApply()">Apply</button></span></div>
+  </div>`};
+{const st=document.createElement('style');st.textContent=`
+html body .mpage .mhead{align-items:start}
+html body .mdl{display:flex;flex-direction:column;gap:8px;min-width:0}
+html body .mdl>.mcard{width:100%}
+html body .mact{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+html body .mab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:44px;padding:4px 2px;border-radius:10px;border:1px solid var(--gold-deep);background:linear-gradient(180deg,#3a2e22,#241b13);color:var(--fg);font:inherit;font-size:10.5px;font-weight:800;line-height:1.1;text-align:center;cursor:pointer}
+html body .mab span{font-size:15px;line-height:1}
+html body .mab.gold{background:linear-gradient(180deg,#f2c46a,#b8862f);color:#2b1d05;border-color:#f2c46a}
+html body .mab:disabled{opacity:.42;cursor:default}
+html body .mab.lk{border-color:var(--gold);box-shadow:0 0 8px -3px var(--gold)}
+html body .mdh:has(.mdl .mcard.hasvw){grid-template-columns:250px minmax(0,1fr);padding-top:44px}
+html body .mdl>.mcard.hasvw{width:110px;align-self:center}
+@media (max-width:560px){html body .mdh:has(.mdl .mcard.hasvw){grid-template-columns:150px minmax(0,1fr);padding-top:30px}html body .mdl>.mcard.hasvw{width:96px}}
+html body .mtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:16px 0 4px;padding:4px;border-radius:12px;background:#0005;border:1px solid var(--line)}
+html body .mtab{padding:9px 4px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-weight:800;font-size:13.5px;cursor:pointer}
+html body .mtab.on{background:linear-gradient(180deg,#f2c46a,#b8862f);color:#2b1d05}
+html body .msh,html body .mpage .sect>h4{margin:18px 0 10px;padding-bottom:7px;border-bottom:1px solid color-mix(in srgb,var(--gold-deep) 70%,var(--line))}
+html body .mpage .sect{margin-top:0}
+html body .msec:first-child .msh{margin-top:12px}
+html body .ecta{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0}
+html body .ecta+.ecta{border-top:1px dashed var(--line)}
+html body .eci{font-size:20px;text-align:center}
+html body .ect{display:flex;flex-direction:column;gap:2px;min-width:0}
+html body .mgbig{width:100%;margin-top:14px;padding:11px;font-size:15px}
+html body .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+html body .qgrid .btn{width:100%;padding:8px 6px}
+html body .eqdoll{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);gap:6px}
+html body .eqs{--rc:var(--line);position:relative;display:grid;grid-template-columns:38px minmax(0,1fr);gap:6px;align-items:center;text-align:left;padding:5px;border-radius:10px;border:1.5px dashed var(--line);background:#0003;color:inherit;font:inherit;cursor:pointer;min-width:0;opacity:.7}
+html body .eqs.has{opacity:1;border:2px solid color-mix(in srgb,var(--rc) 80%,#000);background:linear-gradient(160deg,color-mix(in srgb,var(--rc) 30%,var(--panel)),var(--panel) 78%);box-shadow:0 0 12px -5px var(--rc)}
+html body .eqs.ra0{--rc:var(--r0)}html body .eqs.ra1{--rc:var(--r1)}html body .eqs.ra2{--rc:var(--r2)}html body .eqs.ra3{--rc:var(--r3)}html body .eqs.ra4{--rc:var(--r4)}
+html body .eqi{position:relative;width:38px;height:38px;display:grid;place-items:center;border-radius:8px;background:#0005}
+html body .eqs.has .eqi{background:color-mix(in srgb,var(--rc) 26%,#000a)}
+html body .eqi .gico{width:30px;height:30px}
+html body .eqs.has .gico{color:color-mix(in srgb,var(--rc) 75%,#fff)}
+html body .eqn{position:absolute;left:-4px;top:-5px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--gold);color:#2b1d05;font-style:normal;font-size:10.5px;font-weight:900;line-height:16px;text-align:center}
+html body .eqt{display:flex;flex-direction:column;min-width:0;font-size:12px;line-height:1.25}
+html body .eqt b{white-space:nowrap}
+html body .eqm{font-weight:700;color:#e8e2fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .mpage .sets{margin-top:12px}
+html body .mpage .lobar{gap:6px;margin-top:10px}
+html body .mpop h4{margin-top:0}
+html body .mgpc .glyph{width:100%}
+html body .mpact{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:12px}
+html body .tgl{display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px;background:#0004;border:1px solid var(--line);cursor:pointer}
+html body .tgl input{position:absolute;opacity:0;pointer-events:none}
+html body .tgs{flex:none;position:relative;width:46px;height:26px;border-radius:13px;background:#544a3d;transition:background .15s}
+html body .tgs::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+html body .tgl input:checked+.tgs{background:var(--gold)}
+html body .tgl input:checked+.tgs::after{left:23px}
+html body .tgl input:focus-visible+.tgs{outline:2px solid var(--gold);outline-offset:2px}
+html body .mrel{display:flex;gap:10px;align-items:center;margin-top:12px}
+html body .mrel .btn{flex:none}
+/* manager */
+html body .ba .lgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+html body .ba .gt.empty .gtsl{right:2px}
+html body .gcmpw{margin-top:12px}
+html body .gcmpw .msh{margin-top:6px}
+html body .gcmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+html body .gcmp .glyph{width:100%;font-size:12px}
+html body .gcmp .gempty{min-height:90px;display:grid;place-items:center;border-style:dashed}
+html body .gcact{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+html body .gcact .btn{flex:1 1 auto;padding:6px 6px;font-size:12px}
+html body .gcmpw .pdelta{margin-top:8px}
+html body .sx6{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);gap:4px;align-items:center;width:124px}
+html body .sxc{display:flex;flex-direction:column;gap:4px}
+html body .sxb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;height:36px;padding:0;border-radius:9px;border:1px solid var(--gold-deep);background:linear-gradient(180deg,#3b3048,#231c2e);color:var(--fg);font:inherit;cursor:pointer;line-height:1}
+html body .sxb b{font-size:14px}html body .sxb small{font-size:8.5px;color:var(--muted);margin-top:2px}
+html body .sxb.all{height:44px}html body .sxb.all b{font-size:11px}
+html body .sxb.on{background:linear-gradient(180deg,#f7d58a,var(--gold) 60%,var(--gold-deep));color:#2b1d05;border-color:#f7d58a}
+html body .sxb.on small{color:#4a3510}
+@media (max-width:560px){html body .sx6{width:112px;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr)}html body .sxb{height:34px}}
+`;document.body.appendChild(st)}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -10292,7 +10519,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='df3a3ed29f',OFF_N=134;
+const OFF_VER='6c22501646',OFF_N=134;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
