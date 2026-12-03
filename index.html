@@ -11001,18 +11001,25 @@ function abyssFoes(uids,mult,o={}){const tp=Math.max(1500,runPower(uids)),n=o.n|
  const sp=()=>(B&&B.speed)||1;
  function zfx(html,x,y,w,h,cls){const host=document.getElementById('battle');if(!host)return null;const d=document.createElement('div');
    d.className='zfx '+(cls||'');d.setAttribute('aria-hidden','true');d.style.cssText=`left:${x-w/2}px;top:${y-h/2}px;width:${w}px;height:${h}px`;d.innerHTML=html;host.appendChild(d);return d}
- /* the slap: contact lands 40% of the way through the swing */
- const SLAP_MS=300,SLAP_HIT=.4;
- function slapFx(t){const r=fxBox(t);if(!r)return 0;const S=Math.max(96,r.width*1.45),x=r.left+r.width/2,y=r.top+r.height*.4,D=SLAP_MS/sp();
-   const k=[{transform:`translate(${S*1.3}px,${-S*.25}px) rotate(38deg) scale(1.15)`,opacity:0},
-            {transform:`translate(${S*.75}px,${-S*.12}px) rotate(22deg) scale(1.1)`,opacity:1,offset:.15},
-            {transform:'translate(0,0) rotate(-4deg) scale(1)',opacity:1,offset:SLAP_HIT},
-            {transform:`translate(${-S*1.4}px,${S*.18}px) rotate(-32deg) scale(.95)`,opacity:0}];
-   [[0,1],[28,.38],[56,.16]].forEach(([dl,op],i)=>{const d=zfx('<span>✋</span>',x,y,S,S,'zhand'+(i?' ghost':''));if(!d)return;d.style.fontSize=(S*.92)+'px';d.style.opacity=0;
-     d.animate(k.map(f=>({...f,opacity:f.opacity*op})),{duration:D,delay:dl/sp(),easing:'cubic-bezier(.3,.1,.5,1)',fill:'both'}).onfinish=()=>d.remove()});
-   sound('zwhoosh');const card=document.getElementById('u-'+t.bid);
-   if(card&&card.animate)card.animate([{transform:'none'},{transform:'translateX(-16px) rotate(-7deg)'},{transform:'translateX(5px) rotate(2deg)'},{transform:'none'}],{duration:280/sp(),delay:D*SLAP_HIT,easing:'ease-out'});
-   return D*SLAP_HIT}
+ /* the slap: a big hand with weight. Contact lands 40% of the way through the swing; the hand stops dead there for a
+    beat (hit-stop) and squashes before it follows through. On contact the field shakes, a shock ring flashes and a
+    red handprint stays on the card for a moment. */
+ const SLAP_MS=360,SLAP_HIT=.4;
+ function slapFx(t,crit){const r=fxBox(t);if(!r)return 0;const S=Math.max(96,r.width*1.5),x=r.left+r.width/2,y=r.top+r.height*.4,D=SLAP_MS/sp();
+   const k=[{transform:`translate(${S*1.35}px,${-S*.28}px) rotate(40deg) scale(1.18)`,opacity:0,easing:'cubic-bezier(.5,0,.9,.5)'},
+            {transform:`translate(${S*.8}px,${-S*.14}px) rotate(24deg) scale(1.12)`,opacity:1,offset:.14,easing:'cubic-bezier(.6,0,1,1)'},
+            {transform:'translate(0,0) rotate(-3deg) scale(1.1,.9)',opacity:1,offset:SLAP_HIT},
+            {transform:`translate(${-S*.07}px,${S*.02}px) rotate(-7deg) scale(1.04,.97)`,opacity:1,offset:SLAP_HIT+.13,easing:'cubic-bezier(.4,0,.7,1)'},
+            {transform:`translate(${-S*1.45}px,${S*.2}px) rotate(-34deg) scale(.95)`,opacity:0}];
+   [[0,1],[30,.36],[60,.15]].forEach(([dl,op],i)=>{const d=zfx('<span>✋</span>',x,y,S,S,'zhand'+(i?' ghost':''));if(!d)return;d.style.fontSize=(S*.92)+'px';d.style.opacity=0;
+     d.animate(k.map(f=>({...f,opacity:f.opacity*op})),{duration:D,delay:dl/sp(),fill:'both'}).onfinish=()=>d.remove()});
+   sound('zwhoosh');const card=document.getElementById('u-'+t.bid),hitAt=D*SLAP_HIT,J=crit?30:22;
+   if(card&&card.animate)card.animate([{transform:'none'},{transform:`translateX(${-J}px) rotate(${crit?-11:-8}deg) scale(.97)`,offset:.22},{transform:'translateX(7px) rotate(3deg)',offset:.55},{transform:'translateX(-2px) rotate(-1deg)',offset:.8},{transform:'none'}],{duration:420/sp(),delay:hitAt,easing:'ease-out'});
+   setTimeout(()=>{if(!B||B.sim)return;vfxShake(crit?11:6);
+     spr({tex:'circle_03',col:'#ffffff',x,y,s0:40,s1:crit?260:200,a0:.85,a1:0,life:260});spr({tex:'light_01',col:'#fff4e8',x,y,s0:60,s1:crit?220:160,a0:.9,a1:0,life:200});
+     const m=zfx('<span>🖐️</span>',x-r.width*.06,y+r.height*.02,r.width*.7,r.width*.7,'zprint');if(m){m.style.fontSize=(r.width*.62)+'px';
+       m.animate([{opacity:0,transform:'rotate(-14deg) scale(1.15)'},{opacity:crit?.7:.55,transform:'rotate(-14deg) scale(1)',offset:.08},{opacity:crit?.6:.45,transform:'rotate(-14deg) scale(1)',offset:.55},{opacity:0,transform:'rotate(-14deg) scale(1)'}],{duration:900/sp(),fill:'both'}).onfinish=()=>m.remove()}},hitAt);
+   return hitAt}
  /* the stomp: a boot sole, outline and tread lugs */
  let zbId=0;
  function bootSVG(){const id='zbc'+(++zbId),sole='M50 4C78 4 92 30 92 62C92 92 82 112 76 134C72 150 74 160 76 176C80 210 70 236 50 236C30 236 20 210 24 176C26 160 28 150 24 134C18 112 8 92 8 62C8 30 22 4 50 4Z';
@@ -11038,34 +11045,51 @@ function abyssFoes(uids,mult,o={}){const tp=Math.max(1500,runPower(uids)),n=o.n|
    for(let i=0;i<10;i++){const ang=rnd(Math.PI*.9,Math.PI*2.1),v=rnd(160,340);spr({tex:'dirt_01',col:'#c49a6a',x:q.x,y:q.y+30,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v-60,g:700,s0:rnd(16,28),s1:6,a0:1,a1:0,life:rnd(420,620),r:rnd(0,6.28),vr:rnd(-6,6)})}}
  const mine=(u,s)=>u&&u.zach&&s&&(s.zslap||s.zstomp);
  {const base=vfxCast;vfxCast=function(u,s,ts){if(!mine(u,s)||!vfxOn()||!ts||!ts.length)return base.apply(this,arguments);
-   if(s.zslap)return {lead:120,gap:430,extra:0};
+   if(s.zslap)return {lead:150,gap:470,extra:0};
    const lead=380;stompDrop(ts[0],lead);return {lead,gap:0,extra:300}}}
  /* the game keeps its own copy of vfxHit (vfxHitD), so the hand and the boot are timed from hit itself: the default
     impact sparks play at B.fxLead, and the slap's contact (SLAP_MS*SLAP_HIT in) is lined up with that moment */
- {const base=hit;hit=function(a,t,s){if(B&&!B.sim&&t&&mine(a,s)&&vfxOn()){const L=B.fxLead||0,id=B.id,go=f=>(ms)=>setTimeout(()=>{if(B&&B.id===id&&!B.sim)f(t)},Math.max(0,ms)/sp());
-     if(s.zslap)go(slapFx)(L*1-SLAP_MS*SLAP_HIT);else go(stompLand)(L)}
-   if(!(B&&!B.sim&&mine(a,s)))return base.apply(this,arguments);
-   const o=sfx,map=s.zstomp?{hit:'zstomp',crit:'zstomp',glance:'zstomp'}:{hit:'zslap',crit:'zslapCrit',glance:'zslap'};
-   sfx=function(k){return o.apply(this,[map[k]||k,...[].slice.call(arguments,1)])};try{return base.apply(this,arguments)}finally{sfx=o}}}}
+ {const base=hit;hit=function(a,t,s){if(!(B&&!B.sim&&t&&mine(a,s)))return base.apply(this,arguments);
+   const fx=vfxOn(),L=B.fxLead||0,id=B.id,o=sfx,map=s.zstomp?{hit:'zstomp',crit:'zstomp',glance:'zstomp'}:{hit:'zslap',crit:'zslapCrit',glance:'zslap'};
+   let crit=false;sfx=function(k){if(k==='crit')crit=true;return o.apply(this,[map[k]||k,...[].slice.call(arguments,1)])};
+   let r;try{r=base.apply(this,arguments)}finally{sfx=o}
+   if(fx){const go=(f,ms)=>setTimeout(()=>{if(B&&B.id===id&&!B.sim)f(t,crit)},Math.max(0,ms)/sp());
+     if(s.zslap)go(slapFx,L-SLAP_MS*SLAP_HIT);else go(stompLand,L)}
+   return r}}}
 /* ---- his sounds: thwomps and smacks instead of blades (2026-12-03) ----
    Each sound is a punch clip from the game's own impact pack plus a low sine thump; the generated
    versions (SYN) play until the clips are decoded, or if the clips are missing. They're listed in
    ⚙ → Sound test like every other event, so they can be heard and switched there. */
+/* the slap, in layers: fingers crack, then the palm lands ~12 ms later; a skin "pap"; the flesh-and-weight of a heavy
+   soft impact and a punch pitched down; a low sine/triangle thump for heft; a short room tail. A critical slap is
+   heavier and rings longer. With the clips not decoded yet, filtered noise stands in for the flesh layer. */
+const ZSOFT=['impactSoft_heavy_0','impactSoft_heavy_1'];
+function zSlapSnd(heavy,clips){const p=jit(1,.05);
+  sn(.025,.75,{type:'highpass',f:3000*p});sn(.03,.6,{f:2000*p,q:.7,d:.012});
+  sn(.1,.55,{f:1100*p,f2:420,q:.9,d:.006});
+  if(clips){clip(pk(ZSOFT),heavy?1:.85,{d:.004,rate:jit(heavy?.95:1.08,.04)});clip(pk(PUNCH_H),heavy?.7:.45,{d:.002,rate:jit(heavy?.72:.85,.04)})}
+  else sn(.16,.6,{type:'lowpass',f:900,f2:180,d:.004});
+  sv('sine',(heavy?85:100)*p,heavy?.42:.28,heavy?.9:.7,{f2:heavy?30:40,d:.004});
+  sv('triangle',heavy?52:62,heavy?.4:.3,.3,{f2:30,lp:220,d:.006});
+  sn(heavy?.5:.32,heavy?.28:.18,{f:900,f2:300,q:.5,d:.02,rv:heavy?.9:.7});return true}
+const zClips=()=>!!(SFXBUF[ZSOFT[0]]&&SFXBUF[ZSOFT[1]]&&SFXBUF[PUNCH_H[0]]);
 Object.assign(SYN,{
- zwhoosh:()=>{sn(.16,.32,{f:700,f2:2600,q:.9,a:.05})},
- zslap:()=>{const p=jit(1,.08);sn(.05,.9,{type:'highpass',f:1800*p,d:0});sn(.12,.7,{f:900*p,f2:300,q:.7});sv('sine',150*p,.22,.8,{f2:48});sn(.18,.35,{type:'lowpass',f:500,f2:120,d:.01})},
- zslapCrit:()=>{const p=jit(1,.06);sn(.06,1,{type:'highpass',f:1500*p});sn(.16,.8,{f:700*p,f2:200,q:.7});sv('sine',120*p,.4,1,{f2:34});sn(.3,.5,{type:'lowpass',f:420,f2:90,d:.02,rv:.3})},
+ zwhoosh:()=>{sn(.22,.38,{f:380,f2:1500,q:.7,a:.12});sn(.16,.12,{type:'highpass',f:2500,f2:5000,a:.1})},
+ zslap:()=>zSlapSnd(false,false),
+ zslapCrit:()=>zSlapSnd(true,false),
  zfall:()=>{sn(.36,.22,{f:1800,f2:380,q:.8,a:.2})},
  zstomp:()=>{sv('sine',95,.7,1,{f2:26,a:.003});sv('triangle',60,.5,.5,{f2:24,lp:300});sn(.5,.9,{type:'lowpass',f:700,f2:70,rv:.35});sn(.08,.55,{type:'highpass',f:1200,d:.005});sn(.35,.3,{f:260,f2:90,q:.6,d:.05})}});
 ['zwhoosh','zslap','zslapCrit','zfall','zstomp'].forEach(k=>{SOUNDS[k]=()=>playSfx(k)});
 Object.assign(SFXOPT,{
- zslap:{l:'Zach’s slap',o:[['punch','Punch + thump',()=>{const a=clip(pk(PUNCH_M),1,{rate:jit(.92,.05)});if(a){clip(pk(PUNCH_H),.55,{d:.015,rate:jit(1.1,.05)});sv('sine',140,.22,.7,{f2:46});sn(.04,.5,{type:'highpass',f:2200})}return a}],['synth','Generated',null]]},
- zslapCrit:{l:'Zach’s slap (critical)',o:[['punch','Heavy punch + boom',()=>{const a=clip(pk(PUNCH_H),1,{rate:jit(.85,.04)});if(a){clip(pk(PUNCH_M),.7,{d:.02});sv('sine',110,.45,.95,{f2:32});sn(.05,.6,{type:'highpass',f:1800})}return a}],['synth','Generated',null]]},
+ zslap:{l:'Zach’s slap',o:[['hand','Big hefty hand',()=>zClips()&&zSlapSnd(false,true)],['synth','Generated',null]]},
+ zslapCrit:{l:'Zach’s slap (critical)',o:[['hand','Big hefty hand',()=>zClips()&&zSlapSnd(true,true)],['synth','Generated',null]]},
  zstomp:{l:'Zach’s stomp',o:[['thwomp','Thwomp',()=>{const a=clip(pk(PUNCH_H),1,{rate:jit(.6,.04)});if(a){clip(pk(PUNCH_H),.8,{d:.01,rate:jit(.78,.04)});sv('sine',90,.75,1,{f2:24,a:.003});sn(.45,.7,{type:'lowpass',f:600,f2:60,rv:.3})}return a}],['synth','Generated',null]]}});
 document.head.insertAdjacentHTML('beforeend',`<style>
 #battle .zfx{position:absolute;z-index:30;pointer-events:none;display:grid;place-items:center;will-change:transform,opacity}
 #battle .zfx.zhand span{line-height:1;filter:drop-shadow(0 6px 10px #000a)}
 #battle .zfx.zhand.ghost span{filter:blur(2px)}
+#battle .zfx.zprint{z-index:29}
+#battle .zfx.zprint span{line-height:1;filter:grayscale(1) brightness(.75) sepia(1) hue-rotate(-40deg) saturate(7)}
 #battle .zfx.zboot svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 3px 6px #000c)}
 </style>`);
 /*@@SONATA-END*/
@@ -11089,7 +11113,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='877b3cf0a9',OFF_N=160;
+const OFF_VER='d492a71240',OFF_N=160;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
