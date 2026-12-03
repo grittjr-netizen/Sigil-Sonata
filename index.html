@@ -10773,6 +10773,144 @@ html body .wpip .pimg{width:100%;height:100%;object-fit:cover}html body .wpip .p
 html body .wpip.kill{border-color:#c2416b}html body .wpip.res{border-color:#f2c46a}html body .wpip.done{opacity:.4;filter:grayscale(.7)}
 html body .wpip.font{color:#fff;background:radial-gradient(circle,#fff 0,#c9d6ff 45%,#3b4a80 100%);border-color:#c9d6ff}
 html body .wsum{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:6px 0 0}`;document.body.appendChild(st)}
+/* ---- 90_zach_echo.js ---- */
+/* ============ Zach, the special Echo (the user's design, 2026-12-02) ============
+   Joins (already awakened, 6★ Lv 1, locked) when the story ends (Act V, "The First Verse") or with the gift code IMABITCH.
+   Never summoned, never in the Codex: his family (FAM.zach) is not in FAMILIES and his element (Font) is not in ELEMENTS.
+   Element Font: advantage over every element (×1.3 damage, +15% crit, like any advantage); enemies hit him normally.
+   Stats at 6★ Lv 60: HP 20,000 · DEF 2,000 · ATK 0 · SPD 200 · Resistance 50% · Accuracy 50% (scaled down below that).
+   Bitch!   power 690% ATK × DEF/100. 50% chance per slap to ignore Defense, then 50% Burn and 50% Defense Break.
+            A crit slaps again; a kill slaps another enemy. At most 5 slaps per use.
+   Stomp!   power 1000% ATK × DEF/100, ignores Defense, cooldown 3. A kill, with room on the team (under 4 standing),
+            brings the enemy over to fight for him at 25% HP for the rest of the battle.
+   Too Slow   at the start of a battle his ATK becomes his DEF. Dodges 50% of hits, and answers a dodge with Bitch!
+              (once per enemy action, not while Stunned). Each hit that lands: DEF +50% of his starting DEF, up to +300%.
+   Not Today  immune to Defense Break. A killing blow leaves him at 1 HP with Endure for 1 turn (cooldown 10 of his turns).
+              Endure (a buff): HP can't go below 1 while it lasts.
+   After a win he says a line above his card on the Victory page (ZSAY_LINES). */
+const FONT_I=`<svg class="fonti" viewBox="0 0 24 24" width="1em" height="1em" aria-label="Font"><defs><radialGradient id="fontq" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ecebf3"/><stop offset="1" stop-color="#9f9bb8"/></radialGradient></defs><path d="M3.6 21.5V11.6a8.4 8.4 0 0 1 16.8 0v9.9" fill="none" stroke="#e6d9c2" stroke-width="2.8" stroke-linecap="round"/><path d="M7 21.5v-9a5 5 0 0 1 10 0v9" fill="none" stroke="#8d7f6a" stroke-width="1"/><circle cx="12" cy="15" r="5.2" fill="url(#fontq)"/></svg>`;
+ELEM.font={n:'Font',i:FONT_I};
+FXC.font=['#ffffff','#ece9f6','#c9c3e0'];ELC.font='#efeaff';PROJ.font=['star_08',0];
+FAM.zach={key:'zach',name:'Zach',emoji:'🖐️',nat:5,arch:'defense',s1e:'defDown',sn:['Bitch!','Stomp!','Too Slow','Not Today'],kit:null};
+POR.zach={font:'echo_zach'};
+const isZachM=m=>!!m&&m.fam==='zach';
+{const st=document.createElement('style');st.textContent=`.el-font{--c:#eeeaf8;--hr:0deg}.cast-font{--cc:#f4f1ff}.sf-font{background:radial-gradient(circle,#ffffff66,transparent 70%)}
+.fonti{display:inline-block;vertical-align:-.16em;filter:drop-shadow(0 0 1px #000) drop-shadow(0 1px 1.5px #000c)}
+.zsay{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 10px}
+.zsay .zbub{position:relative;max-width:260px;padding:8px 14px;border-radius:14px;background:#f4f1ff;color:#1b1626;font-weight:700;font-size:15px;text-align:center;box-shadow:0 4px 14px #0008;animation:zpop .35s ease-out both}
+.zsay .zbub:after{content:'';position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:8px solid transparent;border-bottom:0;border-top-color:#f4f1ff}
+.zsay .mcard{width:96px}
+@keyframes zpop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}`;document.head.appendChild(st)}
+
+/* ---- stats ---- */
+const ZACH_L60={hp:20000,def:2000,atk:0,spd:200,cr:15,cd:50,res:50,acc:50};
+const zachK=(g,l)=>GM[g]*(1+.04*(l-1))/(GM[6]*(1+.04*59));
+{const base=statsFor;statsFor=function(fk,el,grade,level,aw){const k0=typeof fk==='string'?fk:fk&&fk.key;if(k0!=='zach')return base.apply(this,arguments);
+  const k=zachK(grade,level),Z=ZACH_L60;return {hp:Math.round(Z.hp*k),atk:0,def:Math.round(Z.def*k),spd:Z.spd-(6-grade),cr:Z.cr,cd:Z.cd,res:Z.res,acc:Z.acc}}}
+{const base=baseOf;baseOf=function(f,el){if(!f||f.key!=='zach')return base(f,el);const k=GM[6]*(1+.04*59)*NATM[5],Z=ZACH_L60;
+  return {hp:Z.hp/k,atk:0,def:Z.def/k,spd:Z.spd-5,cr:Z.cr,res:Z.res,acc:Z.acc}}}
+{const base=monName;monName=function(m){return isZachM(m)?'Zach':base(m)}}
+/* his skills are fixed: no skill-ups (so a Skillwisp is never spent on him) */
+{const base=skillRoom;skillRoom=function(m){return isZachM(m)?0:base(m)}}
+/* his echo page: "The Outsider", and no family-collection line (he has no other elements) */
+{const base=monDetail;monDetail=function(uid){const h=base.apply(this,arguments),m=getMon(uid);if(!isZachM(m)||typeof h!=='string')return h;
+  return h.replace('Font Zach · Awakened','The Outsider · Awakened').replace(/<span class="muted">📖 \d\/5 Zach elements[^<]*<\/span>/,'')}}
+
+/* ---- skills ---- */
+{const base=buildSkills;buildSkills=function(f,el,aw,sl){if(!f||f.key!=='zach')return base(f,el,aw,sl);
+  const sk=(o)=>Object.assign({hits:1,cd:0,cdLeft:0,eff:[],self:[],pre:[],scale:'atk',mult:0,max:1,lv:1},o);
+  return [sk({name:'Bitch!',target:'enemy',scale:'atkdef',mult:6.9,zslap:true,eff:[{t:'burn',ch:50,turns:2},{t:'defDown',ch:50,turns:2}]}),
+    sk({name:'Stomp!',target:'enemy',scale:'atkdef',mult:10,cd:3,ignoreDef:true,zstomp:true}),
+    sk({name:'Too Slow',passive:true,target:'self',pv:{type:'zdodge',val:50,def:50,cap:300}}),
+    sk({name:'Not Today',passive:true,target:'self',pv:{type:'zendure',cd:10}})]}}
+{const base=descSkill;descSkill=function(s){if(!s)return base(s);
+  if(s.zslap)return 'Slaps an enemy (power 690% ATK, multiplied by DEF/100). Each slap has a 50% chance to ignore all Defense, then a 50% chance of Burn for 2 turns and a 50% chance of Defense Break for 2 turns. A critical hit slaps again; if the enemy dies, he slaps another enemy. At most 5 slaps.';
+  if(s.zstomp)return 'Stomps an enemy (power 1000% ATK, multiplied by DEF/100). Ignores all Defense. If the enemy dies and fewer than 4 of your team are standing, it joins your side at 25% HP for the rest of the battle.';
+  return base(s)}}
+{const base=passiveText;passiveText=function(p){switch(p&&p.type){
+  case 'zdodge':return `Passive. At the start of every battle his ATK becomes equal to his DEF. Dodges ${p.val}% of attacks, and answers a dodge with Bitch! (not while Stunned). Every hit that lands raises his DEF by ${p.def}% of its starting value, up to +${p.cap}%.`;
+  case 'zendure':return `Passive. Immune to Defense Break. A killing blow leaves him at 1 HP with Endure for 1 turn (his HP can't drop below 1). Cooldown ${p.cd} turns.`}
+  return base(p)}}
+Object.assign(EFFN,{endure:'Endure'});Object.assign(EFFD,{endure:'HP can’t drop below 1'});Object.assign(STL,{endure:'ENDURE'});
+
+/* ---- battle ---- */
+{const base=mkUnit;mkUnit=function(o){const u=base(o);if(u.fk==='zach'){u.zach=true;u.atk=u.def;u._d0=u.def;u._endCd=0}return u}}
+/* Font has the edge on everyone; nobody has the edge on Font */
+{const base=hit;hit=function(a,t,s,m){if(!B||!a||!t||t.dead)return base(a,t,s,m);const foe=a.side!==t.side;
+  const had=Object.prototype.hasOwnProperty.call(ADV,'font'),sv=ADV.font;
+  if(a.el==='font'&&t.el!=='font')ADV.font=t.el;else delete ADV.font;
+  try{
+    /* Too Slow: half of all hits miss him, and he answers */
+    if(foe&&t.zach&&R()*100<50){floatT(t,'Dodged!','res');statusFx(t,'immune');sfx('resist');
+      if(!t.debuffs.stun&&!B.countering&&t._zcT!==B.turns){t._zcT=B.turns;(B._zq=B._zq||[]).push([t,a])}return 0}
+    if(s&&s.scale==='atkdef'){s=Object.assign({},s,{scale:'atk'});m=m*eDef(a)/100}
+    let forced=null;if(s&&s.zslap){forced=R()*100<eCr(a)+(t.el!=='font'?15:0);a.cr+=forced?1000:-1000}
+    let d;try{d=base(a,t,s,m)}finally{if(forced!==null)a.cr-=forced?1000:-1000}
+    if(forced!==null)B._zcrit=!!forced&&d>0;
+    if(foe&&t.zach&&d>0&&!t.dead){const d0=t._d0||t.def;t.def=Math.min(Math.round(d0*4),Math.round(t.def+d0*.5))}
+    return d}
+  finally{if(had)ADV.font=sv;else delete ADV.font}}}
+/* Not Today: Endure instead of dying */
+{const base=kill;kill=function(u){if(u&&!u.dead&&B&&!(B.duel&&D)){
+    if(u.buffs&&u.buffs.endure){u.hp=1;floatT(u,'Endure','res');return}
+    if(u.zach&&!(u._endCd>0)){u.hp=1;u.buffs.endure={turns:1};u._endCd=10;floatT(u,'Endure!','heal');statusFx(u,'immune');sfx('buff');return}}
+  return base(u)}}
+{const base=endTurn;endTurn=function(u,used){if(u&&u.zach&&u._endCd>0)u._endCd--;return base(u,used)}}
+{const base=applyEff;applyEff=function(src,t,e,sk){if(t&&t.zach&&e&&e.t==='defDown'&&!t.dead){floatT(t,'Immune','res');return}return base(src,t,e,sk)}}
+{const base=putDebuff;putDebuff=function(t,k,turns){if(t&&t.zach&&k==='defDown')return;return base(t,k,turns)}}
+
+/* Bitch!: slap, and keep slapping on a crit or a kill, up to 5 */
+function zachSlaps(u,t,s){const foes=foesOf(u);let n=0,lastL=0;const vb=vfxCast(u,s,t?[t]:[]);
+  while(n<5&&t&&!t.dead&&!u.dead&&B&&!B.over){
+    B.fxLead=vb.lead+n*vb.gap;B.fxH=n;lastL=Math.max(lastL,B.fxLead);n++;
+    B._zcrit=false;const one=Object.assign({},s,{ignoreDef:R()<.5});const d=hit(u,t,one,s.mult);
+    if(d>0&&!t.dead)s.eff.forEach(e=>applyEff(u,t,e));
+    if(d>0&&u.leech&&!u.dead)heal(u,Math.round(d*u.leech/100));
+    if(t.dead){const nx=pickFoe(u,alive(foes).filter(inPlay));if(!nx)break;if(n<5)floatT(u,'Next!','fx');t=nx;continue}
+    if(!B._zcrit)break;if(n<5)floatT(u,'Again!','fx')}
+  B._zcrit=false;B.fxLead=0;B.fxH=0;B.fxLast=0;B.fxDone=lastL;B.fxExtra=vb.extra;
+  if(lastL>0&&!B.sim){const id=B.id;setTimeout(()=>{if(B&&B.id===id)updAll()},lastL/B.speed+30)}else updAll()}
+let zrSeq=0;
+function zachRecruit(u,t){if(!B||B.duel||t.titan||!t.dead||t.side===u.side)return;const mates=matesOf(u);if(alive(mates).length>=4)return;
+  for(let i=mates.length-1;i>=0;i--)if(mates[i].recruit&&mates[i].dead)mates.splice(i,1);
+  const r=Object.assign({},t,{bid:'zr'+(++zrSeq)+'_'+t.bid,side:u.side,dead:false,hp:Math.max(1,Math.round(t.maxHp*.25)),atb:0,buffs:{},debuffs:{},shield:0,
+    boss:false,charging:null,recruit:true,uid:undefined,skills:t.skills.map(x=>Object.assign({},x,{cdLeft:0}))});
+  ['_ahT','_thT','_anchT','_curseT','_cgT','_ctr','_zcT','downShown','zeroShown','undyUsed'].forEach(k=>delete r[k]);
+  mates.push(r);bmsg(`${t.name} joins ${u.name}’s side!`);
+  if(!B.sim){drawRow(u.side==='a'?'A':'E');floatT(r,'Joins you!','heal');statusFx(r,'regen')}}
+{const base=doSkill;doSkill=function(u,i,target){const s=u&&u.skills&&u.skills[i];
+  if(s&&(s.zslap||s.zstomp)&&B&&!B.over){const t=target&&!target.dead&&target.side!==u.side?target:pickFoe(u,alive(foesOf(u)).filter(inPlay));
+    if(s.zslap){bmsg(`${u.name} uses ${s.name}!`);anim(u,u.side==='a'?'act-a':'act-e');castFx(u,true);if(t)zachSlaps(u,t,s);else updAll()}
+    else{base(u,i,t);if(t&&t.dead)zachRecruit(u,t)}}
+  else base(u,i,target);
+  if(B&&B._zq&&B._zq.length){const q=B._zq;B._zq=[];q.forEach(([z,a])=>{if(!B.over&&!z.dead&&!a.dead&&!z.debuffs.stun){B.countering=true;floatT(z,'Counter!','fx');try{zachSlaps(z,a,z.skills[0])}finally{B.countering=false}}})}}}
+
+/* ---- he joins: the end of the story, or the code ---- */
+function zachGrant(how){if(!S||S.zachGot)return null;
+  const m={uid:S.nid++,fam:'zach',el:'font',grade:6,level:1,xp:0,aw:true,lock:true,gl:[0,0,0,0,0,0]};S.mons.push(m);S.zachGot=how;return m}
+const zachStoryDone=()=>{try{const a=STORY.find(x=>x.id==='a5'),c=a&&a.chapters.find(x=>x.id==='verse');return !!(c&&chDone(a,c))}catch(e){return false}};
+{const a=STORY.find(x=>x.id==='a5'),c=a&&a.chapters.find(x=>x.id==='verse');if(c)c.reward={...(c.reward||{}),zach:1}}
+{const base=givePrize;givePrize=function(z,lines){base(z,lines);if(z&&z.zach&&zachGrant('story')){const t='🖐️ Zach joins you as an Echo';lines?lines.push(t):toast(t+'.')}}}
+/* a save that finished the story before Zach existed gets him the next time the screen draws */
+{const base=render;render=function(){const r=base.apply(this,arguments);if(S&&!S.zachGot&&S.story&&zachStoryDone()&&zachGrant('story')){persist();toast('🖐️ Zach joins you as an Echo.')}return r}}
+CODES.IMABITCH={label:'Zach joins you',zach:true};
+{const base=redeemCode;redeemCode=function(){const el=document.getElementById('codeIn'),c=el?el.value.trim().toUpperCase():'';if(c!=='IMABITCH')return base();
+  if(S.zachGot)return toast('Zach is already with you.');S.redeemed=S.redeemed||[];if(!S.redeemed.includes(c))S.redeemed.push(c);
+  zachGrant('code');persist();closeAll();toast('🖐️ Redeemed: Zach joins you as an Echo.')}}
+
+/* ---- his word on the Victory page ---- */
+const ZSAY_LINES=[['That was easy.',40],['Bitchen.',20],['Big Penis!',20],['Your moves are weak!',20]];
+const ZSAY={p:null};
+function zachLine(){let r=R()*100;for(const [t,w] of ZSAY_LINES){if((r-=w)<0)return t}return ZSAY_LINES[0][0]}
+{const base=victory;victory=function(){if(B&&!B.sim&&!B.run&&!(REP&&REP.dk===B.dk&&REP.s===B.s)){const z=B.allies.find(u=>u.zach&&u.uid!=null&&!u.recruit);ZSAY.p=z?{uid:z.uid,line:zachLine(),t:Date.now()}:null}
+  return base()}}
+{const base=openModal;openModal=function(fn,...rest){const z=ZSAY.p;
+  if(z&&typeof fn==='function'&&Date.now()-z.t<6000){const f0=fn;let mine=null;
+    fn=function(){const h=f0.apply(this,arguments);if(typeof h!=='string')return h;
+      if(mine===null){mine=h.includes('>Victory</h3>');if(mine)ZSAY.p=null}
+      if(!mine)return h;const m=getMon(z.uid),i=h.indexOf('</h3>');if(!m||i<0)return h;
+      return h.slice(0,i+5)+`<div class="zsay"><div class="zbub">“${esc(z.line)}”</div>${mcard(m,{pw:false})}</div>`+h.slice(i+5)}}
+  return base.call(this,fn,...rest)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -10787,7 +10925,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='e27fdefe21',OFF_N=134;
+const OFF_VER='df589965b6',OFF_N=135;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
