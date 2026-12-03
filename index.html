@@ -10798,9 +10798,9 @@ html body .wsum{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;marg
    Never summoned, never in the Codex: his family (FAM.zach) is not in FAMILIES and his element (Font) is not in ELEMENTS.
    Element Font: advantage over every element (×1.3 damage, +15% crit, like any advantage); enemies hit him normally.
    Stats at 6★ Lv 60: HP 20,000 · DEF 2,000 · ATK 0 · SPD 200 · Resistance 50% · Accuracy 50% (scaled down below that).
-   Bitch!   power 690% ATK × DEF/100. 50% chance per slap to ignore Defense, then 50% Burn and 50% Defense Break.
+   Bitch!   power 690% ATK × DEF/1000. 50% chance per slap to ignore Defense, then 50% Burn and 50% Defense Break.
             A crit slaps again; a kill slaps another enemy. At most 5 slaps per use.
-   Stomp!   power 1000% ATK × DEF/100, ignores Defense, cooldown 3. A kill, with room on the team (under 4 standing),
+   Stomp!   power 1000% ATK × DEF/1000, ignores Defense, cooldown 3. A kill, with room on the team (under 4 standing),
             brings the enemy over to fight for him at 25% HP for the rest of the battle.
    Too Slow   at the start of a battle his ATK becomes his DEF. Dodges 50% of hits, and answers a dodge with Bitch!
               (once per enemy action, not while Stunned). Each hit that lands: DEF +50% of his starting DEF, up to +300%.
@@ -10841,8 +10841,8 @@ const zachK=(g,l)=>GM[g]*(1+.04*(l-1))/(GM[6]*(1+.04*59));
     sk({name:'Too Slow',passive:true,target:'self',pv:{type:'zdodge',val:50,def:50,cap:300}}),
     sk({name:'Not Today',passive:true,target:'self',pv:{type:'zendure',cd:10}})]}}
 {const base=descSkill;descSkill=function(s){if(!s)return base(s);
-  if(s.zslap)return 'Slaps an enemy (power 690% ATK, multiplied by DEF/100). Each slap has a 50% chance to ignore all Defense, then a 50% chance of Burn for 2 turns and a 50% chance of Defense Break for 2 turns. A critical hit slaps again; if the enemy dies, he slaps another enemy. At most 5 slaps.';
-  if(s.zstomp)return 'Stomps an enemy (power 1000% ATK, multiplied by DEF/100). Ignores all Defense. If the enemy dies and fewer than 4 of your team are standing, it joins your side at 25% HP for the rest of the battle.';
+  if(s.zslap)return 'Slaps an enemy (power 690% ATK, multiplied by DEF/1000). Each slap has a 50% chance to ignore all Defense, then a 50% chance of Burn for 2 turns and a 50% chance of Defense Break for 2 turns. A critical hit slaps again; if the enemy dies, he slaps another enemy. At most 5 slaps.';
+  if(s.zstomp)return 'Stomps an enemy (power 1000% ATK, multiplied by DEF/1000). Ignores all Defense. If the enemy dies and fewer than 4 of your team are standing, it joins your side at 25% HP for the rest of the battle.';
   return base(s)}}
 {const base=passiveText;passiveText=function(p){switch(p&&p.type){
   case 'zdodge':return `Passive. At the start of every battle his ATK becomes equal to his DEF. Dodges ${p.val}% of attacks, and answers a dodge with Bitch! (not while Stunned). Every hit that lands raises his DEF by ${p.def}% of its starting value, up to +${p.cap}%.`;
@@ -10860,7 +10860,7 @@ Object.assign(EFFN,{endure:'Endure'});Object.assign(EFFD,{endure:'HP can’t dro
     /* Too Slow: half of all hits miss him, and he answers */
     if(foe&&t.zach&&R()*100<50){floatT(t,'Dodged!','res');statusFx(t,'immune');sfx('resist');
       if(!t.debuffs.stun&&!B.countering&&t._zcT!==B.turns){t._zcT=B.turns;(B._zq=B._zq||[]).push([t,a])}return 0}
-    if(s&&s.scale==='atkdef'){s=Object.assign({},s,{scale:'atk'});m=m*eDef(a)/100}
+    if(s&&s.scale==='atkdef'){s=Object.assign({},s,{scale:'atk'});m=m*eDef(a)/1000}
     let forced=null;if(s&&s.zslap){forced=R()*100<eCr(a)+(t.el!=='font'?15:0);a.cr+=forced?1000:-1000}
     let d;try{d=base(a,t,s,m)}finally{if(forced!==null)a.cr-=forced?1000:-1000}
     if(forced!==null)B._zcrit=!!forced&&d>0;
@@ -11163,7 +11163,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='c8cf2d9301',OFF_N=160;
+const OFF_VER='b69e8d8c54',OFF_N=160;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
