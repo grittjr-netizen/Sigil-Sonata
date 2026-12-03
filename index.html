@@ -11104,17 +11104,21 @@ function zSlapSnd(heavy,clips){const p=jit(1,.05);
   sv('triangle',heavy?52:62,heavy?.4:.3,.3,{f2:30,lp:220,d:.006});
   sn(heavy?.5:.32,heavy?.28:.18,{f:900,f2:300,q:.5,d:.02,rv:heavy?.9:.7});return true}
 const zClips=()=>!!(SFXBUF[ZSOFT[0]]&&SFXBUF[ZSOFT[1]]&&SFXBUF[PUNCH_H[0]]);
-/* the stomp, hitting hard (reworked 2026-12-03: "a lot harder, more thud"): the sole's slap, a body thud of the soft
-   impact and two punches pitched way down, a sub drop (110 → 28 Hz) under a second sub, a low boom of filtered noise,
-   debris crunch and a long, dark room tail. Without the clips, a heavier noise thud stands in. */
+/* the stomp, the one he kills people with in the story (reworked 2026-12-03: "a lot harder, more thud", then
+   "longer, more bass and reverb"): the sole's slap; a body thud of the soft impact and two punches pitched way down,
+   sent into the reverb; a sub drop (110 → 26 Hz) over a second sub and a 36 Hz floor that ring for 2–3 s; a low
+   noise boom; an aftershock a quarter-second later; debris crunch and pebbles trickling for half a second; then a
+   long rumble and a dark room tail that die away over ~3 s. Without the clips, a heavier noise thud stands in. */
 function zStompSnd(clips){
   sn(.04,.6,{type:'highpass',f:900});sn(.06,.5,{f:1400,f2:500,q:.8,d:.004});
-  if(clips){clip(pk(ZSOFT),1,{rate:jit(.62,.03)});clip(pk(PUNCH_H),.9,{d:.003,rate:jit(.55,.03)});clip(pk(PUNCH_H),.55,{d:.01,rate:jit(.8,.04)})}
-  else sn(.3,.9,{type:'lowpass',f:700,f2:90});
-  sv('sine',110,.95,.95,{f2:28,gl:.28,a:.002});sv('sine',48,1.2,.75,{f2:30,a:.004,d:.012});sv('triangle',72,.6,.4,{f2:26,lp:240});
-  sn(.75,.75,{type:'lowpass',f:420,f2:45,rv:.45,d:.004});
-  sn(.28,.32,{f:1800,f2:600,q:.8,d:.03});for(let i=0;i<5;i++)sn(.02,.16,{type:'highpass',f:2400,d:.06+i*.035+Math.random()*.02});
-  sn(1,.2,{f:280,f2:70,q:.5,rv:1,d:.05});return true}
+  if(clips){clip(pk(ZSOFT),1,{rate:jit(.62,.03),rv:.6});clip(pk(PUNCH_H),.9,{d:.003,rate:jit(.55,.03),rv:.5});clip(pk(PUNCH_H),.55,{d:.01,rate:jit(.8,.04)});clip(pk(ZSOFT),.6,{d:.02,rate:jit(.48,.03),rv:.8})}
+  else sn(.4,.9,{type:'lowpass',f:700,f2:80,rv:.5});
+  sv('sine',110,1.7,.95,{f2:26,gl:.4,a:.002,rv:.4});sv('sine',46,2.4,.8,{f2:28,a:.004,d:.012});sv('sine',36,2.9,.5,{f2:30,a:.05,d:.05});
+  sv('triangle',72,.9,.4,{f2:24,lp:240});
+  sn(1.4,.75,{type:'lowpass',f:420,f2:40,rv:.8,d:.004});
+  sv('sine',68,1.1,.5,{f2:28,d:.24});sn(.7,.4,{type:'lowpass',f:300,f2:45,d:.24,rv:.9});
+  sn(.32,.32,{f:1800,f2:600,q:.8,d:.03});for(let i=0;i<9;i++)sn(.02,.13,{type:'highpass',f:2400,d:.06+i*.06+Math.random()*.04,rv:.4});
+  sn(2.8,.32,{type:'lowpass',f:220,f2:32,a:.1,d:.08,rv:1});sn(2.4,.24,{f:260,f2:55,q:.5,a:.05,rv:1,d:.06});return true}
 Object.assign(SYN,{
  zwhoosh:()=>{sn(.22,.38,{f:380,f2:1500,q:.7,a:.12});sn(.16,.12,{type:'highpass',f:2500,f2:5000,a:.1})},
  zslap:()=>zSlapSnd(false,false),
@@ -11157,7 +11161,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='4272126605',OFF_N=160;
+const OFF_VER='744ad5239d',OFF_N=160;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
