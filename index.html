@@ -10310,9 +10310,12 @@ document.addEventListener('visibilitychange',()=>{const el=FINALE.el;if(!el||!FI
  const vt=(s,i,l)=>`<button class="mtab ${s===i?'on':''}" onclick="ui.mtab='${i}';ui.mpop=null;drawModal()">${l}</button>`;
  const sh=t=>`<h4 class="msh">${t}</h4>`;
  function eqSlot(m,sl){const g=m.gl[sl-1]&&gById(m.gl[sl-1]);
-   return `<button class="eqs ${g?'has ra'+g.rar:''}" onclick="mGear(${m.uid},${sl})" title="${SLOTN[sl]}${g?': '+esc(SETS[g.set].name)+' +'+g.lv:' (empty)'}">
+   return `<button class="eqs ${g?'has ra'+g.rar:''}" onclick="mGear(${m.uid},${sl})" title="${SLOTN[sl]}${g?': '+esc(SETS[g.set].name)+' +'+g.lv+(g.sock?` · glyphs ${(g.gs||[]).filter(Boolean).length}/${g.sock}`:''):' (empty)'}">
     <span class="eqi">${g?gearIcon(g):slotGhost(sl)}<i class="eqn">${SLOTNO(sl)}</i></span>
-    <span class="eqt">${g?`<b>${SETS[g.set].i} <span class="glv">+${g.lv}</span></b><span class="eqm">${mvTxt(g)}</span>`:`<b>${SLOTN[sl]}</b><span class="muted">Empty</span>`}</span></button>`}
+    <span class="eqt">${g?`<b>${SETS[g.set].i} <span class="glv">+${g.lv}</span></b><span class="eqm">${mvTxt(g)}</span>`:`<b>${SLOTN[sl]}</b><span class="muted">Empty</span>`}</span>${eqSock(g)}</button>`}
+ /* sockets: one dot per socket the piece has, stacked at its right edge; solid = a glyph is in it, hollow = empty (2026-12-03) */
+ function eqSock(g){if(!g||!g.sock)return '';const gs=g.gs||[],n=gs.filter(Boolean).length;
+   return `<span class="eqk" aria-label="${n} of ${g.sock} socket${g.sock>1?'s':''} filled">${Array.from({length:g.sock},(_,i)=>`<i class="${gs[i]?'on':''}${wildSock(g,i)?' wild':''}"></i>`).join('')}</span>`}
  function eqDoll(m){const d=paperDoll(m),i=d.indexOf('<div class="dbody">'),j=d.indexOf('</svg></div>',i);
    const body=i<0||j<0?'<div></div>':d.slice(i,j+12).replace(/onclick="openManage\(/g,'onclick="mGear(');
    return `<div class="doll eqdoll"><div class="dcol">${eqSlot(m,1)}${eqSlot(m,4)}${eqSlot(m,5)}</div>${body}<div class="dcol">${eqSlot(m,2)}${eqSlot(m,3)}${eqSlot(m,6)}</div></div>`}
@@ -10479,6 +10482,11 @@ html body .eqdoll{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);gap:6px
 html body .eqs{--rc:var(--line);position:relative;display:grid;grid-template-columns:38px minmax(0,1fr);gap:6px;align-items:center;text-align:left;padding:5px;border-radius:10px;border:1.5px dashed var(--line);background:#0003;color:inherit;font:inherit;cursor:pointer;min-width:0;opacity:.7}
 html body .eqs.has{opacity:1;border:2px solid color-mix(in srgb,var(--rc) 80%,#000);background:linear-gradient(160deg,color-mix(in srgb,var(--rc) 30%,var(--panel)),var(--panel) 78%);box-shadow:0 0 12px -5px var(--rc)}
 html body .eqs.ra0{--rc:var(--r0)}html body .eqs.ra1{--rc:var(--r1)}html body .eqs.ra2{--rc:var(--r2)}html body .eqs.ra3{--rc:var(--r3)}html body .eqs.ra4{--rc:var(--r4)}
+html body .eqs:has(.eqk){grid-template-columns:38px minmax(0,1fr) 7px;gap:5px;padding-right:4px}
+html body .eqk{display:flex;flex-direction:column;justify-content:center;gap:3px;align-self:stretch}
+html body .eqk i{display:block;width:7px;height:7px;border-radius:50%;box-sizing:border-box;border:1.5px solid color-mix(in srgb,var(--rc) 55%,#fff);background:#0006}
+html body .eqk i.on{border-color:var(--gold);background:var(--gold);box-shadow:0 0 5px -1px var(--gold)}
+html body .eqk i.wild{border-radius:2px;transform:rotate(45deg) scale(.88)}
 html body .eqi{position:relative;width:38px;height:38px;display:grid;place-items:center;border-radius:8px;background:#0005}
 html body .eqs.has .eqi{background:color-mix(in srgb,var(--rc) 26%,#000a)}
 html body .eqi .gico{width:30px;height:30px}
@@ -10798,7 +10806,7 @@ html body .wsum{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;marg
               (once per enemy action, not while Stunned). Each hit that lands: DEF +50% of his starting DEF, up to +300%.
    Not Today  immune to Defense Break. A killing blow leaves him at 1 HP with Endure for 1 turn (cooldown 10 of his turns).
               Endure (a buff): HP can't go below 1 while it lasts.
-   After a win he says a line above his card on the Victory page (ZSAY_LINES). */
+   After a win he says a line in a bubble over his card on the battlefield, as the last enemy falls (ZSAY_LINES). */
 const FONT_I=`<svg class="fonti" viewBox="0 0 24 24" width="1em" height="1em" aria-label="Font"><defs><radialGradient id="fontq" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ecebf3"/><stop offset="1" stop-color="#9f9bb8"/></radialGradient></defs><path d="M3.6 21.5V11.6a8.4 8.4 0 0 1 16.8 0v9.9" fill="none" stroke="#e6d9c2" stroke-width="2.8" stroke-linecap="round"/><path d="M7 21.5v-9a5 5 0 0 1 10 0v9" fill="none" stroke="#8d7f6a" stroke-width="1"/><circle cx="12" cy="15" r="5.2" fill="url(#fontq)"/></svg>`;
 ELEM.font={n:'Font',i:FONT_I};
 FXC.font=['#ffffff','#ece9f6','#c9c3e0'];ELC.font='#efeaff';PROJ.font=['star_08',0];
@@ -10807,11 +10815,9 @@ POR.zach={font:'echo_zach'};
 const isZachM=m=>!!m&&m.fam==='zach';
 {const st=document.createElement('style');st.textContent=`.el-font{--c:#eeeaf8;--hr:0deg}.cast-font{--cc:#f4f1ff}.sf-font{background:radial-gradient(circle,#ffffff66,transparent 70%)}
 .fonti{display:inline-block;vertical-align:-.16em;filter:drop-shadow(0 0 1px #000) drop-shadow(0 1px 1.5px #000c)}
-.zsay{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 10px}
-.zsay .zbub{position:relative;max-width:260px;padding:8px 14px;border-radius:14px;background:#f4f1ff;color:#1b1626;font-weight:700;font-size:15px;text-align:center;box-shadow:0 4px 14px #0008;animation:zpop .35s ease-out both}
-.zsay .zbub:after{content:'';position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:8px solid transparent;border-bottom:0;border-top-color:#f4f1ff}
-.zsay .mcard{width:96px}
-@keyframes zpop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}`;document.head.appendChild(st)}
+.zbubf{position:fixed;z-index:9000;transform:translate(-50%,-100%);pointer-events:none;max-width:min(260px,80vw);padding:8px 14px;border-radius:14px;background:#f4f1ff;color:#1b1626;font-weight:700;font-size:15px;text-align:center;box-shadow:0 4px 14px #0008;animation:zpopf .35s ease-out both}
+.zbubf:after{content:'';position:absolute;left:calc(50% + var(--tail,0px));bottom:-8px;transform:translateX(-50%);border:8px solid transparent;border-bottom:0;border-top-color:#f4f1ff}
+@keyframes zpopf{from{transform:translate(-50%,-100%) scale(.6);opacity:0}to{transform:translate(-50%,-100%);opacity:1}}`;document.head.appendChild(st)}
 
 /* ---- stats ---- */
 const ZACH_L60={hp:20000,def:2000,atk:0,spd:200,cr:15,cd:50,res:50,acc:50};
@@ -10909,19 +10915,21 @@ CODES.IMABITCH={label:'Zach joins you',zach:true};
   if(S.zachGot)return toast('Zach is already with you.');S.redeemed=S.redeemed||[];if(!S.redeemed.includes(c))S.redeemed.push(c);
   zachGrant('code');persist();closeAll();toast('🖐️ Redeemed: Zach joins you as an Echo.')}}
 
-/* ---- his word on the Victory page ---- */
+/* ---- his word on the battlefield (moved off the Victory page at the user's request, 2026-12-03) ----
+   The moment the last enemy falls, a speech bubble pops up over Zach's card, and the Victory page (or, in a Story
+   fight, the return to the Story tab) waits a little longer (1.4 s or 1.3 s → 2.8 s) so the line can be read. Not in sims, runs or auto-repeats, and not if Zach is down. */
 const ZSAY_LINES=[['That was easy.',40],['Bitchen.',20],['Big Penis!',20],['Your moves are weak!',20]];
-const ZSAY={p:null};
 function zachLine(){let r=R()*100;for(const [t,w] of ZSAY_LINES){if((r-=w)<0)return t}return ZSAY_LINES[0][0]}
-{const base=victory;victory=function(){if(B&&!B.sim&&!B.run&&!(REP&&REP.dk===B.dk&&REP.s===B.s)){const z=B.allies.find(u=>u.zach&&u.uid!=null&&!u.recruit);ZSAY.p=z?{uid:z.uid,line:zachLine(),t:Date.now()}:null}
-  return base()}}
-{const base=openModal;openModal=function(fn,...rest){const z=ZSAY.p;
-  if(z&&typeof fn==='function'&&Date.now()-z.t<6000){const f0=fn;let mine=null;
-    fn=function(){const h=f0.apply(this,arguments);if(typeof h!=='string')return h;
-      if(mine===null){mine=h.includes('>Victory</h3>');if(mine)ZSAY.p=null}
-      if(!mine)return h;const m=getMon(z.uid),i=h.indexOf('</h3>');if(!m||i<0)return h;
-      return h.slice(0,i+5)+`<div class="zsay"><div class="zbub">“${esc(z.line)}”</div>${mcard(m,{pw:false})}</div>`+h.slice(i+5)}}
-  return base.call(this,fn,...rest)}}
+function zachSay(u,line){document.querySelectorAll('.zbubf').forEach(e=>e.remove());const el=document.getElementById('u-'+u.bid);if(!el)return false;
+  const r=el.getBoundingClientRect(),b=document.createElement('div');b.className='zbub zbubf';b.textContent=`“${line}”`;document.body.appendChild(b);
+  const w=b.offsetWidth,cx=Math.min(innerWidth-8-w/2,Math.max(8+w/2,r.left+r.width/2));b.style.left=cx+'px';b.style.top=Math.max(b.offsetHeight+8,r.top-6)+'px';
+  b.style.setProperty('--tail',(r.left+r.width/2-cx)+'px');setTimeout(()=>b.remove(),9000);return true}
+{const base=victory;victory=function(){const z=B&&!B.sim&&!B.run&&!(REP&&REP.dk===B.dk&&REP.s===B.s)&&B.allies.find(u=>u.zach&&u.uid!=null&&!u.recruit&&!u.dead);
+  if(!z||!zachSay(z,zachLine()))return base.apply(this,arguments);
+  const st=window.setTimeout;window.setTimeout=function(f,d,...a){return st.call(window,f,d===1400||d===1300?2800:d,...a)};
+  try{return base.apply(this,arguments)}finally{window.setTimeout=st}}}
+{const base=openModal;openModal=function(){document.querySelectorAll('.zbubf').forEach(e=>e.remove());return base.apply(this,arguments)}}
+{const base=endBattle;endBattle=function(){document.querySelectorAll('.zbubf').forEach(e=>e.remove());return base.apply(this,arguments)}}
 /* ---- 91_abyss_monsters.js ---- */
 /* ============ Abyss-only monsters (the user's design, 2026-12-02) ============
    The Abyss no longer sends ordinary echo families at you: every floor draws from these dark, scraggly cave things.
@@ -10969,6 +10977,16 @@ function abyssFoes(uids,mult,o={}){const tp=Math.max(1500,runPower(uids)),n=o.n|
   dpanel(`<div class="dtitle">Round ${D.round}: ${esc(u.name)} steps up</div><p class="muted small" style="text-align:center;margin:0">Your last echo goes in on its own.</p>`);
   bmsg(`Round ${D.round}: ${u.name} is your last echo, so in it goes.`);
   later(()=>{if(D&&D.phase==='pick'&&!u.dead)duelPick(u.bid)},900)}}
+/* ---- 93_boss_art.js ---- */
+/* ============ Boss portraits (the user's request, 2026-12-03) ============
+   The dungeon bosses, the Spirit Shrine guardians and the Trials' Undying Colossus used to show only an emoji. Now they
+   have paintings in the Abyss monsters' dark, scraggly style (art/generate_bosses.py, cropped by art/crop_bosses.py into
+   phone/portraits/bs_*.jpg). A dungeon boss changes element with the depth: it was painted for one element and is
+   recolored for the others, like the Abyss monsters. Each Spirit has its own painting in its own element. */
+{const BOSS_ART={b_foundry:['fire','foundry'],b_rift:['shadow','rift'],b_crypt:['water','crypt'],b_gale:['nature','gale'],
+   b_grove:['light','grove'],b_brood:['nature','nursery'],b_titan:['nature','titan']};
+ for(const k in BOSS_ART){const [el,f]=BOSS_ART[k];POR[k]={[el]:'bs_'+f}}
+ ELEMENTS.forEach(el=>{POR['b_hall_'+el]={[el]:'bs_spirit_'+el}})}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -10990,7 +11008,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='ab977265c5',OFF_N=148;
+const OFF_VER='3e0c3c6d5e',OFF_N=160;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;

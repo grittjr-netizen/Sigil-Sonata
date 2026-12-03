@@ -29,3 +29,5 @@ px_treant.jpg  <-  https://pixabay.com/illustrations/ai-generated-horror-fear-sc
 px_skywhale.jpg  <-  https://pixabay.com/illustrations/illuminating-illuminated-light-9197330/
 
 Character portraits: Gritty RPG Journey portrait library (see that folder's README for sources).
+
+Abyss monsters (ab_*.jpg) and bosses (bs_*.jpg): painted locally with ComfyUI (animagine-xl-4.0) for this game; see art/generate_abyss.py and art/generate_bosses.py.
