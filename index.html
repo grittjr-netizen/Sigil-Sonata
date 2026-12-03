@@ -10980,21 +10980,43 @@ initCloud();
 <div id="offst" hidden></div>
 <style>#offst{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;max-width:calc(100vw - 32px);padding:7px 14px;border-radius:999px;
  font:600 12.5px/1.25 system-ui,-apple-system,sans-serif;text-align:center;background:#1d160ee6;border:1px solid #6b5a3a;color:#e9dcbf;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-#offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
+#offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}
+#offst.dl{color:#ffd76a;border-color:#a8873a;border-radius:14px;min-width:220px;padding:8px 14px 9px}
+#offst .offb{display:block;height:6px;margin-top:6px;border-radius:3px;background:#3a2e1c;overflow:hidden}
+#offst .offb i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#c9963a,#ffd76a);transition:width .3s}
+#offtop{position:fixed;left:0;top:0;height:3px;z-index:60;background:linear-gradient(90deg,#c9963a,#ffd76a);box-shadow:0 0 6px #ffd76a88;transition:width .3s;pointer-events:none}</style>
+<div id="offtop" hidden></div>
 <script>
-/* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='ee191ffbe9',OFF_N=148;
-async function offStatus(){const el=document.getElementById('offst');if(!el)return;
+/* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
+   While the service worker downloads (first install or an update), it reports its progress: a bar on the start
+   screen, and a thin bar along the top of every other screen. */
+const OFF_VER='ab977265c5',OFF_N=148;
+let OFFP=null;
+const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
+const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
+function offDraw(){const top=document.getElementById('offtop'),pct=OFFP?Math.min(100,Math.floor(100*OFFP.done/Math.max(1,OFFP.total))):0,home=!!document.querySelector('.htitle');
+  if(top){top.hidden=!offBusy()||home;top.style.width=pct+'%'}
+  if(!offBusy())return false;const el=document.getElementById('offst');if(!el)return true;if(!home){el.hidden=true;return true}
+  const lbl=OFFP.first?'Saving for offline':'Updating';
+  if(el.dataset.k!=='dl'){el.dataset.k='dl';el.innerHTML='<span class="offt"></span><span class="offb"><i></i></span>'}
+  el.querySelector('.offt').textContent=`${lbl}… ${pct}% · ${offMB(OFFP.done)} of ${offMB(OFFP.total)} MB`;el.querySelector('.offb i').style.width=pct+'%';
+  el.className='dl';el.hidden=false;return true}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
+  if(d.type==='sw-progress'){OFFP={...d,t:Date.now()};offDraw()}else if(d.type==='sw-done'){OFFP=null;offDraw();offStatus()}});
+async function offStatus(){if(offDraw())return;const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
   try{const ks=(await caches.keys()).filter(k=>k.startsWith('sigilbound-')),mine='sigilbound-'+OFF_VER;
     const cnt=async k=>(await (await caches.open(k)).keys()).length;
+    /* a download writes its list (__manifest) last, so a cache without one is still arriving */
+    const whole=async k=>!!(await (await caches.open(k)).match('__manifest'))||await cnt(k)>=OFF_N;
     if(ks.includes(mine)&&await cnt(mine)>=OFF_N){t='✓ Ready to play offline';c='ok'}
-    else{let other=null;for(const k of ks)if(k!==mine&&await cnt(k)>0){other=k;break}
+    else{let other=null,part=false;for(const k of ks)if(k!==mine&&await cnt(k)>0){if(await whole(k)){other=k;break}part=true}
       if(other){t='✨ A new version is downloaded: close the app and reopen it';c='up'}
+      else if(part&&navigator.onLine)t='Downloading the new version… keep the app open a moment';
       else t=navigator.onLine?'Saving the game for offline play… keep it open a moment':'Not saved for offline yet: open it once with a connection'}}
   catch(e){el.hidden=true;return}
-  if(el.textContent!==t)el.textContent=t;el.className=c;el.hidden=false}
+  if(offDraw())return;if(el.dataset.k!==t){el.dataset.k=t;el.textContent=t}el.className=c;el.hidden=false}
 /* keep the note from covering the last button on the page */
 setInterval(()=>{const e=document.getElementById('offst');document.body.style.paddingBottom=e&&!e.hidden?'64px':''},1000);
 addEventListener('load',()=>setTimeout(offStatus,700));setInterval(offStatus,2500);
