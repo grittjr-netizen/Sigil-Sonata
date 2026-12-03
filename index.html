@@ -10947,7 +10947,7 @@ const ABY_FAMS=[
  ['king','The Hollow King','💀','attack','drain',['Antler Rend','Court of Bones','Crown of the Deep'],1],
 ].map(([key,name,emoji,arch,s1e,sn,boss])=>({key:'ab_'+key,name,emoji,nat:boss?5:4,arch,s1e,sn,abyssOnly:true,abyBoss:!!boss}));
 /* which element each painting was painted for (the others are recolored from it) */
-const ABY_ART={crawler:'fire',gnawer:'light',lurker:'nature',shrieker:'shadow',wretch:'nature',hag:'light',gravel:'fire',angler:'water',wyrm:'water',stalker:'shadow',undermaw:'fire',mother:'shadow',king:'water'};
+const ABY_ART={crawler:'shadow',gnawer:'light',lurker:'nature',shrieker:'shadow',wretch:'nature',hag:'light',gravel:'fire',angler:'water',wyrm:'water',stalker:'shadow',undermaw:'fire',mother:'shadow',king:'shadow'};
 ABY_FAMS.forEach(f=>{FAM[f.key]=f;const k=f.key.slice(3);if(ABY_ART[k])POR[f.key]={[ABY_ART[k]]:'ab_'+k};
   ELEMENTS.forEach(el=>{AWN[f.key+'|'+el]=f.abyBoss?f.name:`Elder ${f.name}`})});
 /* bosses keep their own name, without an element in front */
@@ -10983,7 +10983,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='448fa25283',OFF_N=148;
+const OFF_VER='ee191ffbe9',OFF_N=148;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
