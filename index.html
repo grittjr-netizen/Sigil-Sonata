@@ -5163,7 +5163,7 @@ const KIN_SK={
 {const st=document.createElement('style');st.textContent=`.modal>.iconbtn.x{z-index:20}.modal>.iconbtn.x::after{content:"";position:absolute;inset:-6px}`;document.head.appendChild(st)}
 /* ---- 15_guy_skills.js ---- */
 /* ============ Guy's Song-kin kit, made stronger (the user's design, 2026-11-26) ============
-   Off-Key Note   2 hits; slows (2 turns) and pushes the target's Attack Bar back 25%. Scales with Speed (ATK × SPD/100).
+   Off-Key Note   2 hits; slows (2 turns) and pushes the target's Attack Bar back 25%. Scales with HP and Speed (max HP × SPD/100, 2026-12-02).
    Hum Along      an attack: 3 hits, each on a random enemy, scaled on Guy's max HP, ignoring Defense (awakening adds its usual +15% power).
    Between the Notes  all allies: Attack Bar +25%, a shield worth 20% of GUY's max HP for 2 turns, cleanse.
    Déjà Vu        passive: the old chance of an extra turn, plus Immunity for all allies for 1 turn at the start of every battle.
@@ -5171,7 +5171,7 @@ const KIN_SK={
 const GUY_K='chronos|light';
 {const base=buildSkills;buildSkills=function(f,el,aw,sl){const list=base(f,el,aw,sl);if(!f||f.key+'|'+el!==GUY_K||list.length<4)return list;
   const [s1,s2,s3,s4]=list,up=s=>Math.max(0,(s.lv||1)-1);
-  s1.eff=[{t:'slow',ch:100,turns:2},{t:'atbDown',ch:100,val:25}];
+  s1.eff=[{t:'slow',ch:100,turns:2},{t:'atbDown',ch:100,val:25}];s1.scale='hpspd';
   Object.assign(s2,{target:'enemy',scale:'hp',mult:+(6*(1+.05*up(s2))*(aw?1.15:1)).toFixed(2),hits:3,ignoreDef:true,randomHits:true,eff:[],pre:[],self:[]});
   s3.eff=[{t:'atbUp',val:25},{t:'shield',val:20+3*up(s3),turns:2,ofCaster:true},{t:'cleanse'}];
   s4.openImmune=true;
@@ -9322,6 +9322,8 @@ function strikeS1(u,t,k){const b0=u.skills[0];if(!b0||!b0.mult||!t||t.dead||u.de
 function counterS1(u,t){if(B.countering)return;B.countering=true;floatT(u,'Counter!','fx');strikeS1(u,t,1);B.countering=false}
 
 /* ---- effects ---- */
+const DEMI_BOSS=.4;   /* bosses lose 40% of the usual Demi share: 10% of current HP from a quarter (2026-12-02; was a fifth) */
+const demiBossTxt=v=>`bosses: ${+(v*DEMI_BOSS).toFixed(1)}% of what they have left`;
 {const base=putDebuff;putDebuff=function(t,k,turns){base(t,k,turns);if(B)(B.seenD=B.seenD||new Set()).add(k)}}
 {const base=applyEff;applyEff=function(src,t,e,sk){if(!t||t.dead||!e)return base(src,t,e,sk);const k=e.t;
   const harmful=DEB.includes(k)||['atbDown','strip','seal','steal','atbSteal'].includes(k),foe=src&&src.side!==t.side;
@@ -9335,7 +9337,7 @@ function counterS1(u,t){if(B.countering)return;B.countering=true;floatT(u,'Count
     ks.forEach(b=>{const v=t.buffs[b];delete t.buffs[b];let sh=0;if(b==='shield'){sh=t.shield;t.shield=0}
       if(!src.debuffs.block&&!src.dead){src.buffs[b]={...v};if(b==='shield')src.shield=Math.max(src.shield,sh)}});
     floatT(src,'Stole '+ks.map(b=>EFFN[b]).join(', '),'heal');statusFx(t,'strip');return}
-  if(k==='demi'){const d=Math.max(1,Math.round(t.hp*(e.val||25)/100*(t.boss||t.titan?.2:1)));t.hp-=d;floatT(t,'Demi '+dmgN(d),'crit');bstat(src,'dmg',d);
+  if(k==='demi'){const d=Math.max(1,Math.round(t.hp*(e.val||25)/100*(t.boss||t.titan?DEMI_BOSS:1)));t.hp-=d;floatT(t,'Demi '+dmgN(d),'crit');bstat(src,'dmg',d);
     if(B.trial&&t.side==='e')trialDmg(t,d);if(t.hp<=0)kill(t);return}
   if(k==='reflect'){t.buffs.reflect={turns:e.turns+(t===src?1:0),val:e.val||50};statusFx(t,'shield');sfx('buff');(B.seenB=B.seenB||new Set()).add(k);return}
   if(k==='defend'){const ws=alive(matesOf(src)).filter(x=>x!==src&&inPlay(x)).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp).slice(0,e.n||1);if(!ws.length)return;
@@ -9355,6 +9357,7 @@ function momo(u,p){const key='_b_'+p.stat;if(u[key]==null)u[key]=u[p.stat];const
   if(foe&&df&&df.by&&!df.by.dead&&df.by!==t&&!B._redir&&inPlay(df.by)){B._redir=1;const g=df.by,d=hit(a,g,s,m*.5);B._redir=0;
     if(!g.dead&&!a.dead&&g._ctr!==B.turns&&!B.countering){g._ctr=B.turns;counterS1(g,a)}return d}
   if(s&&s.scale==='spd'){s=Object.assign({},s,{scale:'atk'});m=m*eSpd(a)/SPD_REF}
+  else if(s&&s.scale==='hpspd'){s=Object.assign({},s,{scale:'hp'});m=m*eSpd(a)/SPD_REF}   /* max HP damage multiplied by SPD/100 (Guy's Off-Key Note) */
   const en=foe&&passOf(t,'endure');let buf=0;const hp0=t.hp;if(en){buf=t.maxHp*10;t.hp+=buf}
   /* someone who answers crits on t's team: roll the crit here so it can be seen */
   const cg=foe&&!B.countering?alive(matesOf(t)).find(x=>(x!==t||(passOf(x,'critGuard')||{}).self)&&inPlay(x)&&passOf(x,'critGuard')):null;let forced=null;
@@ -9381,7 +9384,13 @@ function encoreFx(u,s){const dt=(s&&s.encoreTurns)||1,bt=dt+1;const foes=alive(f
   /* The Last Word (Robin): the encore comes first, then the hit */
   if(s&&s.encore&&s.encoreFirst&&B&&!B.over&&u&&!u.dead)encoreFx(u,s);
   /* Demi first (Chi): a quarter of what the target has left, then the hit. A Phantom dodge misses the whole skill. */
-  if(s&&s.demiFirst&&B&&!B.over){const t=target&&!target.dead&&target.side!==u.side?target:pickFoe(u,alive(foesOf(u)));
+  if(s&&s.demiFirst&&s.demiAll&&B&&!B.over){const fl=alive(foesOf(u)).filter(inPlay);
+    /* Demi on every enemy (each may dodge it), then the hit on the target, or another enemy if the Demi finished it */
+    bmsg(`${u.name} uses ${s.name}!`);anim(u,u.side==='a'?'act-a':'act-e');
+    fl.forEach(x=>{const ph=x.ench&&x.ench.phantom;if(ph&&R()*100<ph){floatT(x,'Evaded','res');statusFx(x,'immune');return}applyEff(u,x,{t:'demi',val:s.demiFirst})});
+    let t=target&&!target.dead&&target.side!==u.side?target:null;if(!t){const left=alive(foesOf(u)).filter(inPlay);t=left.length?pickFoe(u,left):null}
+    if(t){base(u,i,t);target=t}else updAll()}
+  else if(s&&s.demiFirst&&B&&!B.over){const t=target&&!target.dead&&target.side!==u.side?target:pickFoe(u,alive(foesOf(u)));
     if(t){const ph=t.ench&&t.ench.phantom;
       if(ph&&R()*100<ph){bmsg(`${u.name} uses ${s.name}!`);anim(u,u.side==='a'?'act-a':'act-e');floatT(t,'Evaded','res');statusFx(t,'immune');updAll();return}
       applyEff(u,t,{t:'demi',val:s.demiFirst});if(t.dead){updAll();return}
@@ -9433,16 +9442,17 @@ const taunter=u=>B&&alive(foesOf(u)).find(x=>x.buffs.threat);
   switch(e.t){
    case 'steal':return `${c}steal ${e.val>1?e.val+' beneficial effects':'a beneficial effect'} for itself`;
    case 'atbSteal':return `${c}drain ${e.val}% of its Attack Bar into this echo’s`;
-   case 'demi':return `Demi: cut its HP by ${e.val===25?'a quarter':e.val+'%'} of what it has left (bosses: a fifth as much)`;
+   case 'demi':return `Demi: cut its HP by ${e.val===25?'a quarter':e.val+'%'} of what it has left (${demiBossTxt(e.val||25)})`;
    case 'reflect':return `Reflect for ${e.turns} turn${e.turns>1?'s':''} (${e.val}% of each hit taken goes back to the attacker)`;
    case 'threat':return `Threat for ${e.turns} turn${e.turns>1?'s':''} (the next enemy to act must attack this echo with its first skill)`;
    case 'defend':return `Defend the ${e.n>1?e.n+' allies':'ally'} with the lowest HP for ${e.turns} turns (this echo takes ${e.n>1?'their':'that ally’s'} hits at half damage and strikes back with its first skill)`}
   return base(e,onEnemy)}}
 {const base=descSkill;descSkill=function(s){if(!s)return '';let t;
-  if(s.scale==='spd'&&s.mult){t=base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by SPD/100: the faster it is, the harder it hits)')}else t=base(s);
+  if(s.scale==='hpspd'&&s.mult){t=base({...s,scale:'hp'}).replace(/power (\d+)% of max HP\)/,'power $1% of max HP, multiplied by SPD/100: the tougher and faster it is, the harder it hits)')}else if(s.scale==='spd'&&s.mult){t=base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by SPD/100: the faster it is, the harder it hits)')}else t=base(s);
   if(s.team)t+=s.target==='allEnemies'?` Then every ally strikes with its first skill (at ${Math.round((s.teamPow||JOIN_K)*100)}% power).`:` Then every ally strikes the same target with its first skill (at ${Math.round((s.teamPow||JOIN_K)*100)}% power).`;
   if(s.again)t+=' Then she takes another turn right away.';
-  if(s.demiFirst)t=`First, Demi: cut the target’s HP by ${s.demiFirst===25?'a quarter':s.demiFirst===33?'a third':s.demiFirst+'%'} of what it has left (bosses: a fifth as much). Then: `+t+' A dodge misses the whole skill.';
+  if(s.demiFirst&&s.demiAll)t=`First, Demi on every enemy: cut each one’s HP by ${s.demiFirst===25?'a quarter':s.demiFirst===33?'a third':s.demiFirst+'%'} of what it has left (${demiBossTxt(s.demiFirst)}). Then: `+t+' Each enemy may dodge the Demi.';
+  else if(s.demiFirst)t=`First, Demi: cut the target’s HP by ${s.demiFirst===25?'a quarter':s.demiFirst===33?'a third':s.demiFirst+'%'} of what it has left (${demiBossTxt(s.demiFirst)}). Then: `+t+' A dodge misses the whole skill.';
   if(s.healLow)t+=` The ally with the lowest HP recovers ${s.healLow}% of the damage dealt.`;
   if(s.encore){const d=s.encoreTurns||1,e=`every harmful effect seen in this battle hits all enemies for ${d} turn${d>1?'s':''}, and every beneficial effect seen goes to all allies for ${d+1} turns.`;
     t=s.encoreFirst?`First, the encore: ${e} Then: `+t:t+` Then the encore: ${e}`}
@@ -9470,7 +9480,7 @@ Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔
   buildSkills(FAM[fk],el,false).forEach(s=>{if(s.passive){const p=s.pv;if(!p)return;
       if(['twice','endure','adapt','curse','momentum','despair'].includes(p.type))t.add(p.type);if(p.type==='rally')t.add('team');if(p.type==='thief')t.add('steal');
       if(p.type==='anchor')t.add('stun');if(p.type==='purify'||p.type==='medic'){t.add('healAlly');if(p.type==='purify')t.add('cleanse')}if(p.type==='critGuard')t.add('passive');if(p.type==='showstop'){t.add('strip');t.add('defDown')}return}
-    if(s.scale==='spd'&&s.mult)t.add('spdScale');if(s.team)t.add('team');if(s.healLow)t.add('healAlly');if(s.demiFirst)t.add('demi');if(s.again)t.add('extraTurn');
+    if((s.scale==='spd'||s.scale==='hpspd')&&s.mult)t.add('spdScale');if(s.team)t.add('team');if(s.healLow)t.add('healAlly');if(s.demiFirst)t.add('demi');if(s.again)t.add('extraTurn');
     [...(s.eff||[]),...(s.self||[]),...(s.pre||[])].forEach(e=>{if(['silence','block','reflect','threat','defend','steal','atbSteal','demi'].includes(e.t))t.add(e.t)})});
   return t}}
 /* ---- 76_kits.js ---- */
@@ -9814,7 +9824,7 @@ KD('skywhale',{s1:{name:'Breach',mult:3.4,scale:'hp'},e1:E5([burn(25)],[ab(40,15
 FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>kitOf(f,el)}});
 /* ---- 77_songkin.js ---- */
 /* ============ Song-kin signatures (2026-11-28) ============
-   Chi: The House Always Wins takes a quarter of what the target has left (Demi), then hits.
+   Chi: The House Always Wins takes a quarter of what every enemy has left (Demi), then hits. Last Card: +100% damage below 50% HP.
    Robin: The Anchor. Takes less damage, and those who strike her may be Stunned. Home Ground also gives her Threat.
    The Last Word (2026-11-29): the encore first (every effect seen in the battle), then a hit that can Buff Block and Silence.
    Kate: Steady Heart. Each turn she lifts one harmful effect from every ally, and heals them for each one lifted.
@@ -9837,7 +9847,8 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
    list.push({name,passive:true,target:'self',pv:p,hits:1,eff:[],self:[],pre:[],scale:'atk',mult:0,cd:0,cdLeft:0,max:4,lv})};
  const base=buildSkills;buildSkills=function(f,el,aw,sl){const list=base(f,el,aw,sl);if(!f)return list;const k=f.key+'|'+el,act=list.filter(s=>!s.passive);
   switch(k){
-   case 'reaper|light':{const s=act[2];if(s){s.mult=+(s.mult*.45).toFixed(2);s.execute=false;s.eff=[];s.demiFirst=25}break}
+   case 'reaper|light':{const s=act[2];if(s){s.mult=+(s.mult*.45).toFixed(2);s.execute=false;s.eff=[];s.demiFirst=25;s.demiAll=true}   /* The House Always Wins: Demi on every enemy (2026-12-02) */
+     const p=list.find(x=>x.passive);if(p&&p.pv&&p.pv.type==='executioner')p.pv={...p.pv,val:100};break}   /* Last Card: +100% damage to enemies below 50% HP */
    case 'colossus|water':{const [,s2,s3]=act;
      if(s2)s2.self=(s2.self||[]).concat([{t:'threat',turns:2}]);   /* Home Ground: she plants her feet and draws the fire */
      if(s3)Object.assign(s3,{encore:true,encoreFirst:true,eff:[{t:'block',ch:upc(s3,50,aw),turns:2},{t:'silence',ch:upc(s3,50,aw),turns:2}]});
@@ -10206,7 +10217,7 @@ const SW_COST=80;
 const songWoken=m=>!!(m&&m.sw);
 const SW={
  'chronos|light':{up:'Déjà Vu’s extra-turn chance +10%.',bg:'moon',lines:[[N,"Guy is humming again. This time you know the tune before he finishes it."],['@',"You’ve heard the whole song now, haven’t you? Not the notes. The song."],['@',"I used to borrow time. Now I think time is lending itself to us. Funny, the difference."],[N,"He hums the last bar. The air between you rings a little after he stops."]]},
- 'reaper|light':{up:'The House Always Wins takes a third of what the target has left, not a quarter.',bg:'lantern_pavilion',lines:[[N,"Chi deals two hands of cards onto the table, face down, and slides one to you."],['@',"Pick. No, don’t look. Looking is for amateurs."],['@',"You know what the house really is? It’s the part of the bet nobody walks away with. I just take a bigger cut now."],[N,"He flips both hands. Two identical full houses. He laughs until Kate shouts at him from the porch."]]},
+ 'reaper|light':{up:'The House Always Wins takes a third of what every enemy has left, not a quarter.',bg:'lantern_pavilion',lines:[[N,"Chi deals two hands of cards onto the table, face down, and slides one to you."],['@',"Pick. No, don’t look. Looking is for amateurs."],['@',"You know what the house really is? It’s the part of the bet nobody walks away with. I just take a bigger cut now."],[N,"He flips both hands. Two identical full houses. He laughs until Kate shouts at him from the porch."]]},
  'archon|nature':{up:'Steady Heart lifts 2 harmful effects from every ally.',bg:'sun',lines:[[N,"Kate is mending a fence at the edge of the field, with her sleeves rolled up and nails in her mouth."],['@',"Everyone thinks steady means slow. It doesn’t. It means you don’t let the bad day win twice."],['@',"Hold this. No, the other end. There. Now it’ll stand through the winter."],[N,"When you look back from the road, the whole fence is humming faintly, like a plucked string."]]},
  'archon|fire':{up:'The Chorus Everyone Knows: the whole team sings along at full power.',bg:'plumlantern',lines:[[N,"Josie is on the inn table again, boots and all, and the whole room is singing the chorus she wrote this morning."],['@',"Again! From the top! You, Outsider, you’re flat. Gloriously flat. Keep doing it."],['@',"A song that ends is a waste of a song. This one doesn’t end. It just waits for the next room."],[N,"Three streets away, a baker who never heard it is humming it into the dough."]]},
  'colossus|water':{up:'The Anchor stuns attackers 50% of the time.',bg:'lake',lines:[[N,"Robin stands at the water’s edge while Guy and the girls argue about whose turn it is to cook."],['@',"Every family needs one person who doesn’t move. It’s me. It’s always been me."],['@',"People think that’s a burden. It isn’t. It’s the best seat in the house. I see everyone come home."],[N,"The lake goes still around her ankles, as if it’s listening for her to decide."]]},
@@ -10911,6 +10922,53 @@ function zachLine(){let r=R()*100;for(const [t,w] of ZSAY_LINES){if((r-=w)<0)ret
       if(!mine)return h;const m=getMon(z.uid),i=h.indexOf('</h3>');if(!m||i<0)return h;
       return h.slice(0,i+5)+`<div class="zsay"><div class="zbub">“${esc(z.line)}”</div>${mcard(m,{pw:false})}</div>`+h.slice(i+5)}}
   return base.call(this,fn,...rest)}}
+/* ---- 91_abyss_monsters.js ---- */
+/* ============ Abyss-only monsters (the user's design, 2026-12-02) ============
+   The Abyss no longer sends ordinary echo families at you: every floor draws from these dark, scraggly cave things.
+   Ten regulars (natural 4★) fill the waves; the three Abyss bosses (5★) lead every tenth floor. They come in all five
+   elements like anything else, so element advantage still matters. None of them is an echo: they are not in FAMILIES,
+   so they are never summoned, never in the Codex, and never show up in any other mode. Registered in FAM (by key) so a
+   resumed battle finds them. Portraits: phone/portraits/ab_*.jpg, painted with ComfyUI by art/generate_abyss.py
+   (each painted for one element, recolored for the others, like the Pixabay creatures). */
+const ABY_FAMS=[
+ // key, name, emoji, arch, s1 effect, skills, boss
+ ['crawler','Gloomcrawler','🐛','attack','defDown',['Rasping Bite','Skitter','Molt Shriek']],
+ ['gnawer','Hollow Gnawer','🐀','attack','drain',['Gnaw','Marrow Feast','Starved Frenzy']],
+ ['lurker','Drip Lurker','🫠','defense','slow',['Acid Drip','Calcify','Cave-In']],
+ ['shrieker','Blind Shrieker','🦇','support','atbDown',['Sonar Lash','Echo Shroud','Deafening Cry']],
+ ['wretch','Moss Wretch','🍄','hp','burn',['Spore Claw','Fungal Bloom','Rot Burst']],
+ ['hag','Tatter Hag','🧶','support','atkDown',['Bone Charm','Mutter','Hex of the Deep']],
+ ['gravel','Gravelmaw','🪨','defense','stun',['Grinding Maw','Shale Hide','Rockfall']],
+ ['angler','Lantern Angler','🎣','attack','atbDown',['Lure Snap','False Light','Swallow Whole']],
+ ['wyrm','Tunnel Wyrmling','🪱','hp','slow',['Burrow Bite','Coil','Undertow']],
+ ['stalker','Husk Stalker','🦴','attack','defDown',['Long Claw','Unseen','Flay']],
+ ['undermaw','The Undermaw','🕳️','hp','stun',['Grinding Spiral','Swallow the Light','Earth Eater'],1],
+ ['mother','Mother of Gloom','🕷️','support','slow',['Silk Lash','Brood Call','Cradle of Webs'],1],
+ ['king','The Hollow King','💀','attack','drain',['Antler Rend','Court of Bones','Crown of the Deep'],1],
+].map(([key,name,emoji,arch,s1e,sn,boss])=>({key:'ab_'+key,name,emoji,nat:boss?5:4,arch,s1e,sn,abyssOnly:true,abyBoss:!!boss}));
+/* which element each painting was painted for (the others are recolored from it) */
+const ABY_ART={crawler:'fire',gnawer:'light',lurker:'nature',shrieker:'shadow',wretch:'nature',hag:'light',gravel:'fire',angler:'water',wyrm:'water',stalker:'shadow',undermaw:'fire',mother:'shadow',king:'water'};
+ABY_FAMS.forEach(f=>{FAM[f.key]=f;const k=f.key.slice(3);if(ABY_ART[k])POR[f.key]={[ABY_ART[k]]:'ab_'+k};
+  ELEMENTS.forEach(el=>{AWN[f.key+'|'+el]=f.abyBoss?f.name:`Elder ${f.name}`})});
+/* bosses keep their own name, without an element in front */
+{const base=enemyUnit;enemyUnit=function(sp,i){const u=base(sp,i);const f=sp&&sp.fam;if(f&&f.abyBoss&&u.name.indexOf(f.name)>=0)u.name=(sp.elite?'Elite ':'')+f.name;return u}}
+
+/* the Abyss's own spawn table: the same Power targets as before, only the monsters change */
+function abyssFoes(uids,mult,o={}){const tp=Math.max(1500,runPower(uids)),n=o.n||4,reg=ABY_FAMS.filter(f=>!f.abyBoss),bos=ABY_FAMS.filter(f=>f.abyBoss);
+  const specs=Array.from({length:n},()=>({fam:pick(reg),el:pick(ELEMENTS),P:60,pvp:{boost:1,aw:!!o.aw,sl:o.sl||3}}));
+  if(o.boss){const i=Math.floor(n/2),fl=(ABY().run&&ABY().run.floor)||10;specs[i]={...specs[i],fam:bos[Math.floor(fl/10-1)%bos.length],boss:true,pvp:{...specs[i].pvp}}}
+  if(o.elite)specs[0].elite=true;
+  const target=o.target||tp*mult;let f=1;for(let k=0;k<4;k++){specs.forEach(sp=>sp.pvp.boost=f);const p=specs.reduce((a,sp)=>a+specPower(sp)*(sp.boss?2.2:sp.elite?1.5:1),0);f=Math.max(.05,f*target/Math.max(1,p))}
+  specs.forEach(sp=>sp.pvp.boost=+f.toFixed(3));return specs}
+{const base=abyDescend;abyDescend=function(){const sf=scaledFoes;scaledFoes=abyssFoes;try{return base.apply(this,arguments)}finally{scaledFoes=sf}}}
+/* ---- 92_dice_autosend.js ---- */
+/* ============ Dice Hall: the last echo walks in on its own (2026-12-02) ============
+   When only one of your echoes is left to send, there's nothing to choose, so it goes to the middle by itself. */
+{const base=duelPickPhase;duelPickPhase=function(){base.apply(this,arguments);if(!B||!B.duel||!D||D.phase!=='pick')return;
+  const mine=alive(B.allies);if(mine.length!==1)return;const u=mine[0];
+  dpanel(`<div class="dtitle">Round ${D.round}: ${esc(u.name)} steps up</div><p class="muted small" style="text-align:center;margin:0">Your last echo goes in on its own.</p>`);
+  bmsg(`Round ${D.round}: ${u.name} is your last echo, so in it goes.`);
+  later(()=>{if(D&&D.phase==='pick'&&!u.dead)duelPick(u.bid)},900)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -10925,7 +10983,7 @@ initCloud();
 #offst.ok{color:#9fe3b4;border-color:#3f7a52}#offst.up{color:#ffd76a;border-color:#a8873a}</style>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting */
-const OFF_VER='df589965b6',OFF_N=135;
+const OFF_VER='448fa25283',OFF_N=148;
 async function offStatus(){const el=document.getElementById('offst');if(!el)return;
   if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
   let t='',c='';
