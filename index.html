@@ -11001,7 +11001,7 @@ function abyssFoes(uids,mult,o={}){const tp=Math.max(1500,runPower(uids)),n=o.n|
  const sp=()=>(B&&B.speed)||1;
  function zfx(html,x,y,w,h,cls){const host=document.getElementById('battle');if(!host)return null;const d=document.createElement('div');
    d.className='zfx '+(cls||'');d.setAttribute('aria-hidden','true');d.style.cssText=`left:${x-w/2}px;top:${y-h/2}px;width:${w}px;height:${h}px`;d.innerHTML=html;host.appendChild(d);return d}
- /* the slap: a big hand with weight. Contact lands 40% of the way through the swing; the hand stops dead there for a
+ /* the slap: a big hand with weight (✋🏻, the light skin tone, to match Zach's fair skin in his portrait). Contact lands 40% of the way through the swing; the hand stops dead there for a
     beat (hit-stop) and squashes before it follows through. On contact the field shakes, a shock ring flashes and a
     red handprint stays on the card for a moment. */
  const SLAP_MS=360,SLAP_HIT=.4;
@@ -11011,7 +11011,7 @@ function abyssFoes(uids,mult,o={}){const tp=Math.max(1500,runPower(uids)),n=o.n|
             {transform:'translate(0,0) rotate(-3deg) scale(1.1,.9)',opacity:1,offset:SLAP_HIT},
             {transform:`translate(${-S*.07}px,${S*.02}px) rotate(-7deg) scale(1.04,.97)`,opacity:1,offset:SLAP_HIT+.13,easing:'cubic-bezier(.4,0,.7,1)'},
             {transform:`translate(${-S*1.45}px,${S*.2}px) rotate(-34deg) scale(.95)`,opacity:0}];
-   [[0,1],[30,.36],[60,.15]].forEach(([dl,op],i)=>{const d=zfx('<span>✋</span>',x,y,S,S,'zhand'+(i?' ghost':''));if(!d)return;d.style.fontSize=(S*.92)+'px';d.style.opacity=0;
+   [[0,1],[30,.36],[60,.15]].forEach(([dl,op],i)=>{const d=zfx('<span>✋🏻</span>',x,y,S,S,'zhand'+(i?' ghost':''));if(!d)return;d.style.fontSize=(S*.92)+'px';d.style.opacity=0;
      d.animate(k.map(f=>({...f,opacity:f.opacity*op})),{duration:D,delay:dl/sp(),fill:'both'}).onfinish=()=>d.remove()});
    sound('zwhoosh');const card=document.getElementById('u-'+t.bid),hitAt=D*SLAP_HIT,J=crit?30:22;
    if(card&&card.animate)card.animate([{transform:'none'},{transform:`translateX(${-J}px) rotate(${crit?-11:-8}deg) scale(.97)`,offset:.22},{transform:'translateX(7px) rotate(3deg)',offset:.55},{transform:'translateX(-2px) rotate(-1deg)',offset:.8},{transform:'none'}],{duration:420/sp(),delay:hitAt,easing:'ease-out'});
@@ -11020,28 +11020,59 @@ function abyssFoes(uids,mult,o={}){const tp=Math.max(1500,runPower(uids)),n=o.n|
      const m=zfx('<span>🖐️</span>',x-r.width*.06,y+r.height*.02,r.width*.7,r.width*.7,'zprint');if(m){m.style.fontSize=(r.width*.62)+'px';
        m.animate([{opacity:0,transform:'rotate(-14deg) scale(1.15)'},{opacity:crit?.7:.55,transform:'rotate(-14deg) scale(1)',offset:.08},{opacity:crit?.6:.45,transform:'rotate(-14deg) scale(1)',offset:.55},{opacity:0,transform:'rotate(-14deg) scale(1)'}],{duration:900/sp(),fill:'both'}).onfinish=()=>m.remove()}},hitAt);
    return hitAt}
- /* the stomp: a boot sole, outline and tread lugs */
+ /* the stomp: a combat-boot print (2026-12-03, reworked the same day: "make it look better with some dirt splatter").
+    Forefoot of staggered block lugs with a pressed rim, a faint shank, a chevron heel; a mud gradient, grain and
+    roughened edges (SVG turbulence). On landing a mud splatter bursts out around it: droplets, streaks flung
+    outward with trailing dots, and clumps at the edge. Every stomp rolls its own splatter. */
  let zbId=0;
- function bootSVG(){const id='zbc'+(++zbId),sole='M50 4C78 4 92 30 92 62C92 92 82 112 76 134C72 150 74 160 76 176C80 210 70 236 50 236C30 236 20 210 24 176C26 160 28 150 24 134C18 112 8 92 8 62C8 30 22 4 50 4Z';
-   let lugs='';for(let y=18;y<=122;y+=13)lugs+=`<path d="M4 ${y+6}L50 ${y}L96 ${y+6}" />`;for(let y=168;y<=228;y+=12)lugs+=`<path d="M10 ${y+4}L50 ${y}L90 ${y+4}" />`;
-   return `<svg viewBox="0 0 100 240"><defs><clipPath id="${id}"><path d="${sole}"/></clipPath></defs>
-     <path d="${sole}" fill="#1a110b" fill-opacity=".9" stroke="#efe0c4" stroke-opacity=".55" stroke-width="3"/>
-     <g clip-path="url(#${id})" fill="none" stroke="#6b4c37" stroke-width="5.5" stroke-linecap="square">${lugs}</g>
-     <g clip-path="url(#${id})"><rect x="0" y="140" width="100" height="22" fill="#0d0805"/></g></svg>`}
- function stompDrop(t,lead){const r=fxBox(t);if(!r)return;const h=r.height*1.12,w=h*.42,x=r.left+r.width/2,y=r.top+r.height/2,L=lead,T=L+1100,land=L/T;
+ const SOLE='M52 4C80 6 94 32 93 64C92 94 83 114 77 136C73 151 74 160 77 176C81 210 72 236 51 236C30 236 21 212 24 178C26 160 27 150 23 136C16 114 6 92 7 62C8 30 24 3 52 4Z';
+ function bootSVG(){const n=++zbId,c='zbc'+n,f='zbf'+n,g='zbg'+n,gr='zbr'+n;let lugs='',heel='';
+   for(let r=0,y=16;y<=126;y+=12,r++)for(let x=(r%2?2:11);x<=92;x+=18)lugs+=`<rect x="${x}" y="${y}" width="14" height="8.5" rx="2.2" transform="rotate(${(r%2?-6:6)} ${x+7} ${y+4})"/>`;
+   for(let y=172;y<=228;y+=11)for(let x=16;x<=78;x+=20)heel+=`<path d="M${x} ${y+5}l10-5l10 5v6l-10-5l-10 5z"/>`;
+   return `<svg viewBox="0 0 100 240"><defs>
+     <clipPath id="${c}"><path d="${SOLE}"/></clipPath>
+     <radialGradient id="${g}" cx="50%" cy="45%" r="65%"><stop offset="0" stop-color="#5c3e27"/><stop offset=".7" stop-color="#3f2817"/><stop offset="1" stop-color="#24160c"/></radialGradient>
+     <filter id="${f}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="${n%97}"/><feDisplacementMap in="SourceGraphic" scale="4.5"/></filter>
+     <filter id="${gr}"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="${(n*7)%89}"/><feColorMatrix type="matrix" values="0 0 0 0 .1  0 0 0 0 .06  0 0 0 0 .03  0 0 0 1.6 -.55"/></filter></defs>
+     <g filter="url(#${f})">
+      <path d="${SOLE}" fill="url(#${g})"/>
+      <g clip-path="url(#${c})">
+       <rect x="0" y="142" width="100" height="26" fill="#120a05" opacity=".55"/>
+       <path d="M14 150h72M14 158h72" stroke="#2c1c10" stroke-width="2" opacity=".7"/>
+       <g fill="#140b05">${lugs}${heel}</g>
+       <path d="${SOLE}" fill="none" stroke="#150c06" stroke-width="9"/>
+       <rect width="100" height="240" filter="url(#${gr})"/>
+      </g>
+      <path d="${SOLE}" fill="none" stroke="#b08a62" stroke-opacity=".45" stroke-width="1.6"/>
+     </g></svg>`}
+ function splatSVG(){const R=Math.random,cols=['#5e3d22','#7c5232','#98693d','#b0804c'],cl=()=>cols[Math.floor(R()*cols.length)];let o='';
+   for(let i=0;i<34;i++){const a=R()*Math.PI*2,ex=50+Math.cos(a)*47,ey=120+Math.sin(a)*114,d=4+Math.pow(R(),1.6)*48,nx=Math.cos(a),ny=Math.sin(a)*1.1,
+     x=ex+nx*d,y=ey+ny*d,deg=Math.atan2(ny,nx)*180/Math.PI,c=cl(),op=(.7+R()*.3).toFixed(2);
+     if(i%3===0){const L=6+R()*16,W=1.6+R()*2.6;o+=`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${L.toFixed(1)}" ry="${W.toFixed(1)}" transform="rotate(${deg.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${c}" opacity="${op}"/>`;
+       for(let k=1;k<=2+Math.floor(R()*2);k++){const dd=L+k*(4+R()*5);o+=`<circle cx="${(x+nx*dd).toFixed(1)}" cy="${(y+ny*dd).toFixed(1)}" r="${(W*(1-.25*k)).toFixed(2)}" fill="${c}" opacity="${op}"/>`}}
+     else o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1+R()*(d<16?5:3.2)).toFixed(1)}" fill="${c}" opacity="${op}"/>`}
+   for(let i=0;i<8;i++){const a=R()*Math.PI*2,cx=50+Math.cos(a)*49,cy=120+Math.sin(a)*116,rr=5+R()*7,pts=Array.from({length:7},(_,k)=>{const b=k/7*Math.PI*2,q=rr*(.55+R()*.6);return `${(cx+Math.cos(b)*q).toFixed(1)},${(cy+Math.sin(b)*q).toFixed(1)}`}).join(' ');
+     o+=`<polygon points="${pts}" fill="${cl()}" opacity=".9"/>`}
+   return `<svg viewBox="-70 -60 240 360">${o}</svg>`}
+ function stompDrop(t,lead){const r=fxBox(t);if(!r)return;const h=r.height*1.12,w=h*.42,x=r.left+r.width/2,y=r.top+r.height/2,L=lead,T=L+1300,land=L/T;
    const d=zfx(bootSVG(),x,y,w,h,'zboot');if(!d)return;setTimeout(()=>{if(B&&!B.sim)sound('zfall')},Math.max(0,L-360)/sp());
    d.animate([{transform:'translateY(-110px) scale(2.1) rotate(-22deg)',opacity:0,easing:'cubic-bezier(.55,0,1,.6)'},
               {transform:'translateY(-40px) scale(1.5) rotate(-16deg)',opacity:.85,offset:land*.6,easing:'cubic-bezier(.55,0,1,.6)'},
               {transform:'translateY(0) scale(1) rotate(-12deg)',opacity:1,offset:land},
               {transform:'translateY(0) scale(1.06,.96) rotate(-12deg)',opacity:1,offset:land+(1-land)*.06},
               {transform:'translateY(0) scale(1) rotate(-12deg)',opacity:1,offset:land+(1-land)*.14},
-              {transform:'translateY(0) scale(1) rotate(-12deg)',opacity:1,offset:.72},
+              {transform:'translateY(0) scale(1) rotate(-12deg)',opacity:1,offset:.74},
               {transform:'translateY(0) scale(1) rotate(-12deg)',opacity:0}],{duration:T/sp(),fill:'both'}).onfinish=()=>d.remove()}
- function stompLand(t){const q=uCenter(t),card=document.getElementById('u-'+t.bid);
+ function stompSplat(t){const r=fxBox(t);if(!r)return;const h=r.height*1.12*1.5,w=r.height*1.12*.42*2.4,x=r.left+r.width/2,y=r.top+r.height/2;
+   const d=zfx(splatSVG(),x,y,w,h,'zsplat');if(!d)return;
+   d.animate([{transform:'rotate(-12deg) scale(.45)',opacity:0},{transform:'rotate(-12deg) scale(1.06)',opacity:1,offset:.08},{transform:'rotate(-12deg) scale(1)',opacity:1,offset:.14},
+              {transform:'rotate(-12deg) scale(1)',opacity:.95,offset:.66},{transform:'rotate(-12deg) scale(1)',opacity:0}],{duration:1300/sp(),easing:'ease-out',fill:'both'}).onfinish=()=>d.remove()}
+ function stompLand(t){const q=uCenter(t),card=document.getElementById('u-'+t.bid);stompSplat(t);
    if(card&&card.animate)card.animate([{transform:'none'},{transform:'translateY(6px) scale(1.07,.84)'},{transform:'scale(.98,1.03)'},{transform:'none'}],{duration:320/sp(),easing:'ease-out'});
    vfxShake(14);if(!q)return;
    spr({tex:'dirt_01',col:'#b48a5e',x:q.x,y:q.y+20,r:rnd(0,6.28),s0:90,s1:260,a0:.95,a1:0,life:520});
    spr({tex:'smoke_04',col:'#8a6a4c',x:q.x,y:q.y+30,r:rnd(0,6.28),s0:120,s1:300,a0:.7,a1:0,life:700});
+   for(let i=0;i<8;i++){const ang=rnd(0,6.28),v=rnd(200,420);spr({tex:'dirt_01',col:'#4a3020',x:q.x,y:q.y+10,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v-80,g:900,s0:rnd(14,24),s1:8,a0:1,a1:0,life:rnd(380,560),r:rnd(0,6.28),vr:rnd(-8,8)})}
    for(let i=0;i<10;i++){const ang=rnd(Math.PI*.9,Math.PI*2.1),v=rnd(160,340);spr({tex:'dirt_01',col:'#c49a6a',x:q.x,y:q.y+30,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v-60,g:700,s0:rnd(16,28),s1:6,a0:1,a1:0,life:rnd(420,620),r:rnd(0,6.28),vr:rnd(-6,6)})}}
  const mine=(u,s)=>u&&u.zach&&s&&(s.zslap||s.zstomp);
  {const base=vfxCast;vfxCast=function(u,s,ts){if(!mine(u,s)||!vfxOn()||!ts||!ts.length)return base.apply(this,arguments);
@@ -11086,10 +11117,12 @@ Object.assign(SFXOPT,{
  zstomp:{l:'Zach’s stomp',o:[['thwomp','Thwomp',()=>{const a=clip(pk(PUNCH_H),1,{rate:jit(.6,.04)});if(a){clip(pk(PUNCH_H),.8,{d:.01,rate:jit(.78,.04)});sv('sine',90,.75,1,{f2:24,a:.003});sn(.45,.7,{type:'lowpass',f:600,f2:60,rv:.3})}return a}],['synth','Generated',null]]}});
 document.head.insertAdjacentHTML('beforeend',`<style>
 #battle .zfx{position:absolute;z-index:30;pointer-events:none;display:grid;place-items:center;will-change:transform,opacity}
-#battle .zfx.zhand span{line-height:1;filter:drop-shadow(0 6px 10px #000a)}
+#battle .zfx.zhand span{line-height:1;filter:drop-shadow(0 6px 10px #000a) saturate(.92)}
 #battle .zfx.zhand.ghost span{filter:blur(2px)}
 #battle .zfx.zprint{z-index:29}
 #battle .zfx.zprint span{line-height:1;filter:grayscale(1) brightness(.75) sepia(1) hue-rotate(-40deg) saturate(7)}
+#battle .zfx.zsplat{z-index:29}
+#battle .zfx.zsplat svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1.5px #000c)}
 #battle .zfx.zboot svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 3px 6px #000c)}
 </style>`);
 /*@@SONATA-END*/
@@ -11113,7 +11146,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='d492a71240',OFF_N=160;
+const OFF_VER='0b6fae5153',OFF_N=160;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
