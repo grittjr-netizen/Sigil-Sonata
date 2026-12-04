@@ -11144,130 +11144,343 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 /* ---- 95_tower_core.js ---- */
 /* ============ Christmas Tower of Pain: the engine (2026-12-03; plan: art/CHRISTMAS_TOWER_PLAN.md) ============
-   Phase 1, the feel prototype. One echo climbs a 10-floor blizzard in a real-time idle arena (96_tower_view.js draws it).
-   It enters at its natural ★, awakened, Lv 1, with only its first skill, and fights on its own. Floors are fixed targets that
-   grow ×TWC.hpG each: climbing is exponential growth, farming a floor is linear, and more than TWC.over levels above the
-   floor's monsters every reward halves per extra level. Go up or down a floor whenever you like; dying ends the run.
+   One echo climbs a 10-floor blizzard in a real-time idle arena (96_tower_view.js draws it). It enters at its natural ★,
+   awakened, Lv 1, with only its first skill, and fights on its own. Floors are fixed targets that grow ×TWC.hpG each:
+   climbing is exponential growth, farming a floor is linear, and more than TWC.over levels above the floor's monsters every
+   reward halves per extra level. Go up or down whenever you like; dying ends the run.
+   Phase 2 (2026-12-03), a maps-style climb:
+   · The first climb to each floor offers 1 of 3 versions of it (R.offer): a theme (TWTH: look and monster mix) and 0–3
+     modifiers (TWMOD) that add danger and reward. The chosen version stays for the run (R.maps[f]); W.fm is it, folded.
+   · Monsters come normal, magic (blue, 1 affix), rare (gold, 2–3 affixes, a made-up name) or unique (a named wanderer,
+     at most one a floor). Affixes: TWAFX. Rarer monsters drop more of everything.
+   · Skills: three slots (R.sk), all open. The echo's own skills (e0–e2) and the Tower's (TWSK) drop from 🎁 gift boxes,
+     with skill modifiers (TWSMOD, socketed per skill) and 📜 scrolls (skill levels). Every slotted skill fires on its own.
+   · Charms (run-only): normal / magic / rare / unique (TWUNQC), random affixes (TWCAFX), up to 4 worn (c.eq).
+   · Rewards: every chance and amount scales with the quantity bonus (floor modifiers + charms + Greed).
    Gold and gems go straight into the save as they're picked up, so a death never takes them back; Tinsel (the Christmas
    cosmetics' upgrade material, used from Phase 4) banks in S.tower.tinsel. A run that ends starts a 10-minute cooldown.
    State: S.tower {best,runs,wins,tinsel,cosOwed,cdUntil,run}. run (R) is plain JSON, saved with the game, so closing the app
    pauses the run and it resumes where it stopped. The world (W: monsters, shots, drops) is rebuilt on resume.
    twStep is pure simulation: twSim plays whole runs headless for balance (W.sim skips numbers, effects and the save). */
-const TWC={tick:1/30,f1:.5,floors:10,mobLv:12,hp0:900,hpG:8,atk0:14,atkG:8.5,lvG:1.08,xp0:12,xpG:1.13,kpl:14,over:5,
+const TWC={tick:1/30,f1:.5,floors:10,mobLv:12,hp0:900,hpG:8.5,atk0:14,atkG:9,lvG:1.08,xp0:12,xpG:1.13,kpl:26,over:5,
   coal0:3,coalG:4,upC0:{atk:8,hp:8,def:10,spd:24},upG:1.18,upP:{atk:.1,hp:.1,def:.1,spd:.05},
-  stoneCh:.025,eliteN:14,spawnT:.55,maxMobs:12,regen:.008,heartCh:.03,heartV:.2,cd:10*60e3,reach:240,
+  stoneCh:.025,spawnT:.55,maxMobs:12,regen:.008,heartCh:.03,heartV:.2,cd:10*60e3,reach:240,
+  magicCh:.13,rareCh:.035,uniqCh:.35,giftCh:.012,charmCh:.006,maxCharms:30,eqCharms:4,scrollMax:15,
+  rar:{hp:[1,2.2,5,12],atk:[1,1.3,1.8,2.2],rw:[1,2.5,7,15],xp:[1,2,4,8]},
   boss:{5:{hp:14,atk:3},10:{hp:30,atk:3.5}}};
 /* the Tower's own monsters (Phase 3 paints them; emoji stand in until then) */
-const TWMOB=[
- {k:'elf',n:'Frostbitten Elf',e:'🧝',hp:1,atk:1,spd:64,r:16},
- {k:'imp',n:'Coal Imp',e:'👿',hp:.7,atk:1.2,spd:88,r:14},
- {k:'nut',n:'Cracked Nutcracker',e:'💂',hp:1.45,atk:.9,spd:46,r:17},
- {k:'deer',n:'Feral Reindeer',e:'🦌',hp:1.1,atk:1.1,spd:96,r:18},
- {k:'wreath',n:'Wreath Crawler',e:'🎄',hp:1.25,atk:.85,spd:52,r:17},
- {k:'carol',n:'Frozen Caroler',e:'👻',hp:.8,atk:1.25,spd:56,r:15,ranged:1}];
+const TWMOB={
+ elf:{n:'Frostbitten Elf',e:'🧝',hp:1,atk:1,spd:64,r:16},
+ imp:{n:'Coal Imp',e:'👿',hp:.7,atk:1.2,spd:88,r:14},
+ nut:{n:'Cracked Nutcracker',e:'💂',hp:1.45,atk:.9,spd:46,r:17},
+ deer:{n:'Feral Reindeer',e:'🦌',hp:1.1,atk:1.1,spd:96,r:18},
+ wreath:{n:'Wreath Crawler',e:'🎄',hp:1.25,atk:.85,spd:52,r:17},
+ carol:{n:'Frozen Caroler',e:'👻',hp:.8,atk:1.25,spd:56,r:15,ranged:1},
+ corpse:{n:'Frostbitten Corpse',e:'🧟',hp:1.6,atk:1,spd:40,r:17},
+ wolf:{n:'Starving Wolf',e:'🐺',hp:.75,atk:1.05,spd:110,r:15},
+ doll:{n:'Cracked Doll',e:'🪆',hp:.9,atk:1.15,spd:58,r:14,ranged:1},
+ bear:{n:'Rotten Teddy',e:'🧸',hp:1.8,atk:.95,spd:42,r:19},
+ bat:{n:'Frost Bat',e:'🦇',hp:.55,atk:1,spd:125,r:13},
+ fiend:{n:'Snow Fiend',e:'⛄',hp:1.2,atk:1.1,spd:50,r:17,ranged:1}};
+/* floor themes: the look and the monster mix (the view tints the ground and fog with tint/fog) */
+const TWTH={
+ drifts:{n:'The Gray Drifts',i:'🌨️',mobs:['elf','imp','deer','wolf'],tint:'#4a5568',fog:[46,49,58]},
+ grave:{n:'Frozen Graveyard',i:'🪦',mobs:['carol','corpse','bat','imp'],tint:'#3d4a5c',fog:[40,46,58]},
+ toys:{n:'Toy Ruins',i:'🧸',mobs:['nut','doll','bear','elf'],tint:'#5a4048',fog:[54,46,52]},
+ larder:{n:"Krampus's Larder",i:'🍖',mobs:['imp','wreath','corpse','deer'],tint:'#5a3a2e',fog:[56,44,40]},
+ pass:{n:'Wolf Pass',i:'🐺',mobs:['wolf','deer','fiend','bat'],tint:'#3e5262',fog:[44,52,62]},
+ chapel:{n:'The Hollow Chapel',i:'⛪',mobs:['carol','doll','wreath','corpse'],tint:'#463e5e',fog:[48,44,62]}};
+/* floor modifiers: danger for reward (rw is the quantity bonus each one adds) */
+const TWMOD={
+ whiteout:{n:'Whiteout',i:'🌫️',d:'You see half as far',rw:.2,fog:.55,reach:.85},
+ frenzy:{n:'Frenzied',i:'⚡',d:'Monsters +40% speed, +20% attack speed',rw:.25,mspd:1.4,mas:1.2},
+ brutal:{n:'Brutal',i:'🩸',d:'Monsters deal +40% damage',rw:.3,matk:1.4},
+ thick:{n:'Thick-hided',i:'🪨',d:'Monsters have +50% HP',rw:.3,mhp:1.5},
+ swarm:{n:'Swarming',i:'🐜',d:'+50% more monsters',rw:.35,mcap:1.5},
+ teeming:{n:'Teeming',i:'✨',d:'Twice as many magic and rare monsters',rw:.25,mrar:2},
+ bitter:{n:'Bitter cold',i:'🥶',d:'Your SPD −15%',rw:.2,pspd:.85},
+ mercy:{n:'No mercy',i:'💔',d:'No hearts, and half the regeneration',rw:.25,noheart:1},
+ undying:{n:'Undying',i:'♻️',d:'Monsters regenerate 3% HP a second',rw:.2,mreg:.03},
+ coalrich:{n:'Coal-rich',i:'⚫',d:'+60% coal, monsters +15% HP',rw:0,coal:1.6,mhp:1.15},
+ giftladen:{n:'Gift-laden',i:'🎁',d:'+60% gift boxes, monsters +15% damage',rw:0,gift:1.6,matk:1.15}};
+/* monster affixes (magic 1, rare 2–3, unique 3) */
+const TWAFX={hasted:{n:'Hasted'},brutal:{n:'Brutal'},giant:{n:'Giant'},vamp:{n:'Undying'},split:{n:'Splitting'},
+ boom:{n:'Volatile'},shield:{n:'Ice-shielded'},frost:{n:'Frostbound'},caller:{n:'Frost-caller'}};
+const TWRN=[['Grim','Hollow','Bitter','Gnawing','Wretched','Black','Weeping','Frozen','Rotten','Cold'],
+ ['Tinsel-Gnawer','Coal-Heart','Bell-Breaker','Stocking-Thief','Frost-Maw','Ash-Elf','Candle-Eater','Sleigh-Wreck','Yule-Rot','Hearth-Ghast']];
+const TWUNQ=[{n:'Old Nicklebones',b:'corpse'},{n:'Mother Frostbite',b:'carol'},{n:'The Last Reindeer',b:'deer'},{n:'Tin Agnes',b:'nut'},
+ {n:'Lump the Unwanted',b:'imp'},{n:'Grandfather Wolf',b:'wolf'},{n:'The Smiling Doll',b:'doll'},{n:'Mister Buttons',b:'bear'}];
 const TWMINI={krampus:{n:'Coal Krampus',e:'👹'},snowman:{n:'Hollow Snowman',e:'☃️'},ginger:{n:'Gingerbread Ghoul',e:'🍪'}};
 const TWBOSS={undermaw:{n:'The Undermaw',e:'🕳️'},mother:{n:'Mother of Gloom',e:'🕷️'},king:{n:'The Hollow King',e:'💀'},troll:{n:'The Christmas Troll',e:'🧌'}};
 const TWEL={fire:'#ff6a3c',water:'#4fb4ff',nature:'#7be07b',light:'#ffd95a',shadow:'#b98cff',font:'#f2efff'};
+const TWRC=['#d8dde6','#6fa8ff','#ffd23f','#ff8a1c'];   /* rarity colours: normal, magic, rare, unique */
+/* the Tower's skills: per-hit multipliers of the echo's main stat (the one its first skill scales with) */
+const TWSK={
+ nova:{n:'Frost Nova',i:'❄️',type:'nova',mult:2.4,cd:3.2,r:150,chill:1,d:'A ring of frost around the echo; chills'},
+ rain:{n:'Icicle Rain',i:'🧊',type:'rain',mult:1.3,cd:4,k:6,d:'Icicles fall on six monsters'},
+ barrage:{n:'Coal Barrage',i:'☄️',type:'bolt',wst:'coal',mult:.85,hits:5,cd:2.6,burn:1,d:'Five burning coals at the nearest monsters'},
+ chain:{n:'Krampus Chain',i:'⛓️',type:'chain',mult:2.1,cd:3,jumps:4,d:'A chain that leaps through five monsters'},
+ sleigh:{n:'Sleigh Dash',i:'🛷',type:'dash',mult:3.2,cd:4.5,d:'The echo charges through a line of monsters'},
+ thorns:{n:'Wreath of Thorns',i:'🌿',type:'aura',mult:.45,cd:.6,r:85,d:'Thorns hurt every monster close to the echo'},
+ bell:{n:'Bell Toll',i:'🔔',type:'nova',mult:4.6,cd:8,r:230,stun:1,d:'A huge toll that stuns everything nearby'},
+ star:{n:'Falling Star',i:'🌠',type:'big',mult:9,cd:6,d:'One huge hit on the toughest monster in reach'},
+ gift:{n:'Exploding Gift',i:'🎁',type:'lob',mult:3.2,cd:3.2,r:90,d:'A gift that bursts among the monsters'},
+ veil:{n:'Blizzard Veil',i:'🌨️',type:'heal',heal:.18,cd:9,d:'Heals 18% and takes 30% less damage for 3 s'}};
+/* skill modifiers (socketed into one skill: 2 sockets, 3 from skill Lv 5, 4 from Lv 9) */
+const TWSMOD={
+ power:{n:'Power',i:'💪',d:'+35% damage'},
+ multi:{n:'Multishot',i:'🎯',d:'+2 projectiles or strikes (75% each)'},
+ chain:{n:'Chain',i:'⛓️',d:'Hits leap to 2 more monsters (70% each)'},
+ aoe:{n:'AOE',i:'💥',d:'Hits splash nearby (50%), and areas grow 40%'},
+ pierce:{n:'Pierce',i:'🗡️',d:'Shots pass through to another monster'},
+ dash:{n:'Dash',i:'💨',d:'The echo dashes at the target, hitting all along the way'},
+ crit:{n:'Crit',i:'💢',d:'+15% crit chance, +40% crit damage'},
+ haste:{n:'Haste',i:'⏩',d:'Cooldown −25%'},
+ burn:{n:'Burn',i:'🔥',d:'Sets monsters burning for 60% more over 3 s'},
+ freeze:{n:'Freeze',i:'🥶',d:'Chills monsters; 12% chance to freeze them for 1 s'},
+ leech:{n:'Lifesteal',i:'🩸',d:'Heals 1% of the damage dealt'},
+ greed:{n:'Greed',i:'💰',d:'Monsters it kills drop 40% more'}};
+/* charms: run-only, up to 4 worn. Affix values by rarity tier (normal, magic, rare), grown a little per floor */
+const TWCAFX={atk:{n:'ATK',b:[6,12,20],p:'Fierce'},hp:{n:'HP',b:[6,12,20],p:'Hale'},def:{n:'DEF',b:[6,12,20],p:'Iron'},spd:{n:'SPD',b:[3,6,10],p:'Swift'},
+ cr:{n:'crit chance',b:[3,6,9],p:'Keen'},cd:{n:'crit damage',b:[8,15,25],p:'Cruel'},dmg:{n:'skill damage',b:[6,12,20],p:'Wicked'},cdr:{n:'cooldown recovery',b:[3,6,9],p:'Hasty'},
+ qty:{n:'item quantity',b:[5,10,16],p:'Lucky'},coal:{n:'coal',b:[8,15,25],p:'Sooty'},xp:{n:'experience',b:[5,10,15],p:'Wise'},regen:{n:'HP regen a second',b:[.2,.4,.6],p:'Warm',dec:1},
+ aoe:{n:'area',b:[10,18,28],p:'Wide'},chain:{n:'chain',b:[0,0,1],flat:1,rare:1},proj:{n:'projectile',b:[0,0,1],flat:1,rare:1}};
+const TWCB=[['Ornament','🔴'],['Bell','🔔'],['Stocking','🧦'],['Candle','🕯️'],['Snowglobe','🔮'],['Pinecone','🌰']];
+const TWCRN=[['Grim','Bleak','Frost','Hollow','Ember','Raven','Winter','Ashen','Bitter','Silent'],['Ward','Promise','Hymn','Gift','Toll','Omen','Vigil','Ember','Wish','Knell']];
+const TWUNQC={
+ bell:{n:"Krampus's Bell",i:'🔔',afx:[['chain',2],['dmg',20]]},
+ heart:{n:'The Frozen Heart',i:'💙',afx:[['hp',60],['regen',1],['spd',-10]]},
+ belly:{n:"Coal-Eater's Belly",i:'⚫',afx:[['coal',100],['dmg',-15]]},
+ lantern:{n:"Rudolph's Lantern",i:'🏮',afx:[['cr',20],['sight',40]]},
+ stocking:{n:'Stocking of Plenty',i:'🧦',afx:[['qty',40]]},
+ crown:{n:'The Icicle Crown',i:'👑',afx:[['proj',3],['dmg',-10]]}};
+
+/* each family's weapon: how its own skills strike in the arena (the user's wish, 2026-12-03). Melee styles land on the
+   target with the echo lunging at it; arrow, orb, note and breath fly. The Tower's own skills keep their own looks. */
+const TWWEAP={ranger:'arrow',veilwarden:'arrow',owlet:'arrow',
+ beetle:'blade',goblin:'blade',paladin:'blade',spellblade:'blade',nightblood:'blade',lampbound:'blade',reaper:'scythe',
+ batling:'claw',fennec:'claw',lycan:'claw',grizzlord:'claw',harpy:'claw',manticore:'claw',scorpion:'claw',snaketail:'claw',
+ scuttler:'bash',pebblet:'bash',shellback:'bash',golemite:'bash',colossus:'bash',tusker:'bash',treant:'bash',wrapped:'bash',glob:'bash',hopper:'bash',kraken:'bash',skywhale:'bash',
+ drakeling:'breath',leviathan:'breath',siren:'note'};
+const TWMELEE=new Set(['blade','scythe','claw','bash','slap','stomp']);
+function twWeapon(R,id){if(R.fk==='zach')return id==='e1'?'stomp':'slap';return TWWEAP[R.fk]||'orb'}
 const TWS=()=>S.tower||(S.tower={best:0,runs:0,wins:0,tinsel:0,cosOwed:0,cdUntil:0,run:null});
 let TW=null;   /* the live world while the Tower is open */
-let twOn=null; /* the view's sound hook: twOn(kind) for hit, crit, kill, hurt, lv, star, boss, end (never in sims) */
+let twOn=null; /* the view's sound hook: twOn(kind) for hit, crit, kill, hurt, lv, star, boss, end, loot (never in sims) */
 const twEv=(W,k)=>{if(!W.sim&&twOn)try{twOn(k,W)}catch(e){}};
+const twRand=(a,b)=>a+Math.random()*(b-a);
 
 const twMobLv=f=>TWC.mobLv*f, twMobHp=f=>TWC.hp0*Math.pow(TWC.hpG,f-1), twMobAtk=f=>TWC.atk0*Math.pow(TWC.atkG,f-1)*(f===1?TWC.f1:1);
 const twXpNeed=lv=>TWC.xp0*Math.pow(TWC.xpG,lv-1), twXpKill=f=>twXpNeed(twMobLv(f))/TWC.kpl;
 const twUpCost=(R,k)=>Math.round(TWC.upC0[k]*Math.pow(TWC.upG,R.up[k]||0)), twStarCost=s=>s+1;
+const twCoalAt=f=>TWC.coal0*Math.pow(TWC.coalG,f-1);
 /* more than TWC.over levels above the floor's monsters, every reward (XP, coal, gold, gems, drops) halves per level */
 function twDim(R){const x=R.lv-twMobLv(R.floor)-TWC.over;return x>0?Math.pow(.5,x):1}
-/* the game's own stats at the run's ★ and level (capped at 60 there), times the Tower's compounding level and upgrades */
-function twStats(R){const g=statsFor(R.fk,R.el,R.star,Math.min(R.lv,60),true),M=Math.pow(TWC.lvG,R.lv-1),u=k=>Math.pow(1+TWC.upP[k],R.up[k]||0);
-  return {hp:g.hp*M*u('hp'),atk:g.atk*M*u('atk'),def:g.def*M*u('def'),spd:Math.min(400,g.spd*u('spd')),cr:Math.min(100,g.cr||15),cd:g.cd||50}}
-function twSkill1(R){const f=FAM[R.fk];let s=null;try{s=buildSkills(f,R.el,true)[0]}catch(e){}return s||{name:'Strike',mult:3.5,scale:'atk',hits:1,target:'enemy'}}
-/* one cast's damage before the crit roll */
-function twCastDmg(W){const s=W.s1,st=W.st;return (s.scale==='hp'?st.hp*.07:s.scale==='def'||s.scale==='atkdef'?st.def:st.atk)*(s.mult||3.5)}
-function twNewRun(m){const f=FAM[m.fam];return {v:1,uid:m.uid,fk:m.fam,el:m.el,nat:Math.min(6,f.nat||1),star:Math.min(6,f.nat||1),lv:1,xp:0,floor:1,best:1,
+
+/* ---------- floors: themes, modifiers, the pick-1-of-3 offer ---------- */
+function twFm(spec){const F={rw:0,fog:1,reach:1,mspd:1,mas:1,matk:1,mhp:1,mcap:1,mrar:1,pspd:1,noheart:0,mreg:0,coal:1,gift:1};
+  ((spec&&spec.mods)||[]).forEach(k=>{const M=TWMOD[k];if(!M)return;for(const p in M){if(p==='rw')F.rw+=M.rw;else if(p==='noheart')F.noheart=1;else if(p==='mreg')F.mreg+=M.mreg;else if(typeof M[p]==='number'&&p in F)F[p]*=M[p]}});return F}
+function twSpecOf(R,f){return (R.maps&&R.maps[f])||{th:'drifts',mods:[]}}
+function twRollSpec(f,n,used){const ths=Object.keys(TWTH).filter(k=>!used.includes(k)),th=pick(ths.length?ths:Object.keys(TWTH));used.push(th);
+  const pool=Object.keys(TWMOD),mods=[];while(mods.length<n&&pool.length){const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0];mods.push(k)}return {th,mods}}
+function twOffer(R){const f=R.floor+1;if(f>TWC.floors||(R.maps&&R.maps[f]))return null;
+  if(!R.offer||R.offer.f!==f){const used=[],x=f>=7?1:0;R.offer={f,list:[twRollSpec(f,1,used),twRollSpec(f,2,used),twRollSpec(f,Math.min(3,2+x+(Math.random()<.5?1:0)),used)]}}
+  return R.offer}
+
+/* ---------- the run ---------- */
+function twNewRun(m){const f=FAM[m.fam];return twFix({v:2,uid:m.uid,fk:m.fam,el:m.el,nat:Math.min(6,f.nat||1),star:Math.min(6,f.nat||1),lv:1,xp:0,floor:1,best:1,
   coal:0,stones:0,up:{atk:0,hp:0,def:0,spd:0},hpf:1,t:0,kills:0,
-  mini:pick(Object.keys(TWMINI)),boss:Math.random()<.25?'troll':pick(['undermaw','mother','king']),bossDone:{},haul:{gold:0,gems:0,tinsel:0}}}
+  mini:pick(Object.keys(TWMINI)),boss:Math.random()<.25?'troll':pick(['undermaw','mother','king']),bossDone:{},haul:{gold:0,gems:0,tinsel:0}})}
+/* fills in what a Phase 1 run (v1) didn't have */
+function twFix(R){if(!R.sk){R.sk=['e0',null,null];R.skills={e0:{lv:1,mods:[]}};R.smods={};R.scrolls=0;R.charms=[];R.cid=1}
+  if(!R.maps){R.maps={};for(let f=1;f<=Math.max(R.floor,R.best||1);f++)R.maps[f]={th:'drifts',mods:[]}}
+  R.found=R.found||{charms:0,gifts:0,uniq:0};R.v=2;return R}
+function twCharmSum(R){const s={};(R.charms||[]).forEach(c=>{if(c.eq)c.afx.forEach(([k,v])=>s[k]=(s[k]||0)+v)});return s}
+/* the game's own stats at the run's ★ and level (capped at 60 there), times the Tower's level, upgrades, charms and floor */
+function twStats(R,fm){const g=statsFor(R.fk,R.el,R.star,Math.min(R.lv,60),true),M=Math.pow(TWC.lvG,R.lv-1),u=k=>Math.pow(1+TWC.upP[k],R.up[k]||0),c=twCharmSum(R),p=k=>1+(c[k]||0)/100;
+  return {hp:g.hp*M*u('hp')*p('hp'),atk:g.atk*M*u('atk')*p('atk'),def:g.def*M*u('def')*p('def'),spd:Math.max(30,Math.min(400,g.spd*u('spd')*p('spd')*((fm&&fm.pspd)||1))),
+    cr:Math.min(100,(g.cr||15)+(c.cr||0)),cd:(g.cd||50)+(c.cd||0),dmg:Math.max(.2,p('dmg')),cdr:Math.min(.6,(c.cdr||0)/100),qty:Math.max(0,(c.qty||0)/100),
+    coal:Math.max(.1,p('coal')),xp:p('xp'),regen:TWC.regen*((fm&&fm.noheart)?.5:1)+(c.regen||0)/100,chain:c.chain||0,proj:c.proj||0,aoe:(c.aoe||0)/100,sight:(c.sight||0)/100,
+    main:twMain(R)}}
+function twMain(R){let s=null;try{s=buildSkills(FAM[R.fk],R.el,true)[0]}catch(e){}return (s&&s.scale)||'atk'}
+/* a skill by id: the echo's own (e0–e2, translated from the game's turn-based skill) or one of the Tower's */
+const twSkC={};
+function twSkDef(R,id){if(TWSK[id])return TWSK[id];const k=R.fk+'|'+R.el+'|'+id;if(twSkC[k])return twSkC[k];
+  let L=[];try{L=buildSkills(FAM[R.fk],R.el,true).filter(s=>!s.passive)}catch(e){}const s=L[+id.slice(1)];
+  if(!s)return twSkC[k]={n:'Strike',i:'✦',type:'bolt',mult:3.5,hits:1,cd:1,own:1,d:''};
+  const ef=s.eff||[],h=Math.max(1,s.hits||1),all=/all/i.test(s.target||'')&&s.mult,heal=ef.some(e=>e.t==='heal')||(/All|ally|self/i.test(s.target||'')&&!s.mult);
+  const D={n:s.name,i:ELEM[R.el]&&!/svg/.test(ELEM[R.el].i)?ELEM[R.el].i:'✦',own:1,scale:s.scale,wst:twWeapon(R,id),
+    cd:id==='e0'?1:Math.max(1.6,(s.cd||2)*1.15),burn:ef.some(e=>e.t==='burn')?1:0,chill:ef.some(e=>/slow|atbDown/.test(e.t))?1:0,stun:ef.some(e=>e.t==='stun')?1:0};
+  if(s.mult)Object.assign(D,all?{type:'nova',mult:s.mult*.75,r:170,d:'A burst that hits every monster near the echo'}:{type:'bolt',mult:s.mult/h*(h>1?1.25:1),hits:h,d:h>1?`${h} shots at the nearest monsters`:'A shot at the nearest monster'});
+  else if(heal)Object.assign(D,{type:'heal',heal:.15,d:'Heals 15% and takes 30% less damage for 3 s'});
+  else Object.assign(D,{type:'buff',d:'Empowers the echo: +30% damage for 4 s'});
+  return twSkC[k]=D}
+const twSockets=lv=>lv>=9?4:lv>=5?3:2;
+const twSkLvMul=lv=>Math.pow(1.25,lv-1);
 
-function twWorld(R,sim){const W={R,sim:!!sim,mobs:[],shots:[],eshots:[],drops:[],nums:[],fx:[],t:0,spawnT:0,atkT:.4,spawned:0,ex:0,ey:0,face:1,
-  boss:null,banner:{t:2.4,txt:`Floor ${R.floor}`,sub:twFloorSub(R,R.floor)},squash:0,hurtT:0,over:null};
-  W.s1=twSkill1(R);twRecalc(W);W.hp=W.st.hp*(R.hpf==null?1:R.hpf);twBurst(W,4);return W}
-function twFloorSub(R,f){return (f===5||f===10)&&!R.bossDone[f]?`${twBossOf(R,f).n} waits here · tap ⚔ to fight it`:f===10?'The top of the Tower':`Monsters Lv ${twMobLv(f)}`}
-function twRecalc(W){const old=W.st;W.st=twStats(W.R);if(old&&W.hp!=null)W.hp=Math.min(W.st.hp,W.hp/old.hp*W.st.hp)}
+function twWorld(R,sim){twFix(R);const W={R,sim:!!sim,mobs:[],shots:[],eshots:[],drops:[],nums:[],fx:[],feed:[],t:0,spawnT:0,cds:[.2,.9,1.6],ex:0,ey:0,face:1,
+  boss:null,squash:0,hurtT:0,chillT:0,guardT:0,empT:0,dash:null,over:null,uniqAt:null};
+  twSetFloor(W);twRecalc(W);W.hp=W.st.hp*(R.hpf==null?1:R.hpf);twBurst(W,4);W.banner={t:2.4,txt:`Floor ${R.floor}`,sub:twFloorSub(R,R.floor)};return W}
+function twSetFloor(W){const R=W.R,sp=twSpecOf(R,R.floor);W.spec=sp;W.fm=twFm(sp);W.th=TWTH[sp.th]||TWTH.drifts;W.uniqAt=R.floor>=2&&!(R.uniqDone||{})[R.floor]&&Math.random()<TWC.uniqCh?W.t+twRand(8,30):null}
+function twFloorSub(R,f){const sp=twSpecOf(R,f),th=TWTH[sp.th]||TWTH.drifts;
+  return (f===5||f===10)&&!R.bossDone[f]?`${th.n} · ${twBossOf(R,f).n} waits here · tap ⚔ to fight it`:`${th.n}${sp.mods.length?' · '+sp.mods.map(k=>TWMOD[k].n).join(' · '):''}`}
+function twRecalc(W){const old=W.st;W.st=twStats(W.R,W.fm);if(old&&W.hp!=null)W.hp=Math.min(W.st.hp,W.hp/old.hp*W.st.hp)}
 function twBurst(W,n){for(let i=0;i<n;i++)twSpawn(W,{d:250+Math.random()*80})}
+const twQty=W=>1+W.fm.rw+W.st.qty+twGreedAll(W);
+function twGreedAll(W){return 0}
 
-function twSpawn(W,o={}){const R=W.R,f=R.floor,a=Math.random()*Math.PI*2,d=o.d||320,B=o.boss;
-  const T=B||pick(TWMOB),elite=!B&&(++W.spawned%TWC.eliteN===0),bm=B?TWC.boss[f]||TWC.boss[10]:null;
-  const hp=twMobHp(f)*(T.hp||1)*(elite?4:1)*(bm?bm.hp:1);
-  const m={T,x:W.ex+Math.cos(a)*d,y:W.ey+Math.sin(a)*d*.85,hp,maxHp:hp,atk:twMobAtk(f)*(T.atk||1)*(elite?2:1)*(bm?bm.atk:1),
-    spd:T.spd||50,r:B?34:T.r,elite,boss:!!B,atkT:.8+Math.random(),hitT:0,ph:Math.random()*6.28,face:1,lunge:0};
-  W.mobs.push(m);return m}
-function twNearest(W,x,y,skip){let b=null,bd=1e9;for(const m of W.mobs){if(skip&&skip.includes(m))continue;const d=Math.hypot(m.x-x,m.y-y);if(d<bd){bd=d;b=m}}return b?{m:b,d:bd}:null}
+/* ---------- monsters ---------- */
+function twSpawn(W,o={}){const R=W.R,f=R.floor,a=Math.random()*Math.PI*2,d=o.d||320,B=o.boss,fm=W.fm;
+  let T,rar=0,key;
+  if(B)T=B;else if(o.uniq){const U=o.uniq;key=U.b;T={...TWMOB[U.b],k:U.b,un:U.n};rar=3}else{key=o.k||pick(W.th.mobs);T={...TWMOB[key],k:key}}
+  if(!B&&!o.uniq&&!o.small){const r=Math.random(),k=fm.mrar;rar=r<TWC.rareCh*k?2:r<(TWC.rareCh+TWC.magicCh)*k?1:0}
+  const afx=[];const na=rar===1?1:rar===2?(Math.random()<.5?2:3):rar===3?3:0,pool=Object.keys(TWAFX);while(afx.length<na){const x=pick(pool);if(!afx.includes(x))afx.push(x)}
+  const bm=B?TWC.boss[f]||TWC.boss[10]:null;
+  let hp=twMobHp(f)*(T.hp||1)*TWC.rar.hp[rar]*(bm?bm.hp:1)*fm.mhp*(o.small?.3:1),atk=twMobAtk(f)*(T.atk||1)*TWC.rar.atk[rar]*(bm?bm.atk:1)*fm.matk,spd=(T.spd||50)*fm.mspd,as=fm.mas,r=B?34:(T.r||15)*(o.small?.75:1),reg=fm.mreg;
+  if(afx.includes('giant')){hp*=1.6;r*=1.3}if(afx.includes('brutal'))atk*=1.5;if(afx.includes('hasted')){spd*=1.5;as*=1.3}if(afx.includes('vamp'))reg+=.03;
+  const m={T,k:key,rar,afx,x:o.x!=null?o.x:W.ex+Math.cos(a)*d,y:o.y!=null?o.y:W.ey+Math.sin(a)*d*.85,hp,maxHp:hp,atk,spd,as,r,reg,ranged:!!(T.ranged||afx.includes('caller')),
+    shield:afx.includes('shield')?hp*.5:0,boss:!!B,atkT:.8+Math.random(),hitT:0,ph:Math.random()*6.28,face:1,lunge:0,burn:null,chill:0,frz:0,stun:0,
+    name:rar===3?T.un:rar===2?`${pick(TWRN[0])} ${pick(TWRN[1])}`:null};
+  W.mobs.push(m);if(rar===3&&!W.sim){W.banner={t:2.6,txt:m.name,sub:'A unique monster wanders the storm'};twNote(W,`⭐ ${m.name} appears`,TWRC[3])}
+  return m}
+function twNearest(W,x,y,skip,maxD){let b=null,bd=maxD||1e9;for(const m of W.mobs){if(skip&&skip.has(m))continue;const d=Math.hypot(m.x-x,m.y-y);if(d<bd){bd=d;b=m}}return b?{m:b,d:bd}:null}
+function twNote(W,txt,col){if(W.sim)return;W.feed.push({txt,col:col||'#e8e6ef',age:0});if(W.feed.length>5)W.feed.shift()}
 
-function twStep(W,dt){if(W.over)return;const R=W.R;W.t+=dt;R.t+=dt;
-  W.spawnT-=dt;if(W.spawnT<=0&&W.mobs.length<(W.boss?6:TWC.maxMobs)){twSpawn(W);W.spawnT=TWC.spawnT*(.6+Math.random()*.8)*(W.boss?2.5:1)}
-  /* the echo holds the middle, stepping toward a far target on a short leash */
-  const tg=twNearest(W,W.ex,W.ey);let gx=0,gy=0;if(tg&&tg.d>170){gx=tg.m.x;gy=tg.m.y}
-  {const L=Math.hypot(gx,gy);if(L>55){gx*=55/L;gy*=55/L}const dx=gx-W.ex,dy=gy-W.ey,d=Math.hypot(dx,dy);if(d>2){const v=Math.min(d,(tg&&tg.d>170?60:30)*dt);W.ex+=dx/d*v;W.ey+=dy/d*v}}
+/* ---------- the step ---------- */
+function twStep(W,dt){if(W.over)return;const R=W.R,fm=W.fm;W.t+=dt;R.t+=dt;
+  W.spawnT-=dt;const cap=Math.round((W.boss?6:TWC.maxMobs)*fm.mcap);if(W.spawnT<=0&&W.mobs.length<cap){twSpawn(W);W.spawnT=TWC.spawnT*twRand(.6,1.4)*(W.boss?2.5:1)/fm.mcap}
+  if(W.uniqAt&&W.t>=W.uniqAt&&!W.boss){W.uniqAt=null;(R.uniqDone=R.uniqDone||{})[R.floor]=1;R.found.uniq++;twSpawn(W,{uniq:pick(TWUNQ),d:280})}
+  /* the echo holds the middle, stepping toward a far target on a short leash, or dashing */
+  const tg=twNearest(W,W.ex,W.ey);
+  if(W.dash){const D=W.dash;D.t+=dt;const p=Math.min(1,D.t/D.dur);W.ex=D.x0+(D.x1-D.x0)*p;W.ey=D.y0+(D.y1-D.y0)*p;if(p>=1)W.dash=null}
+  else{let gx=0,gy=0;if(tg&&tg.d>170){gx=tg.m.x;gy=tg.m.y}
+    const L=Math.hypot(gx,gy);if(L>55){gx*=55/L;gy*=55/L}const dx=gx-W.ex,dy=gy-W.ey,d=Math.hypot(dx,dy);if(d>2){const v=Math.min(d,(tg&&tg.d>170?60:Math.hypot(W.ex,W.ey)>70?90:30)*dt);W.ex+=dx/d*v;W.ey+=dy/d*v}}
   if(tg)W.face=tg.m.x<W.ex?-1:1;
-  W.squash=Math.max(0,W.squash-dt);W.hurtT=Math.max(0,W.hurtT-dt);
-  W.atkT-=dt*W.st.spd/100;if(W.atkT<=0&&tg&&tg.d<=TWC.reach){twCast(W);W.atkT=1}
-  /* the echo's shots home in on their targets */
+  W.lungeT=Math.max(0,(W.lungeT||0)-dt);W.squash=Math.max(0,W.squash-dt);W.hurtT=Math.max(0,W.hurtT-dt);W.chillT=Math.max(0,W.chillT-dt);W.guardT=Math.max(0,W.guardT-dt);W.empT=Math.max(0,W.empT-dt);
+  /* every slotted skill fires on its own, faster with SPD */
+  const sf=W.st.spd/100*(W.chillT>0?.75:1);
+  for(let i=0;i<3;i++){const id=R.sk[i];if(!id)continue;W.cds[i]-=dt*sf;if(W.cds[i]<=0){const D=twSkDef(R,id);if(twCast(W,i,D))W.cds[i]=D.cd*(1-W.st.cdr)*(twHas(R,id,'haste')?.75:1);else W.cds[i]=0}}
+  /* shots */
   for(let i=W.shots.length-1;i>=0;i--){const s=W.shots[i];if(s.delay>0){s.delay-=dt;continue}
-    if(!W.mobs.includes(s.t)){W.shots.splice(i,1);continue}const dx=s.t.x-s.x,dy=s.t.y-s.y,d=Math.hypot(dx,dy),v=s.sp*dt;
-    s.px=s.x;s.py=s.y;if(d<=v+s.t.r*.5){W.shots.splice(i,1);twDamage(W,s.t,s.dmg,s.crit)}else{s.x+=dx/d*v;s.y+=dy/d*v}}
-  /* monsters walk in, then strike (the Caroler sings from a distance) */
-  for(const m of W.mobs){m.ph+=dt;m.hitT=Math.max(0,m.hitT-dt);m.lunge=Math.max(0,m.lunge-dt);
-    const dx=W.ex-m.x,dy=W.ey-m.y,d=Math.hypot(dx,dy)||1,reach=m.T.ranged?150:m.r+24;m.face=dx<0?-1:1;
-    if(d>reach){const v=m.spd*dt*(m.hitT>0?.35:1);m.x+=dx/d*v;m.y+=dy/d*v}
-    else{m.atkT-=dt;if(m.atkT<=0){m.atkT=m.boss?2.2:1.3;m.lunge=.16;
-      if(m.T.ranged)W.eshots.push({x:m.x,y:m.y,vx:dx/d*240,vy:dy/d*240,dmg:m.atk,life:1.6});
-      else{twHurt(W,m.atk,m);if(m.boss&&!W.sim)W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.5,col:'#c9d4e6',r0:10,r1:90})}}}}
+    if(!W.mobs.includes(s.t)){if(s.lob){W.shots.splice(i,1);twBurstAt(W,s.x,s.y,s.r,s.P,1);continue}W.shots.splice(i,1);continue}
+    const dx=s.t.x-s.x,dy=s.t.y-s.y,d=Math.hypot(dx,dy),v=s.sp*dt;s.px=s.x;s.py=s.y;
+    if(d<=v+s.t.r*.5){W.shots.splice(i,1);
+      if(s.lob)twBurstAt(W,s.t.x,s.t.y,s.r,s.P,1);
+      else{const t=s.t,hs=s.hs||new Set();hs.add(t);const tx=t.x,ty=t.y;
+        if(s.wst&&s.wst!=='orb'&&!W.sim)W.fx.push({k:'w_'+s.wst,x:tx,y:ty,ang:Math.atan2(ty-W.ey,tx-W.ex)+(Math.random()-.5)*.6,age:0,dur:s.wst==='stomp'?.5:.32,r:t.r,col:TWEL[W.R.el]||'#fff'});
+        twHit(W,t,s.P,s.mul,hs);
+        if(s.pierce>0){const n=twNearest(W,tx,ty,hs,220);if(n)W.shots.push({...s,x:tx,y:ty,px:tx,py:ty,t:n.m,pierce:s.pierce-1,hs,delay:0})}}}
+    else{s.x+=dx/d*v;s.y+=dy/d*v}}
+  /* monsters */
+  const ma=W.st.def;
+  for(const m of W.mobs.slice()){if(!W.mobs.includes(m))continue;m.ph+=dt;m.hitT=Math.max(0,m.hitT-dt);m.lunge=Math.max(0,m.lunge-dt);m.chill=Math.max(0,m.chill-dt);m.frz=Math.max(0,m.frz-dt);m.stun=Math.max(0,m.stun-dt);
+    if(m.reg)m.hp=Math.min(m.maxHp,m.hp+m.maxHp*m.reg*dt);
+    if(m.burn){const b=m.burn;b.t-=dt;const x=b.dps*dt;m.hp-=x;b.acc=(b.acc||0)+x;if((b.n=(b.n||0)+dt)>=.5){if(!W.sim&&b.acc>=1)W.nums.push({x:m.x,y:m.y-m.r-4,txt:twN(b.acc),age:0,col:'#ff9a4a'});b.n=0;b.acc=0}
+      if(b.t<=0)m.burn=null;if(m.hp<=0){twKill(W,m,b.by);continue}}
+    if(m.frz>0||m.stun>0)continue;
+    const dx=W.ex-m.x,dy=W.ey-m.y,d=Math.hypot(dx,dy)||1,reach=m.ranged?150:m.r+24,sl=m.chill>0?.55:1;m.face=dx<0?-1:1;
+    if(d>reach){const v=m.spd*dt*(m.hitT>0?.35:1)*sl;m.x+=dx/d*v;m.y+=dy/d*v}
+    else{m.atkT-=dt*m.as*sl;if(m.atkT<=0){m.atkT=m.boss?2.2:1.3;m.lunge=.16;
+      if(m.ranged)W.eshots.push({x:m.x,y:m.y,vx:dx/d*240,vy:dy/d*240,dmg:m.atk,life:1.6,frost:m.afx.includes('frost')});
+      else{twHurt(W,m.atk,m);if(m.afx.includes('frost'))W.chillT=2;if(m.boss&&!W.sim)W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.5,col:'#c9d4e6',r0:10,r1:90})}}}}
   for(let i=0;i<W.mobs.length;i++)for(let j=i+1;j<W.mobs.length;j++){const a=W.mobs[i],b=W.mobs[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,o=a.r+b.r-d;
     if(o>0){const k=o/d*.5,wa=a.boss?0:b.boss?1:.5,wb=1-wa;a.x-=dx*k*wa*2;a.y-=dy*k*wa*2;b.x+=dx*k*wb*2;b.y+=dy*k*wb*2}}
   for(let i=W.eshots.length-1;i>=0;i--){const s=W.eshots[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
-    if(Math.hypot(s.x-W.ex,s.y-W.ey)<22){W.eshots.splice(i,1);twHurt(W,s.dmg,null)}else if(s.life<=0)W.eshots.splice(i,1)}
+    if(Math.hypot(s.x-W.ex,s.y-W.ey)<22){W.eshots.splice(i,1);twHurt(W,s.dmg,null);if(s.frost)W.chillT=2}else if(s.life<=0)W.eshots.splice(i,1)}
   for(let i=W.drops.length-1;i>=0;i--){const p=W.drops[i];p.age+=dt;
-    if(p.age<.45){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.9;p.vy*=.9}
+    if(p.age<.5){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.9;p.vy*=.9}
     else{const dx=W.ex-p.x,dy=W.ey-p.y,d=Math.hypot(dx,dy)||1,v=Math.min(d,(200+p.age*700)*dt);p.x+=dx/d*v;p.y+=dy/d*v;if(d<18){W.drops.splice(i,1);twGet(W,p)}}}
   if(W.over)return;
   if(W.winAt&&W.t>=W.winAt){twEnd(W,'win');return}
-  W.hp=Math.min(W.st.hp,W.hp+W.st.hp*TWC.regen*dt);
-  if(!W.sim){for(let i=W.nums.length-1;i>=0;i--)if((W.nums[i].age+=dt)>1)W.nums.splice(i,1);
+  W.hp=Math.min(W.st.hp,W.hp+W.st.hp*W.st.regen*dt);
+  if(!W.sim){for(let i=W.nums.length-1;i>=0;i--)if((W.nums[i].age+=dt)>1)W.nums.splice(i,1);if(W.nums.length>60)W.nums.splice(0,W.nums.length-60);
     for(let i=W.fx.length-1;i>=0;i--)if((W.fx[i].age+=dt)>W.fx[i].dur)W.fx.splice(i,1);
+    for(let i=W.feed.length-1;i>=0;i--)if((W.feed[i].age+=dt)>6)W.feed.splice(i,1);
     if(W.banner&&(W.banner.t-=dt)<=0)W.banner=null}}
 
-function twCast(W){const s=W.s1,st=W.st,h=Math.max(1,s.hits||1),base=twCastDmg(W);W.squash=.16;
-  if(/all/i.test(s.target||'')){/* an all-enemies first skill: a nova around the echo */
-    const r=170;if(!W.sim)W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.45,col:TWEL[W.R.el]||'#fff',r0:20,r1:r});
-    W.mobs.filter(m=>Math.hypot(m.x-W.ex,m.y-W.ey)<=r+m.r).forEach(m=>{const crit=Math.random()*100<st.cr;twDamage(W,m,base*.75*(.9+Math.random()*.2)*(crit?1+st.cd/100:1),crit)});return}
-  const ts=[];for(let i=0;i<h;i++){const n=twNearest(W,W.ex,W.ey,ts);if(n&&n.d<=TWC.reach)ts.push(n.m)}if(!ts.length)return;
-  for(let i=0;i<h;i++){const crit=Math.random()*100<st.cr;
-    W.shots.push({x:W.ex,y:W.ey-10,px:W.ex,py:W.ey-10,t:ts[i%ts.length],dmg:base/h*(h>1?1.25:1)*(.9+Math.random()*.2)*(crit?1+st.cd/100:1),crit,sp:600,delay:i*.08})}}
+/* ---------- skills ---------- */
+const twHas=(R,id,mk)=>((R.skills[id]||{}).mods||[]).includes(mk);
+const twMods=(R,id)=>(R.skills[id]||{}).mods||[];
+/* everything a cast carries to its hits */
+function twPacket(W,i,D){const R=W.R,st=W.st,id=R.sk[i],S2=R.skills[id]||{lv:1},md=twMods(R,id),has=k=>md.includes(k);
+  const sc=D.scale||st.main,base=sc==='hp'?st.hp*.07:(sc==='def'||sc==='atkdef')?st.def:st.atk;
+  return {dmg:base*(D.mult||0)*twSkLvMul(S2.lv)*st.dmg*(has('power')?1.35:1)*(W.empT>0?1.3:1),crit:st.cr+(has('crit')?15:0),cdm:st.cd+(has('crit')?40:0),
+    aoe:has('aoe')?55:0,area:(1+(has('aoe')?.4:0))*(1+st.aoe),chain:(has('chain')?2:0)+st.chain,pierce:has('pierce')?1:0,multi:has('multi'),dash:has('dash'),
+    burn:D.burn||has('burn'),freeze:has('freeze'),chill:D.chill,stun:D.stun,leech:has('leech'),greed:has('greed'),slot:i}}
+function twCast(W,i,D){const P=twPacket(W,i,D),reach=TWC.reach*W.fm.reach*(1+W.st.sight),tg=twNearest(W,W.ex,W.ey,null,reach);
+  if(D.type==='heal'){if(W.hp>=W.st.hp*.85&&!tg)return false;W.hp=Math.min(W.st.hp,W.hp+W.st.hp*D.heal);W.guardT=3;if(!W.sim)W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.6,col:'#9fe8ff',r0:40,r1:12});return true}
+  if(D.type==='buff'){if(!tg)return false;W.empT=4;if(!W.sim)W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.6,col:'#ffd54a',r0:12,r1:60});return true}
+  if(!tg)return false;W.squash=.16;const col=TWEL[W.R.el]||'#fff';
+  if(P.dash){const t=tg.m,dx=t.x-W.ex,dy=t.y-W.ey,d=Math.hypot(dx,dy)||1,L=Math.min(d,140),x1=W.ex+dx/d*L,y1=W.ey+dy/d*L;twLineHit(W,W.ex,W.ey,x1,y1,40,P,.5);W.dash={x0:W.ex,y0:W.ey,x1,y1,t:0,dur:.16}}
+  const t=D.type;
+  if(t==='nova'||t==='aura'){const r=(D.r||150)*P.area;if(!W.sim&&t==='nova')W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.45,col:D.chill?'#9fe8ff':D.stun?'#ffe08a':col,r0:20,r1:r});
+    const hit=W.mobs.filter(m=>Math.hypot(m.x-W.ex,m.y-W.ey)<=r+m.r);if(t==='aura'&&!hit.length)return false;
+    hit.forEach(m=>twHit(W,m,{...P,aoe:0},P.multi?1.15:1));if(!W.sim&&t==='aura')W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.3,col:'#5fbf5f',r0:r*.7,r1:r});return true}
+  if(t==='rain'){const k=(D.k||6)+(P.multi?3:0),pool=W.mobs.filter(m=>Math.hypot(m.x-W.ex,m.y-W.ey)<=reach);if(!pool.length)return false;
+    for(let j=0;j<k;j++){const m=pool[j%pool.length];W.shots.push({x:m.x,y:m.y-300,px:m.x,py:m.y-320,t:m,P,mul:P.multi?.75:1,sp:900,delay:j*.07,lob:false,ice:1,pierce:0})}return true}
+  if(t==='chain'){const hs=new Set();let cur=W.ex,cy=W.ey,m=tg.m,mul=1;const n=(D.jumps||4)+1+P.chain+(P.multi?2:0);
+    for(let j=0;j<n&&m;j++){hs.add(m);if(!W.sim)W.fx.push({k:'line',x:cur,y:cy,x2:m.x,y2:m.y,age:0,dur:.25,col:'#c9b8ff'});cur=m.x;cy=m.y;twHit(W,m,{...P,chain:0},mul,hs);mul*=.85;
+      const nx=twNearest(W,cur,cy,hs,170);m=nx&&nx.m}return true}
+  if(t==='dash'){const m=tg.m,dx=m.x-W.ex,dy=m.y-W.ey,d=Math.hypot(dx,dy)||1,L=Math.min(d+40,200),x1=W.ex+dx/d*L,y1=W.ey+dy/d*L;
+    twLineHit(W,W.ex,W.ey,x1,y1,45*P.area,P,1);W.dash={x0:W.ex,y0:W.ey,x1,y1,t:0,dur:.18};return true}
+  if(t==='big'){let best=null;W.mobs.forEach(m=>{if(Math.hypot(m.x-W.ex,m.y-W.ey)<=reach&&(!best||m.maxHp>best.maxHp))best=m});
+    W.shots.push({x:best.x,y:best.y-340,px:best.x,py:best.y-360,t:best,P,mul:P.multi?1.3:1,sp:1100,delay:0,star:1,pierce:0});return true}
+  if(t==='lob'){const n=1+(P.multi?2:0);for(let j=0;j<n;j++){const m=j?(twNearest(W,W.ex,W.ey,new Set([tg.m]),reach)||tg).m:tg.m;
+      W.shots.push({x:W.ex,y:W.ey-10,px:W.ex,py:W.ey-10,t:m,P,mul:P.multi?.75:1,sp:380,delay:j*.12,lob:1,r:(D.r||90)*P.area,pierce:0})}return true}
+  /* bolt */
+  const n=Math.max(1,D.hits||1)+(P.multi?2:0)+W.st.proj,ts=[],hs=new Set();for(let j=0;j<n;j++){const x=twNearest(W,W.ex,W.ey,hs,reach);if(!x)break;ts.push(x.m);hs.add(x.m)}
+  const ws=D.wst||'orb',mel=TWMELEE.has(ws),sp={arrow:950,note:420,breath:1500}[ws]||(mel?2600:600);
+  if(mel){W.lungeT=.16;W.lungeA=Math.atan2(tg.m.y-W.ey,tg.m.x-W.ex)}
+  if(ws==='breath'&&!W.sim)W.fx.push({k:'cone',x:W.ex,y:W.ey,ang:Math.atan2(tg.m.y-W.ey,tg.m.x-W.ex),len:Math.min(reach,tg.d+40),age:0,dur:.35,col});
+  for(let j=0;j<n;j++)W.shots.push({x:W.ex,y:W.ey-10,px:W.ex,py:W.ey-10,t:ts[j%ts.length],P,mul:P.multi?.75:1,sp,delay:j*(mel?.09:.06),pierce:P.pierce,wst:ws,mel});return true}
+function twLineHit(W,x0,y0,x1,y1,w,P,mul){const dx=x1-x0,dy=y1-y0,L2=dx*dx+dy*dy||1;
+  W.mobs.slice().forEach(m=>{const t=Math.max(0,Math.min(1,((m.x-x0)*dx+(m.y-y0)*dy)/L2)),px=x0+dx*t,py=y0+dy*t;if(Math.hypot(m.x-px,m.y-py)<=w+m.r)twHit(W,m,{...P,aoe:0,chain:0},mul)});
+  if(!W.sim)W.fx.push({k:'line',x:x0,y:y0,x2:x1,y2:y1,age:0,dur:.3,col:'#e8f4ff',w:8})}
+function twBurstAt(W,x,y,r,P,mul){if(!W.sim)W.fx.push({k:'ring',x,y,age:0,dur:.4,col:'#ff9a4a',r0:10,r1:r});W.mobs.filter(m=>Math.hypot(m.x-x,m.y-y)<=r+m.r).forEach(m=>twHit(W,m,{...P,aoe:0},mul))}
+/* one hit on one monster, with everything the packet carries: crit, burn, chill, stun, lifesteal, splash, chain */
+function twHit(W,m,P,mul=1,hs){if(!W.mobs.includes(m))return;const mx=m.x,my=m.y;
+  const crit=Math.random()*100<P.crit,d=P.dmg*mul*twRand(.9,1.1)*(crit?1+P.cdm/100:1);
+  if(P.burn)m.burn={dps:Math.max(d*.2,m.burn?m.burn.dps:0),t:3,by:P.greed};
+  if(P.freeze||P.chill){m.chill=2;if(P.freeze&&Math.random()<.12)m.frz=1}if(P.stun)m.stun=1;
+  if(P.leech)W.hp=Math.min(W.st.hp,W.hp+Math.min(d*.01,W.st.hp*.02));
+  twDamage(W,m,d,crit,P.greed);
+  if(P.aoe>0)W.mobs.filter(o=>o!==m&&Math.hypot(o.x-mx,o.y-my)<=P.aoe*P.area+o.r).forEach(o=>twHit(W,o,{...P,aoe:0,chain:0},mul*.5));
+  if(P.chain>0){hs=hs||new Set();hs.add(m);const n=twNearest(W,mx,my,hs,170);if(n){if(!W.sim)W.fx.push({k:'line',x:mx,y:my,x2:n.m.x,y2:n.m.y,age:0,dur:.22,col:'#c9b8ff'});hs.add(n.m);twHit(W,n.m,{...P,chain:P.chain-1,aoe:0},mul*.7,hs)}}}
 
-function twDamage(W,m,d,crit){if(!W.mobs.includes(m))return;m.hp-=d;m.hitT=.12;
+function twDamage(W,m,d,crit,greed){if(!W.mobs.includes(m))return;if(m.shield>0){const a=Math.min(m.shield,d);m.shield-=a;d-=a;if(m.shield<=0&&!W.sim)W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.3,col:'#9fd8ff',r0:m.r,r1:m.r*1.8})}
+  m.hp-=d;m.hitT=.12;
   if(!W.sim)W.nums.push({x:m.x+(Math.random()-.5)*16,y:m.y-m.r-6,txt:twN(d),age:0,col:crit?'#ffd54a':'#ffffff',big:crit||m.boss});twEv(W,crit?'crit':'hit');
-  if(m.hp<=0)twKill(W,m)}
-function twHurt(W,a,src){const D=W.st.def,mit=D/(D+4*a),d=a*(1-mit)*(.9+Math.random()*.2);W.hp-=d;W.hurtT=.18;twEv(W,'hurt');
+  if(m.hp<=0)twKill(W,m,greed)}
+function twHurt(W,a,src){const D=W.st.def,mit=D/(D+4*a),d=a*(1-mit)*twRand(.9,1.1)*(W.guardT>0?.7:1);W.hp-=d;W.hurtT=.18;twEv(W,'hurt');
   if(!W.sim)W.nums.push({x:W.ex+(Math.random()-.5)*20,y:W.ey-34,txt:'-'+twN(d),age:0,col:'#ff5a5a'});
   if(W.hp<=0){W.hp=0;twEnd(W,'dead')}}
 
-function twDrop(W,m,k,v){if(!(v>0))return;if(W.sim){twGet(W,{k,v});return}
+/* ---------- loot ---------- */
+function twDrop(W,m,k,v){if(!v)return;if(W.sim){twGet(W,{k,v});return}
   const a=Math.random()*Math.PI*2,s=60+Math.random()*120;W.drops.push({k,v,x:m.x,y:m.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,age:0})}
-function twKill(W,m){const R=W.R,f=R.floor,dm=twDim(R),e=m.elite?5:1;W.mobs.splice(W.mobs.indexOf(m),1);R.kills++;twEv(W,m.boss?'bossdown':'kill');
-  if(!W.sim)W.fx.push({k:'poof',x:m.x,y:m.y,age:0,dur:.5,col:m.elite?'#ff6a6a':'#cfd6e2',r0:m.r*.6,r1:m.r*1.8});
-  if(m.boss){twBossDown(W,m);return}
-  twXp(W,twXpKill(f)*(m.elite?4:1)*dm);
-  twDrop(W,m,'coal',TWC.coal0*Math.pow(TWC.coalG,f-1)*e*(.8+Math.random()*.4)*dm);
-  twDrop(W,m,'gold',Math.round(12*f*f*e*(.8+Math.random()*.4)*dm));
-  if(Math.random()<.004*(1+f/4)*e*dm)twDrop(W,m,'gem',m.elite&&Math.random()<.3?2:1);
-  if(m.elite||Math.random()<TWC.stoneCh*dm)twDrop(W,m,'stone',1);
-  if(Math.random()<TWC.heartCh)twDrop(W,m,'heart',1);
-  if(Math.random()<.003*e*dm)twDrop(W,m,'tinsel',1)}
-function twBossDown(W,m){const R=W.R,f=R.floor;R.bossDone[f]=1;W.boss=null;const troll=f===10&&R.boss==='troll';
-  for(let i=0;i<10;i++)twDrop(W,m,'gold',Math.round(12*f*f*12));
-  twDrop(W,m,'gem',f===10?40:15);for(let i=0;i<(f===10?6:3);i++)twDrop(W,m,'stone',1);
-  const tin=f===5?rint(3,6):troll?rint(20,40):rint(8,15);for(let i=0;i<tin;i++)twDrop(W,m,'tinsel',1);
-  twXp(W,twXpKill(f)*25);twDrop(W,m,'coal',TWC.coal0*Math.pow(TWC.coalG,f-1)*40);
+const twChance=(W,p)=>{let n=0,x=p;while(x>0){if(Math.random()<Math.min(1,x))n++;x-=1}return n};   /* a chance above 1 drops more than one */
+function twKill(W,m,greed){const R=W.R,f=R.floor,dm=twDim(R),rr=m.rar||0,e=TWC.rar.rw[rr],q=twQty(W)*(greed?1.4:1),fm=W.fm;if(!W.mobs.includes(m))return;
+  W.mobs.splice(W.mobs.indexOf(m),1);R.kills++;twEv(W,m.boss?'bossdown':'kill');
+  if(!W.sim)W.fx.push({k:'poof',x:m.x,y:m.y,age:0,dur:.5,col:rr?TWRC[rr]:'#cfd6e2',r0:m.r*.6,r1:m.r*1.8});
+  if(m.afx&&m.afx.includes('split')&&!m.small)for(let j=0;j<2;j++)twSpawn(W,{k:m.k,small:1,x:m.x+(j?14:-14),y:m.y});
+  if(m.afx&&m.afx.includes('boom')){if(!W.sim)W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.35,col:'#ff6a3c',r0:10,r1:90});if(Math.hypot(m.x-W.ex,m.y-W.ey)<90)twHurt(W,m.atk*1.5,null)}
+  if(m.boss){twBossDown(W,m,q);return}
+  twXp(W,twXpKill(f)*TWC.rar.xp[rr]*dm*W.st.xp*(1+fm.rw*.5));
+  twDrop(W,m,'coal',twCoalAt(f)*e*twRand(.8,1.2)*dm*q*W.st.coal*fm.coal);
+  twDrop(W,m,'gold',Math.round(12*f*f*e*twRand(.8,1.2)*dm*q));
+  for(let j=twChance(W,.004*(1+f/4)*e*dm*q);j>0;j--)twDrop(W,m,'gem',1);
+  if(rr>=2||Math.random()<TWC.stoneCh*dm*e)twDrop(W,m,'stone',1);
+  if(!fm.noheart&&Math.random()<TWC.heartCh)twDrop(W,m,'heart',1);
+  for(let j=twChance(W,.003*e*dm*q);j>0;j--)twDrop(W,m,'tinsel',1);
+  for(let j=(rr>=2?1:0)+twChance(W,TWC.giftCh*[1,4,1,3][rr]*dm*q*fm.gift);j>0;j--)twDrop(W,m,'gift',1);
+  for(let j=(rr===3?1:0)+twChance(W,TWC.charmCh*[1,6,40,0][rr]*dm*q);j>0;j--)twDrop(W,m,'charm',twMkCharm(W,rr));
+  if(rr===3)for(let j=0;j<2;j++)twDrop(W,m,'gift',1)}
+function twBossDown(W,m,q){const R=W.R,f=R.floor;R.bossDone[f]=1;W.boss=null;const troll=f===10&&R.boss==='troll';
+  for(let i=0;i<10;i++)twDrop(W,m,'gold',Math.round(12*f*f*12*q));
+  twDrop(W,m,'gem',Math.round((f===10?40:15)*q));for(let i=0;i<(f===10?6:3);i++)twDrop(W,m,'stone',1);
+  const tin=Math.round((f===5?rint(3,6):troll?rint(20,40):rint(8,15))*q);for(let i=0;i<tin;i++)twDrop(W,m,'tinsel',1);
+  for(let i=0;i<4;i++)twDrop(W,m,'gift',1);for(let i=0;i<2;i++)twDrop(W,m,'charm',twMkCharm(W,4));
+  twXp(W,twXpKill(f)*25);twDrop(W,m,'coal',twCoalAt(f)*40*q*W.st.coal);
   if(troll&&Math.random()<.5){R.haul.cos=(R.haul.cos||0)+1;if(!W.sim)TWS().cosOwed=(TWS().cosOwed||0)+1}
   if(!W.sim){W.banner={t:3,txt:`${twBossOf(R,f).n} falls`,sub:f===10?'The Tower is yours':'Its treasure scatters'};W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.9,col:'#ffd54a',r0:20,r1:220})}
   if(f===10)W.winAt=W.t+2.2}
@@ -11276,49 +11489,107 @@ function twBossGo(W){const R=W.R,f=R.floor;if(W.over||W.boss||!(f===5||f===10)||
   W.boss=twSpawn(W,{boss:{k:f===5?R.mini:R.boss,n:b.n,e:b.e,hp:1,atk:1,spd:40},d:270});
   twEv(W,'boss');if(!W.sim)W.banner={t:2.6,txt:b.n,sub:f===5?'The floor 5 mini-boss':'The master of the Tower'};return true}
 
+/* charms: from 0 normal, 1 magic, 2 rare, 3 unique monster, 4 boss */
+function twMkCharm(W,from){const R=W.R,f=R.floor;let rar;
+  if(from>=3&&Math.random()<(from===3?.3:f>=10?.35:.15))rar=3;
+  else{const t=[[.7,.95],[.45,.85],[.15,.6],[0,.3],[0,.25]][from],r=Math.random();rar=r<t[0]?0:r<t[1]?1:2}
+  if(rar===3){const own=new Set(R.charms.filter(c=>c.u).map(c=>c.u)),ks=Object.keys(TWUNQC).filter(k=>!own.has(k)),k=pick(ks.length?ks:Object.keys(TWUNQC)),U=TWUNQC[k];
+    return {id:R.cid++,r:3,u:k,n:U.n,i:U.i,afx:U.afx.map(a=>[...a])}}
+  const na=[1,2,Math.random()<.5?3:4][rar],keys=Object.keys(TWCAFX).filter(k=>!TWCAFX[k].rare||rar===2),afx=[];
+  while(afx.length<na&&keys.length){const k=keys.splice(Math.floor(Math.random()*keys.length),1)[0],A=TWCAFX[k];
+    const v=A.flat?A.b[rar]:A.dec?Math.round(A.b[rar]*twRand(.75,1.25)*(1+f*.04)*10)/10:Math.max(1,Math.round(A.b[rar]*twRand(.75,1.25)*(1+f*.04)));if(v)afx.push([k,v])}
+  const B=pick(TWCB),n=rar===0?`Tin ${B[0]}`:rar===1?`${TWCAFX[afx[0][0]].p} ${B[0]}`:`${pick(TWCRN[0])} ${pick(TWCRN[1])}`;
+  return {id:R.cid++,r:rar,n,b:B[0],i:B[1],afx}}
+const twCharmCoal=(R,c)=>Math.round(twCoalAt(R.floor)*[3,8,20,60][c.r]);
+function twCharmScore(c){return c.afx.reduce((a,[k,v])=>a+(k==='chain'||k==='proj'?1.4*v:k==='sight'?v/40:k==='regen'?v/.6:v/((TWCAFX[k]||{b:[0,0,20]}).b[2]||20)),0)+c.r*.1}
+function twAddCharm(W,c){const R=W.R;R.charms.push(c);R.found.charms++;
+  if(R.charms.filter(x=>x.eq).length<TWC.eqCharms){c.eq=true;twRecalc(W)}
+  while(R.charms.length>TWC.maxCharms){const L=R.charms.filter(x=>!x.eq).sort((a,b)=>twCharmScore(a)-twCharmScore(b));if(!L.length)break;const x=L[0];R.charms.splice(R.charms.indexOf(x),1);R.coal+=twCharmCoal(R,x)}
+  if(!W.sim){twNote(W,`${c.i} ${c.n}`,TWRC[c.r]);if(c.r>=2)twEv(W,'loot')}}
+/* a gift box: a skill, a skill modifier or skill scrolls */
+function twGift(W){const R=W.R;R.found.gifts++;const r=Math.random();
+  if(r<.3){const mine=['e1','e2'].filter(k=>!R.skills[k]&&twSkDefOk(R,k)),tower=Object.keys(TWSK).filter(k=>!R.skills[k]),pool=[...mine,...mine,...mine,...tower];
+    if(pool.length){const k=pick(pool);R.skills[k]={lv:1,mods:[]};const free=R.sk.indexOf(null);if(free>=0)R.sk[free]=k;const D=twSkDef(R,k);twNote(W,`🎁 New skill: ${D.i} ${D.n}`,'#ffd54a');twEv(W,'loot');return}}
+  if(r<.65){const k=pick(Object.keys(TWSMOD));R.smods[k]=(R.smods[k]||0)+1;twNote(W,`🎁 ${TWSMOD[k].i} ${TWSMOD[k].n} modifier`,'#b9a6ff');return}
+  const n=1+Math.floor(R.floor/4);R.scrolls+=n;twNote(W,`🎁 📜 ${n} skill scroll${n>1?'s':''}`,'#e8d7a8')}
+function twSkDefOk(R,k){let L=[];try{L=buildSkills(FAM[R.fk],R.el,true).filter(s=>!s.passive)}catch(e){}return !!L[+k.slice(1)]}
+
 function twXp(W,x){const R=W.R;R.xp+=x;let up=false;while(R.xp>=twXpNeed(R.lv)){R.xp-=twXpNeed(R.lv);R.lv++;up=true}
   if(up){twRecalc(W);twEv(W,'lv');W.hp=Math.min(W.st.hp,W.hp+W.st.hp*.1);if(!W.sim)W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.7,col:'#7fd0ff',r0:10,r1:70,txt:'LEVEL UP'})}}
 function twGet(W,p){const R=W.R,v=p.v;
   if(p.k==='coal')R.coal+=v;
   else if(p.k==='stone'){R.stones+=v;twStars(W)}
   else if(p.k==='heart')W.hp=Math.min(W.st.hp,W.hp+W.st.hp*TWC.heartV);
+  else if(p.k==='gift')twGift(W);
+  else if(p.k==='charm')twAddCharm(W,v);
   else{R.haul[p.k==='gem'?'gems':p.k]+=v;if(!W.sim){const T=TWS();if(p.k==='gold')S.gold+=v;else if(p.k==='gem')S.gems+=v;else if(p.k==='tinsel')T.tinsel=(T.tinsel||0)+v}}}
 function twStars(W){const R=W.R;let up=false;while(R.star<6&&R.stones>=twStarCost(R.star)){R.stones-=twStarCost(R.star);R.star++;up=true}
   if(up){twRecalc(W);twEv(W,'star');if(!W.sim){W.banner={t:2.2,txt:'★'.repeat(R.star),sub:'Evolved'};W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.9,col:'#ffd54a',r0:10,r1:120})}}}
+
+/* ---------- the player's choices ---------- */
 function twBuy(W,k,max){const R=W.R;let n=0;while(R.coal>=twUpCost(R,k)&&n<(max?500:1)){R.coal-=twUpCost(R,k);R.up[k]=(R.up[k]||0)+1;n++}if(n)twRecalc(W);return n}
-function twFloor(W,d){const R=W.R,nf=R.floor+d;if(W.over||nf<1||nf>TWC.floors)return false;
-  W.drops.forEach(p=>twGet(W,p));W.drops=[];W.mobs=[];W.shots=[];W.eshots=[];W.boss=null;
-  R.floor=nf;R.best=Math.max(R.best,nf);W.spawnT=.6;W.ex=W.ey=0;twBurst(W,4);
-  if(!W.sim)W.banner={t:(nf===5||nf===10)&&!R.bossDone[nf]?4:2.4,txt:`Floor ${nf}`,sub:twFloorSub(R,nf)};return true}
+const twLvCost=lv=>lv;   /* scrolls to raise a skill from lv to lv+1 */
+function twSkUp(W,id){const R=W.R,s=R.skills[id];if(!s||s.lv>=TWC.scrollMax||R.scrolls<twLvCost(s.lv))return false;R.scrolls-=twLvCost(s.lv);s.lv++;return true}
+function twSlot(W,i,id){const R=W.R;if(id&&!R.skills[id])return false;const j=id?R.sk.indexOf(id):-1;if(j>=0)R.sk[j]=R.sk[i];R.sk[i]=id||null;W.cds[i]=Math.max(W.cds[i],.3);return true}
+function twSock(W,id,mk){const R=W.R,s=R.skills[id];if(!s||!(R.smods[mk]>0)||s.mods.includes(mk)||s.mods.length>=twSockets(s.lv))return false;R.smods[mk]--;s.mods.push(mk);return true}
+function twUnsock(W,id,mk){const R=W.R,s=R.skills[id];if(!s)return false;const j=s.mods.indexOf(mk);if(j<0)return false;s.mods.splice(j,1);R.smods[mk]=(R.smods[mk]||0)+1;return true}
+function twEquip(W,cid,on){const R=W.R,c=R.charms.find(x=>x.id===cid);if(!c)return false;if(on&&!c.eq&&R.charms.filter(x=>x.eq).length>=TWC.eqCharms)return false;c.eq=!!on;twRecalc(W);return true}
+function twSalvage(W,cid){const R=W.R,c=R.charms.find(x=>x.id===cid);if(!c||c.eq)return 0;R.charms.splice(R.charms.indexOf(c),1);const v=twCharmCoal(R,c);R.coal+=v;return v}
+/* a rough damage-per-second read of a skill, for Auto and the sheets */
+function twSkDps(W,id){const R=W.R,D=twSkDef(R,id),S2=R.skills[id]||{lv:1};if(!D.mult)return D.type==='heal'?.4:.6;
+  const f={nova:3,aura:2.5,rain:D.k||6,bolt:D.hits||1,chain:(D.jumps||4)*.8,dash:2.2,big:1,lob:2.4}[D.type]||1;return D.mult*f*twSkLvMul(S2.lv)/D.cd}
+const TWAUTOM=['power','multi','chain','crit','aoe','haste','burn','pierce','leech','freeze','greed','dash'];
+/* Auto: the three strongest skills, their levels, the best modifiers, the four best charms */
+function twAuto(W,what){const R=W.R;
+  if(!what||what==='sk'){Object.keys(R.skills).forEach(id=>{const s=R.skills[id];s.mods.forEach(k=>R.smods[k]=(R.smods[k]||0)+1);s.mods=[]});
+    const ids=Object.keys(R.skills).sort((a,b)=>twSkDps(W,b)-twSkDps(W,a));const heal=ids.find(id=>twSkDef(R,id).type==='heal');
+    let pick3=ids.slice(0,3);if(heal&&!pick3.includes(heal)&&ids.length>3&&twSkDef(R,pick3[2]).mult)pick3[2]=heal;R.sk=[0,1,2].map(i=>pick3[i]||null);
+    for(let g=0;g<200;g++){const L=R.sk.filter(Boolean).filter(id=>R.skills[id].lv<TWC.scrollMax).sort((a,b)=>R.skills[a].lv-R.skills[b].lv);if(!L.length||!twSkUp(W,L[0]))break}
+    R.sk.filter(Boolean).forEach(id=>{const D=twSkDef(R,id),L=D.mult?TWAUTOM:['haste'];for(const k of L)if(R.skills[id].mods.length<twSockets(R.skills[id].lv)&&(R.smods[k]||0)>0&&!(k==='dash'&&D.type==='dash')&&!(k==='pierce'&&D.type!=='bolt'))twSock(W,id,k)})}
+  if(!what||what==='ch'){R.charms.forEach(c=>c.eq=false);R.charms.slice().sort((a,b)=>twCharmScore(b)-twCharmScore(a)).slice(0,TWC.eqCharms).forEach(c=>c.eq=true);twRecalc(W)}}
+
+function twFloor(W,d,spec){const R=W.R,nf=R.floor+d;if(W.over||nf<1||nf>TWC.floors)return false;
+  if(d>0&&!R.maps[nf]){if(!spec)return false;R.maps[nf]=spec;R.offer=null}
+  W.drops.forEach(p=>twGet(W,p));W.drops=[];W.mobs=[];W.shots=[];W.eshots=[];W.boss=null;W.dash=null;
+  R.floor=nf;R.best=Math.max(R.best,nf);W.spawnT=.6;W.ex=W.ey=0;twSetFloor(W);twRecalc(W);twBurst(W,4);
+  if(!W.sim)W.banner={t:(nf===5||nf===10)&&!R.bossDone[nf]?4:3,txt:`Floor ${nf}`,sub:twFloorSub(R,nf)};return true}
 function twEnd(W,why){if(W.over)return;W.over={why,t:W.t};const R=W.R;if(W.sim)return;twEv(W,'end');const T=TWS();
   T.runs=(T.runs||0)+1;if(why==='win')T.wins=(T.wins||0)+1;T.best=Math.max(T.best||0,why==='win'?11:R.best);
   T.cdUntil=Date.now()+TWC.cd;T.run=null;T.last={why,fk:R.fk,el:R.el,floor:R.floor,best:R.best,t:Math.round(R.t),kills:R.kills,haul:R.haul,lv:R.lv,star:R.star};persist()}
 
-/* rough survival and kill-speed reads for the floor you're on, and for the next one (the HUD and twSim use them) */
-function twRead(W,f){const st=W.st,a=twMobAtk(f),mit=st.def/(st.def+4*a),dps=a*(1-mit)*5/1.3,net=dps-st.hp*TWC.regen;
-  const hits=twMobHp(f)/(twCastDmg(W)*(1+st.cr/100*st.cd/100));return {ttd:net<=0?1e9:st.hp/net,hits}}
+/* rough survival and kill-speed reads for a floor (with a version's modifiers): the HUD, the climb sheet and twSim use them */
+function twEstHit(W){const R=W.R;let best=0;R.sk.forEach((id,i)=>{if(!id)return;const D=twSkDef(R,id);if(!D.mult)return;const P=twPacket(W,i,D);best=Math.max(best,P.dmg*(1+P.crit/100*P.cdm/100))});return best||1}
+function twRead(W,f,spec){const fm=spec?twFm(spec):W.fm,st=W.st,a=twMobAtk(f)*fm.matk*1.15,mit=st.def/(st.def+4*a),dps=a*(1-mit)*5*Math.min(1.6,fm.mcap)*fm.mas/1.3,net=dps-st.hp*st.regen;
+  const hits=twMobHp(f)*fm.mhp/twEstHit(W);return {ttd:net<=0?1e9:st.hp/net,hits}}
 function twN(v){v=Math.max(0,v);const u=[[1e15,'Qa'],[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']];
   for(const [d,s] of u)if(v>=d){const x=v/d;return String(x>=100?Math.round(x):x>=10?x.toFixed(1):x.toFixed(2)).replace(/\.0+$|(\.\d*?)0+$/,'$1')+s}return String(Math.round(v))}
 
-/* headless balance runs: a simple player who spends coal evenly, climbs when two levels over the floor and not in danger,
-   steps down when hurt, and fights each boss once it can */
-function twSim(fk,el,o={}){const f=FAM[fk];const R=twNewRun({uid:0,fam:fk,el});if(o.boss)R.boss=o.boss;const W=twWorld(R,true),log=[],cap=o.max||1800;let lastF=1,lastT=0;
+/* headless balance runs: a player who spends coal evenly, presses Auto every few seconds, climbs when o.climb levels over the
+   floor and not in danger (taking the richest version it can survive), steps down when hurt, and fights each boss */
+function twSim(fk,el,o={}){const R=twNewRun({uid:0,fam:fk,el});if(o.boss)R.boss=o.boss;const W=twWorld(R,true),log=[],cap=o.max||1800;let lastF=1,lastT=0;
   while(!W.over&&W.t<cap){twStep(W,TWC.tick);
     if(Math.floor(W.t*2)!==Math.floor((W.t-TWC.tick)*2)){
-      for(let g=0;g<40;g++){const ks=['atk','hp','def',...(W.R.up.spd<W.R.up.atk/3?['spd']:[])];const k=ks.reduce((a,b)=>twUpCost(R,a)<=twUpCost(R,b)?a:b);if(!twBuy(W,k))break}
-      const rn=twRead(W,R.floor+1),rc=twRead(W,R.floor);
+      for(let g=0;g<40;g++){const ks=['atk','hp','def',...(R.up.spd<R.up.atk/3?['spd']:[])];const k=ks.reduce((a,b)=>twUpCost(R,a)<=twUpCost(R,b)?a:b);if(!twBuy(W,k))break}
+      if(Math.floor(W.t/5)!==Math.floor((W.t-.5)/5)&&!o.noAuto)twAuto(W);
       if(W.winAt&&W.t>=W.winAt){twEnd(W,'win');break}
+      const ok=R.lv>=twMobLv(R.floor)+(o.climb==null?2:o.climb);
       if((R.floor===5||R.floor===10)&&!R.bossDone[R.floor]&&!W.boss&&R.lv>=twMobLv(R.floor)+(o.bossLv||3))twBossGo(W);
-      else if(!W.boss&&R.floor<10&&(R.floor!==5||R.bossDone[5]||o.skipMini)&&R.lv>=twMobLv(R.floor)+(o.climb||2)&&rn.ttd>(o.safe||25))twFloor(W,1);
+      else if(!W.boss&&R.floor<10&&(R.floor!==5||R.bossDone[5])&&ok){
+        let spec=R.maps[R.floor+1];if(!spec){const off=twOffer(R),L=off.list.map(s=>({s,r:twRead(W,R.floor+1,s)})).filter(x=>x.r.ttd>(o.safe||25));
+          L.sort((a,b)=>twFm(b.s).rw-twFm(a.s).rw);spec=L.length?(o.pick==='safe'?L[L.length-1].s:L[0].s):null}
+        if(spec&&twRead(W,R.floor+1,spec).ttd>(o.safe||25))twFloor(W,1,spec)}
       else if(W.hp<W.st.hp*.3&&R.floor>1&&!W.boss)twFloor(W,-1);
       if(R.floor!==lastF){log.push({f:lastF,t:Math.round(W.t-lastT),lv:R.lv,star:R.star});lastF=R.floor;lastT=W.t}}}
-  return {why:W.over?W.over.why:'timeout',t:Math.round(W.t),floor:R.floor,best:R.best,lv:R.lv,star:R.star,kills:R.kills,up:{...R.up},haul:R.haul,log}}
+  return {why:W.over?W.over.why:'timeout',t:Math.round(W.t),floor:R.floor,best:R.best,lv:R.lv,star:R.star,kills:R.kills,up:{...R.up},haul:R.haul,log,
+    sk:R.sk.map(id=>id&&`${twSkDef(R,id).n} ${R.skills[id].lv}[${R.skills[id].mods.join(',')}]`),charms:R.charms.filter(c=>c.eq).map(c=>c.n),found:R.found}}
 /* ---- 96_tower_view.js ---- */
 /* ============ Christmas Tower of Pain: the arena, HUD and menus (2026-12-03; engine in 95_tower_core.js) ============
-   A full-screen layer (#twr) over the game: a canvas arena (cracked frozen ground, three layers of gray snow, gusts that
-   white the screen out, fog that closes in as you climb), a HUD on top, and the skill bar and tabs below. Tabs open a sheet
-   over the lower part while the fight keeps going above it. The loop runs only while the Tower is open and the page is
-   visible; the run saves every 15 s and on close, so closing the app pauses it. Battle tab: an Event card at the top. */
+   A full-screen layer (#twr) over the game: a canvas arena (cracked frozen ground tinted by the floor's theme, three layers of
+   gray snow, gusts that white the screen out, fog that closes in as you climb), a HUD on top, the three skill slots and the
+   tabs below. Tabs (Upgrade, Skills, Charms, Leave) open a sheet over the lower part while the fight keeps going above it;
+   ▲ to a floor you haven't chosen yet opens the pick-1-of-3 sheet. Each echo's own skills strike in its family's weapon style
+   (TWWEAP: arrows, blades, claws, bashes, breath, notes, orbs; Zach slaps and stomps). The loop runs only while the Tower is
+   open and the page is visible; the run saves every 15 s and on close, so closing the app pauses it. */
 {const st=document.createElement('style');st.id='twcss';st.textContent=`
 #twr{position:fixed;inset:0;z-index:45;background:#121419;color:#e8e6ef;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #twr[hidden]{display:none}
@@ -11335,7 +11606,7 @@ function twSim(fk,el,o={}){const f=FAM[fk];const R=twNewRun({uid:0,fam:fk,el});i
 #twr .twfl{display:flex;align-items:center;gap:5px;flex:none}
 #twr .twfl button{width:36px;height:36px;border-radius:10px;border:1.5px solid #ffffff2a;background:#1d2029;color:#fff;font-size:14px;padding:0}
 #twr .twfl button:disabled{opacity:.3}
-#twr .twfl button.ok{border-color:#6fdc8c}#twr .twfl button.warn{border-color:#ffb347;color:#ffcf8a}#twr .twfl button.danger{border-color:#ff5a5a;color:#ff9a9a}
+#twr .twfl button.ok{border-color:#6fdc8c}#twr .twfl button.warn{border-color:#ffb347;color:#ffcf8a}#twr .twfl button.danger{border-color:#ff5a5a;color:#ff9a9a}#twr .twfl button.pick{border-color:#ffd54a;color:#ffd54a}
 #twr .twfl .fv{text-align:center;line-height:1.1;min-width:60px}
 #twr .twfl .fv b{font-size:15px}#twr .twfl .fv small{display:block;font-size:10.5px;color:#a9a6b6}
 #twr .twbar{position:relative;height:13px;border-radius:7px;background:#000000a0;border:1px solid #ffffff1c;overflow:hidden;margin-top:7px}
@@ -11346,30 +11617,58 @@ function twSim(fk,el,o={}){const f=FAM[fk];const R=twNewRun({uid:0,fam:fk,el});i
 #twr .twr2{display:flex;gap:10px;margin-top:6px;font-size:12px;align-items:center;white-space:nowrap}
 #twr .twr2 .twkept{margin-left:auto;color:#d9c88c}
 #twr .twr2 .dim{color:#ff9a6a}
+#twr .twmodl{margin-top:4px;font-size:11px;color:#c9c5d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#twr .twmodl b{color:#ffd54a;font-weight:700}
 #twr .twboss{margin-top:7px}#twr .twboss b{font-size:12px;color:#ecc3ff;display:flex;align-items:center}
 #twr .twbimg{width:24px;height:24px;border-radius:50%;object-fit:cover;margin-right:6px;border:1.5px solid #c0303e}
 #twr .twres .twresimg{width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #c0303e;margin:0 auto 10px;display:block;box-shadow:0 0 24px #c0303e66}
 #twr .twban{position:absolute;left:0;right:0;top:34%;z-index:2;text-align:center;pointer-events:none;opacity:0;transition:opacity .35s}
 #twr .twban.on{opacity:1}#twr .twban b{display:block;padding:0 12px;font-size:clamp(20px,7.4vw,30px);letter-spacing:.05em;color:#eef3ff;text-shadow:0 2px 12px #000,0 0 24px #9fb6d8aa}
-#twr .twban small{font-size:13px;color:#c8cfdc;text-shadow:0 1px 6px #000}
+#twr .twban small{display:block;padding:0 16px;font-size:13px;color:#c8cfdc;text-shadow:0 1px 6px #000}
 #twr .twbot{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:14px 10px max(10px,var(--sab,0px));background:linear-gradient(0deg,#0a0b0ef5,#0a0b0ed0 75%,transparent)}
 #twr .twsk{display:flex;gap:10px;justify-content:center;margin-bottom:8px}
-#twr .twslot{position:relative;width:60px;height:60px;border-radius:14px;border:1.5px solid #ffffff2e;background:#1a1d25;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:9.5px;line-height:1.1;text-align:center;overflow:hidden;color:#ddd;padding:2px}
+#twr .twslot{position:relative;width:64px;height:62px;border-radius:14px;border:1.5px solid #ffffff2e;background:#1a1d25;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:9.5px;line-height:1.1;text-align:center;overflow:hidden;color:#ddd;padding:2px;font-family:inherit}
 #twr .twslot .cdw{position:absolute;inset:0;background:conic-gradient(#000000b0 var(--p,0%),transparent 0);pointer-events:none}
 #twr .twslot em{font-style:normal;font-size:21px;line-height:1.1}
-#twr .twslot.lock{opacity:.38;border-style:dashed}
+#twr .twslot i{position:absolute;top:2px;right:4px;font-style:normal;font-size:9px;color:#ffd54a}
+#twr .twslot.empty{opacity:.45;border-style:dashed}
 #twr .twtabs{display:flex;gap:6px}
-#twr .twtabs button{flex:1;min-width:0;padding:10px 0;border-radius:11px;border:1px solid #ffffff22;background:#1d2029;color:#e8e6ef;font-size:13px;font-weight:600}
+#twr .twtabs button{flex:1;min-width:0;padding:10px 0;border-radius:11px;border:1px solid #ffffff22;background:#1d2029;color:#e8e6ef;font-size:12.5px;font-weight:600;position:relative}
 #twr .twtabs button.on{border-color:#ffd54a;color:#ffd54a}
+#twr .twtabs button .dot{position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:#ffd54a}
 #twr .twbossf{display:block;width:100%;margin:0 0 10px;padding:12px 8px;border-radius:14px;border:1.5px solid #d04aff;background:linear-gradient(180deg,#3a1458,#220b36);color:#f6dcff;font-size:16px;font-weight:800;letter-spacing:.02em;animation:twpulse 1.2s ease-in-out infinite}
 #twr .twbossf[hidden]{display:none}
 @keyframes twpulse{50%{box-shadow:0 0 18px #d04affbb}}
-#twr .twsheet{position:absolute;left:0;right:0;z-index:3;bottom:var(--twbot,130px);max-height:min(48%,420px);overflow:auto;padding:12px 14px 12px;background:#0f1117f2;border-top:1px solid #ffffff22;border-radius:16px 16px 0 0;box-shadow:0 -8px 24px #000a}
-#twr .twsheet h4{margin:0 0 6px;font-size:15px;display:flex;align-items:baseline;gap:8px}
+#twr .twsheet{position:absolute;left:0;right:0;z-index:3;bottom:var(--twbot,130px);max-height:min(56%,520px);overflow:auto;padding:12px 14px 12px;background:#0f1117f4;border-top:1px solid #ffffff22;border-radius:16px 16px 0 0;box-shadow:0 -8px 24px #000a;-webkit-overflow-scrolling:touch}
+#twr .twsheet h4{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}
+#twr .twsheet h4 .btn{margin-left:auto}
+#twr .twsheet h5{margin:12px 0 6px;font-size:12.5px;color:#cfc9de;letter-spacing:.04em}
 #twr .twsheet p{margin:6px 0;font-size:12.5px;color:#c9c5d6}
 #twr .twup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid #ffffff12}
 #twr .twup b{font-size:14px}#twr .twup small{display:block;font-size:11px;color:#a9a6b6}
 #twr .twup .btn{min-width:78px}
+#twr .twsks{display:grid;gap:8px}
+#twr .twskc{border:1.5px solid #ffffff20;border-radius:12px;padding:8px 10px;background:#161922}
+#twr .twskc.sel{border-color:#ffd54a;box-shadow:0 0 0 1px #ffd54a55 inset}
+#twr .twskc .hd{display:flex;align-items:center;gap:6px}#twr .twskc .hd em{font-style:normal;font-size:18px}#twr .twskc .hd b{font-size:14px}#twr .twskc .hd span{margin-left:auto;font-size:12px;color:#ffd54a}
+#twr .twskc small{display:block;font-size:11px;color:#a9a6b6;margin:3px 0}
+#twr .twskc .row2{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+#twr .twsock{display:inline-flex;align-items:center;gap:3px;padding:4px 7px;border-radius:8px;border:1px solid #b9a6ff66;background:#241d3a;color:#e6dcff;font-size:11.5px;font-family:inherit}
+#twr .twsock.empty{border-style:dashed;border-color:#ffffff30;background:none;color:#7f7a8e}
+#twr .twinv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+#twr .twchip{text-align:left;padding:7px 9px;border-radius:10px;border:1px solid #ffffff22;background:#1a1d25;color:#e8e6ef;font-size:12.5px;font-family:inherit;line-height:1.25}
+#twr .twchip small{display:block;font-size:10.5px;color:#a9a6b6}
+#twr .twchip:disabled{opacity:.45}
+#twr .twch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;border:1px solid #ffffff1c;background:#161922;margin-bottom:6px}
+#twr .twch b{font-size:13.5px}#twr .twch small{display:block;font-size:11px;color:#b9b4c8}
+#twr .twch .bt{display:flex;flex-direction:column;gap:5px}
+#twr .twch.eq{border-color:#ffd54a88}
+#twr .r0 b{color:#e3e6ee}#twr .r1 b{color:#7fb2ff}#twr .r2 b{color:#ffd23f}#twr .r3 b{color:#ff9a3c}
+#twr .twch.r3{border-color:#ff8a1c99;box-shadow:0 0 12px #ff8a1c33 inset}
+#twr .twoff{display:block;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px;border-radius:13px;border:1.5px solid #ffffff26;background:#161922;color:#e8e6ef;font-family:inherit}
+#twr .twoff .hd{display:flex;align-items:center;gap:6px;font-size:15px}#twr .twoff .hd .rw{margin-left:auto;font-size:12.5px;color:#ffd54a;font-weight:700}
+#twr .twoff .md{display:block;font-size:12px;color:#d6d1e4;margin-top:4px}#twr .twoff .md b{color:#fff}
+#twr .twoff .dg{display:block;font-size:11.5px;margin-top:6px}#twr .twoff .dg.ok{color:#7fe39a}#twr .twoff .dg.warn{color:#ffcf8a}#twr .twoff .dg.danger{color:#ff9a9a}
 #twr .twres{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;background:#05060acc;padding:20px}
 #twr .twres>div{max-width:360px;width:100%;background:#12141b;border:1px solid #ffffff22;border-radius:18px;padding:20px;text-align:center;box-shadow:0 10px 40px #000}
 #twr .twres h3{margin:0 0 6px;font-size:22px}#twr .twres p{margin:6px 0;color:#c9c5d6;font-size:13.5px}
@@ -11384,7 +11683,7 @@ function twSim(fk,el,o={}){const f=FAM[fk];const R=twNewRun({uid:0,fam:fk,el});i
 
 /* bosses with real art: drawn as a portrait token in the arena and shown on the boss bar (the Troll is the user's own picture) */
 const TWPOR={troll:'tw_troll'};
-const TWV={bimg:{},c:null,x:null,w:0,h:0,dpr:1,ground:null,snow:[],gust:0,gNext:9,gT:0,img:null,raf:0,last:0,acc:0,hudT:0,saveT:0,sheet:null,cy:null,spr:{},sndT:{}};
+const TWV={bimg:{},c:null,x:null,w:0,h:0,dpr:1,ground:null,gth:null,snow:[],gust:0,gNext:9,gT:0,img:null,raf:0,last:0,acc:0,hudT:0,saveT:0,sheet:null,sel:0,sig:'',cy:null,spr:{},sndT:{}};
 const twEsc=s=>typeof esc==='function'?esc(s):String(s);
 function twName(R){try{return monName({fam:R.fk,el:R.el,aw:true})}catch(e){return FAM[R.fk]?FAM[R.fk].name:'Echo'}}
 function twClock(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
@@ -11393,7 +11692,7 @@ function twClock(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/
 function twCardHTML(){const T=TWS(),r=T.run,cd=T.cdUntil>Date.now();
   const st=r?`Resume · floor ${r.floor}`:cd?`Resting · ${twClock(T.cdUntil-Date.now())}`:T.best>10?`Conquered ×${T.wins||1}`:T.best?`Best: floor ${T.best}`:'New';
   return `<div class="vh" style="margin-top:4px"><h2>Event</h2><span class="muted small">A dark Christmas</span></div>
-  <button class="card colis twcard" onclick="twOpen()"><span class="di">🎄</span><div style="min-width:0"><h3>Christmas Tower of Pain</h3><p>One echo climbs ten floors through a blinding gray blizzard. It fights on its own; you choose its upgrades and when to climb. ${r?`<b>${twEsc(twName(r))}</b> is waiting on floor ${r.floor}.`:'Dying sends you back to the bottom, but the gold and gems you find are yours to keep.'}</p></div><span class="muted small">${st}</span></button>`}
+  <button class="card colis twcard" onclick="twOpen()"><span class="di">🎄</span><div style="min-width:0"><h3>Christmas Tower of Pain</h3><p>One echo climbs ten floors through a blinding gray blizzard, choosing its way up floor by floor. It fights on its own; you build its skills, modifiers and charms. ${r?`<b>${twEsc(twName(r))}</b> is waiting on floor ${r.floor}.`:'Dying sends you back to the bottom, but the gold and gems you find are yours to keep.'}</p></div><span class="muted small">${st}</span></button>`}
 {const base=viewBattle;viewBattle=function(){const h=base.apply(this,arguments);if(!S||typeof h!=='string'||h.includes('twcard'))return h;return twCardHTML()+h}}
 
 /* ---------- choosing the echo ---------- */
@@ -11402,9 +11701,10 @@ function twOpen(){const T=TWS();if(T.run){twShow(T.run);return}
   ui.twN=40;openModal(twPickView)}
 function twPickList(){const seen=new Set();return S.mons.filter(m=>m.fam!=='hatchling'&&FAM[m.fam]&&!seen.has(m.fam+'|'+m.el)&&seen.add(m.fam+'|'+m.el))
   .sort((a,b)=>(FAM[b.fam].nat-FAM[a.fam].nat)||twName({fk:a.fam,el:a.el}).localeCompare(twName({fk:b.fam,el:b.el})))}
+const TWWN={arrow:'🏹 bow',blade:'⚔️ blade',scythe:'🌙 scythe',claw:'🐾 claws',bash:'🔨 bash',breath:'🔥 breath',note:'🎵 song',orb:'✨ magic',slap:'✋ slap',stomp:'🥾 stomp'};
 function twPickView(){const L=twPickList(),n=ui.twN||40;
-  return `<h3>🎄 Christmas Tower of Pain</h3><p class="muted small">Choose one echo to climb. It enters at its natural ★, awakened, at level 1, with only its first skill. Gear and glyphs stay behind. Monsters drop coal for upgrades, evolution stones for stars, and gold and gems you keep even if you fall.</p>
-  <div class="twpick">${L.slice(0,n).map(m=>{const f=FAM[m.fam];return `<button class="twpk el-${m.el}" onclick="twStart(${m.uid})">${art(m.fam,m.el)}<b>${twEsc(twName({fk:m.fam,el:m.el}))}</b><small>${'★'.repeat(Math.min(6,f.nat||1))}</small></button>`}).join('')}</div>
+  return `<h3>🎄 Christmas Tower of Pain</h3><p class="muted small">Choose one echo to climb. It enters at its natural ★, awakened, at level 1, with only its first skill, and strikes with its own weapon. Gear and glyphs stay behind. Monsters drop coal for upgrades, evolution stones for stars, gift boxes with skills and modifiers, charms, and gold and gems you keep even if you fall.</p>
+  <div class="twpick">${L.slice(0,n).map(m=>{const f=FAM[m.fam];return `<button class="twpk el-${m.el}" onclick="twStart(${m.uid})">${art(m.fam,m.el)}<b>${twEsc(twName({fk:m.fam,el:m.el}))}</b><small>${'★'.repeat(Math.min(6,f.nat||1))}</small><small style="color:#b9b4c8">${TWWN[twWeapon({fk:m.fam},'e0')]||''}</small></button>`}).join('')}</div>
   ${moreBtn(Math.min(n,L.length),L.length,'twN',40)}`}
 function twStart(uid){const m=S.mons.find(x=>x.uid===uid);if(!m)return;closeAll();const T=TWS();if(T.run||T.cdUntil>Date.now())return;
   T.run=twNewRun(m);persist();twShow(T.run)}
@@ -11417,20 +11717,20 @@ function twBuild(){if(document.getElementById('twr'))return;const d=document.cre
     <div class="twfl"><button id="twDn" onclick="twFloorBtn(-1)" title="Down a floor">▼</button><div class="fv"><b id="twF"></b><small id="twMob"></small></div><button id="twUp" onclick="twFloorBtn(1)" title="Up a floor">▲</button></div></div>
    <div class="twbar"><i id="twHpI"></i><span id="twHpT"></span></div><div class="twbar xp"><i id="twXpI"></i></div>
    <div class="twr2"><span id="twCoal"></span><span id="twStone"></span><span id="twDim" class="dim"></span><span class="twkept" id="twKept"></span></div>
+   <div class="twmodl" id="twModL"></div>
    <div class="twboss" id="twBossBar" hidden><b id="twBossN"></b><div class="twbar bhp"><i id="twBossI"></i><span id="twBossT"></span></div></div></div>
   <div class="twban" id="twBan"><b></b><small></small></div>
   <div class="twsheet" id="twSheet" hidden></div>
-  <div class="twbot" id="twBot"><button class="twbossf" id="twBossF" onclick="twBossBtn()" hidden></button><div class="twsk" id="twSk"></div>
-   <div class="twtabs"><button id="twTabUp" onclick="twSheet('up')">⬆ Upgrade</button><button id="twTabSk" onclick="twSheet('sk')">✨ Skills</button><button id="twTabOut" onclick="twSheet('out')">🚪 Leave</button></div></div>`;
+  <div class="twbot" id="twBot"><button class="twbossf" id="twBossF" onclick="twBossBtn()" hidden></button><div class="twsk" id="twSk">${[0,1,2].map(i=>`<button class="twslot" id="twS${i}" onclick="twSlotTap(${i})"></button>`).join('')}</div>
+   <div class="twtabs"><button id="twTabUp" onclick="twSheet('up')">⬆ Upgrade</button><button id="twTabSk" onclick="twSheet('sk')">✨ Skills<span class="dot" id="twDotSk" hidden></span></button><button id="twTabCh" onclick="twSheet('ch')">🔮 Charms<span class="dot" id="twDotCh" hidden></span></button><button id="twTabOut" onclick="twSheet('out')">🚪 Leave</button></div></div>`;
   document.body.appendChild(d);TWV.c=d.querySelector('#twc');TWV.x=TWV.c.getContext('2d');
   window.addEventListener('resize',()=>{if(TW)twResize()});
   document.addEventListener('visibilitychange',()=>{if(!TW)return;if(document.hidden){twSave();twStop()}else if(!document.getElementById('twr').hidden)twGo()});
   window.addEventListener('pagehide',()=>{if(TW)twSave()})}
-function twShow(R){twBuild();const d=document.getElementById('twr');TW=twWorld(R);TWV.sheet=null;TWV.cy=null;
+function twShow(R){twBuild();const d=document.getElementById('twr');TW=twWorld(R);TWV.sheet=null;TWV.cy=null;TWV.sel=0;TWV.sig='';TWV.seen=twSeenSig(TW);
   d.querySelector('#twSheet').hidden=true;d.querySelector('.twres')&&d.querySelector('.twres').remove();
   d.style.setProperty('--twc',TWEL[R.el]||'#ccc');
   const face=d.querySelector('#twFace');face.className='twface el-'+R.el;face.innerHTML=art(R.fk,R.el);
-  d.querySelector('#twSk').innerHTML=`<div class="twslot" id="twS1"><em>${ELEM[R.el]&&!/svg/.test(ELEM[R.el].i)?ELEM[R.el].i:'✦'}</em>${twEsc(TW.s1.name||'Skill 1')}<div class="cdw"></div></div><div class="twslot lock"><em>🔒</em>Slot 2</div><div class="twslot lock"><em>🔒</em>Slot 3</div>`;
   twLoadImg(R);twBossImg(R.boss);twBossImg(R.mini);d.hidden=false;document.body.classList.add('twon');twResize();twHud();twGo();try{MUSIC.sync()}catch(e){}}
 function twGo(){twStop();TWV.last=0;TWV.acc=0;TWV.raf=requestAnimationFrame(twLoop)}
 function twStop(){if(TWV.raf)cancelAnimationFrame(TWV.raf);TWV.raf=0}
@@ -11443,8 +11743,8 @@ function twLoop(ts){TWV.raf=requestAnimationFrame(twLoop);if(!TW)return;const dt
   if(TW.over&&!TW.shown){TW.shown=1;setTimeout(twResult,TW.over.why==='quit'?0:1100)}}
 
 /* ---------- sounds (throttled: the arena makes a lot of noise) ---------- */
-twOn=(k,W)=>{const now=performance.now(),gap={hit:110,crit:140,kill:130,hurt:200}[k]||0;if(gap&&now-(TWV.sndT[k]||0)<gap)return;TWV.sndT[k]=now;
-  const map={hit:'hit',crit:'crit',kill:'kill',hurt:'glance',lv:'levelup',star:'up5',boss:'cutin',bossdown:'lootLeg',end:W.over&&W.over.why==='win'?'win':W.over&&W.over.why==='dead'?'lose':null};
+twOn=(k,W)=>{const now=performance.now(),gap={hit:110,crit:140,kill:130,hurt:200,loot:400}[k]||0;if(gap&&now-(TWV.sndT[k]||0)<gap)return;TWV.sndT[k]=now;
+  const map={hit:'hit',crit:'crit',kill:'kill',hurt:'glance',lv:'levelup',star:'up5',boss:'cutin',bossdown:'lootLeg',loot:'lootEpic',end:W.over&&W.over.why==='win'?'win':W.over&&W.over.why==='dead'?'lose':null};
   if(map[k])try{sound(map[k])}catch(e){}};
 /* the Tower's music: the Abyss loop for now, the boss loop while a boss stands (Phase 3 brings the user's own tracks) */
 {const base=musArea;musArea=function(b){const d=document.getElementById('twr');if(TW&&d&&!d.hidden)return TW.boss?'boss':'abyss';return base.apply(this,arguments)}}
@@ -11452,7 +11752,8 @@ twOn=(k,W)=>{const now=performance.now(),gap={hit:110,crit:140,kill:130,hurt:200
 /* ---------- HUD ---------- */
 const twQ=id=>document.getElementById(id);
 function twSet(id,v,prop='textContent'){const e=twQ(id);if(e&&e[prop]!==v)e[prop]=v}
-function twHud(){const W=TW;if(!W)return;const R=W.R,f=R.floor,T=TWS();
+const twSeenSig=W=>{const R=W.R;return {sk:Object.keys(R.skills).length+'|'+Object.values(R.smods).reduce((a,b)=>a+b,0)+'|'+R.scrolls,ch:R.charms.length}};
+function twHud(){const W=TW;if(!W)return;const R=W.R,f=R.floor;
   twSet('twName',twName(R));twSet('twLv',`<span class="st">${'★'.repeat(R.star)}</span> Lv ${R.lv}`,'innerHTML');
   twSet('twF',`Floor ${f}`);twSet('twMob',`monsters Lv ${twMobLv(f)}`);
   twQ('twHpI').style.width=(W.hp/W.st.hp*100).toFixed(1)+'%';twSet('twHpT',`${twN(W.hp)} / ${twN(W.st.hp)}`);
@@ -11460,53 +11761,105 @@ function twHud(){const W=TW;if(!W)return;const R=W.R,f=R.floor,T=TWS();
   twSet('twCoal',`🪨 ${twN(R.coal)}`);twSet('twStone',R.star<6?`🔮 ${R.stones}/${twStarCost(R.star)}`:'');
   const dm=twDim(R);twSet('twDim',dm<1?(dm<.01?'rewards ≈0 (too strong here)':`rewards ×${+dm.toFixed(2)}`):'');
   twSet('twKept',`🪙${twN(R.haul.gold)} 💎${R.haul.gems}${R.haul.tinsel?` 🎗️${R.haul.tinsel}`:''}`);
+  const sp=W.spec,q=Math.round((twQty(W)-1)*100);twSet('twModL',`${W.th.i} ${twEsc(W.th.n)}${sp.mods.length?' · '+sp.mods.map(k=>TWMOD[k].i+' '+TWMOD[k].n).join(' · '):''}${q?` · <b>+${q}% loot</b>`:''}`,'innerHTML');
   const up=twQ('twUp'),dn=twQ('twDn');up.disabled=f>=TWC.floors||!!W.over;dn.disabled=f<=1||!!W.over;
-  if(f<TWC.floors){const r=twRead(W,f+1);up.className=r.ttd<12||r.hits>8?'danger':r.ttd<30||r.hits>4?'warn':'ok';
-    up.title=`Up to floor ${f+1}: monsters Lv ${twMobLv(f+1)}, about ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits each${r.ttd<60?`, they could take you in ~${Math.round(r.ttd)}s`:''}`}else up.className='';
+  if(f<TWC.floors){if(!R.maps[f+1]){up.className='pick';up.title=`Choose your way up to floor ${f+1}`}else{const r=twRead(W,f+1,R.maps[f+1]);up.className=r.ttd<12||r.hits>8?'danger':r.ttd<30||r.hits>4?'warn':'ok';
+    up.title=`Up to floor ${f+1}: about ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits a monster`}}else up.className='';
   const b=W.boss;twQ('twBossBar').hidden=!b;if(b){twSet('twBossN',TWPOR[b.T.k]?`<img class="twbimg" src="portraits/${TWPOR[b.T.k]}.jpg" alt="">${twEsc(b.T.n)}`:`${b.T.e} ${twEsc(b.T.n)}`,'innerHTML');twQ('twBossI').style.width=(Math.max(0,b.hp)/b.maxHp*100).toFixed(1)+'%';twSet('twBossT',`${twN(Math.max(0,b.hp))} / ${twN(b.maxHp)}`)}
   const bb=twQ('twBossF'),bon=(f===5||f===10)&&!R.bossDone[f]&&!b&&!W.over;if(bb.hidden===bon){bb.hidden=!bon;if(TWV.sheet)twQ('twr').style.setProperty('--twbot',twQ('twBot').offsetHeight+'px')}if(bon)twSet('twBossF',`⚔ Fight ${twBossOf(R,f).n}`);
-  const s1=twQ('twS1');if(s1)s1.querySelector('.cdw').style.setProperty('--p',Math.max(0,Math.min(1,W.atkT))*100+'%');
+  /* the three skill slots */
+  for(let i=0;i<3;i++){const el=twQ('twS'+i),id=R.sk[i];if(!el)continue;
+    if(!id){el.className='twslot empty';twSet('twS'+i,`<em>➕</em>Empty`,'innerHTML');continue}
+    const D=twSkDef(R,id),lv=(R.skills[id]||{}).lv||1,k=`${id}|${lv}`;if(el.dataset.k!==k){el.dataset.k=k;el.className='twslot';el.innerHTML=`<em>${D.i}</em>${twEsc(D.n)}<i>${lv}</i><div class="cdw"></div>`}
+    const full=D.cd*(1-W.st.cdr)*(twHas(R,id,'haste')?.75:1);el.querySelector('.cdw').style.setProperty('--p',Math.max(0,Math.min(1,W.cds[i]/full))*100+'%')}
   const ban=twQ('twBan');if(W.banner){ban.className='twban on';ban.querySelector('b').textContent=W.banner.txt;ban.querySelector('small').textContent=W.banner.sub||''}else ban.className='twban';
-  ['up','sk','out'].forEach(k=>{const t=twQ('twTab'+k[0].toUpperCase()+k.slice(1));if(t)t.classList.toggle('on',TWV.sheet===k)});
-  if(TWV.sheet==='up')twUpRefresh()}
+  ['up','sk','ch','out'].forEach(k=>{const t=twQ('twTab'+k[0].toUpperCase()+k.slice(1));if(t)t.classList.toggle('on',TWV.sheet===k)});
+  /* a dot on Skills or Charms when something new arrived since you last looked */
+  const cur=twSeenSig(W);if(TWV.sheet==='sk')TWV.seen.sk=cur.sk;if(TWV.sheet==='ch')TWV.seen.ch=cur.ch;twQ('twDotSk').hidden=cur.sk===TWV.seen.sk;twQ('twDotCh').hidden=cur.ch===TWV.seen.ch;
+  if(TWV.sheet==='up')twUpRefresh();
+  else if(TWV.sheet==='sk'||TWV.sheet==='ch'){const s=TWV.sheet+JSON.stringify(cur)+R.sk.join()+R.charms.filter(c=>c.eq).length;if(s!==TWV.sig)twSheetBody(TWV.sheet)}}
 
 /* ---------- sheets ---------- */
 const TWUPN={atk:['⚔️','ATK'],hp:['❤️','HP'],def:['🛡️','DEF'],spd:['💨','SPD']};
-function twSheet(k){const sh=twQ('twSheet');if(!TW||TW.over)return;if(TWV.sheet===k){TWV.sheet=null;sh.hidden=true;twHud();return}TWV.sheet=k;sh.hidden=false;
-  twQ('twr').style.setProperty('--twbot',twQ('twBot').offsetHeight+'px');
-  const R=TW.R,s=TW.s1;
+function twSheet(k,keep){const sh=twQ('twSheet');if(!TW||TW.over)return;if(TWV.sheet===k&&!keep){TWV.sheet=null;sh.hidden=true;twHud();return}TWV.sheet=k;sh.hidden=false;
+  twQ('twr').style.setProperty('--twbot',twQ('twBot').offsetHeight+'px');twSheetBody(k);if(!keep)sh.scrollTop=0;twHud()}
+function twSheetBody(k){const sh=twQ('twSheet'),W=TW,R=W.R;TWV.sig=k+JSON.stringify(twSeenSig(W))+R.sk.join()+R.charms.filter(c=>c.eq).length;const top=sh.scrollTop;
   if(k==='up')sh.innerHTML=`<h4>⬆ Upgrades <span class="muted small" id="twUpCoal"></span></h4>
     ${['atk','hp','def','spd'].map(u=>`<div class="twup"><div><b>${TWUPN[u][0]} ${TWUPN[u][1]} <span class="muted small" id="twUpR_${u}"></span></b><small id="twUpD_${u}"></small></div><button class="btn sm gold" id="twUpB_${u}" onclick="twBuyBtn('${u}',0)"></button><button class="btn sm" id="twUpM_${u}" onclick="twBuyBtn('${u}',1)">Max</button></div>`).join('')}
     <p id="twUpStar"></p><p id="twUpNext"></p>`;
-  else if(k==='sk')sh.innerHTML=`<h4>✨ Skills</h4><p><b>${twEsc(s.name)}</b>: ${/all/i.test(s.target||'')?'a burst that hits every monster near the echo':`${Math.max(1,s.hits||1)>1?Math.max(1,s.hits)+' shots at the nearest monsters':'a shot at the nearest monster'}`}, ${s.scale==='hp'?Math.round((s.mult||0)*7)+'% of max HP':Math.round((s.mult||0)*100)+'% '+(s.scale==='def'||s.scale==='atkdef'?'DEF':'ATK')}. It fires on its own, faster with SPD.</p>
-    <p class="muted small">Slots 2 and 3 open in the next build: your echo's own skills and the Tower's wintry skills will drop as gifts, with modifiers like AOE, Chain and Dash.</p>`;
+  else if(k==='sk')sh.innerHTML=twSkillsHTML();
+  else if(k==='ch')sh.innerHTML=twCharmsHTML();
+  else if(k==='climb')sh.innerHTML=twClimbHTML();
   else if(k==='out')sh.innerHTML=`<h4>🚪 Leave the Tower</h4><p>Close the Tower and the run waits here, paused, until you come back.</p><button class="btn gold" onclick="twClose()">Close · keep the run</button>
     <p style="margin-top:14px">Or end the run here. You keep the 🪙 gold, 💎 gems and 🎗️ Tinsel you've picked up, the climb starts over next time, and the Tower rests for 10 minutes.</p><button class="btn" onclick="twEndRun()">End the run</button>`;
-  twHud()}
+  sh.scrollTop=top;if(k==='up')twUpRefresh()}
 function twUpRefresh(){const W=TW,R=W.R;twSet('twUpCoal',`🪨 ${twN(R.coal)} coal`);
   ['atk','hp','def','spd'].forEach(u=>{const c=twUpCost(R,u),r=R.up[u]||0,p=TWC.upP[u];twSet('twUpR_'+u,`rank ${r}`);
     twSet('twUpD_'+u,u==='spd'?`+${p*100}% attack speed each · now ${Math.round(W.st.spd)} SPD`:`+${p*100}% each · now ×${twN(Math.pow(1+p,r))} · ${twN(W.st[u])}`);
-    const b=twQ('twUpB_'+u);twSet('twUpB_'+u,`🪨 ${twN(c)}`);b.disabled=R.coal<c;twQ('twUpM_'+u).disabled=R.coal<c});
+    const b=twQ('twUpB_'+u);if(!b)return;twSet('twUpB_'+u,`🪨 ${twN(c)}`);b.disabled=R.coal<c;twQ('twUpM_'+u).disabled=R.coal<c});
   twSet('twUpStar',R.star<6?`🔮 Evolution: ${R.stones}/${twStarCost(R.star)} stones to ${'★'.repeat(R.star+1)}. Stars come on their own when you have the stones.`:`${'★'.repeat(6)} Fully evolved.`);
-  const f=R.floor;if(f<TWC.floors){const r=twRead(W,f+1);twSet('twUpNext',`Next floor (${f+1}): monsters Lv ${twMobLv(f+1)}, about ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits each. ${r.ttd<12?'☠️ Deadly for you right now.':r.ttd<30?'⚠️ Risky.':'✓ You can take it.'}`)}else twSet('twUpNext','The top floor.')}
+  const f=R.floor;if(f<TWC.floors){const sp=R.maps[f+1];if(sp){const r=twRead(W,f+1,sp);twSet('twUpNext',`Next floor (${f+1}): about ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits a monster. ${r.ttd<12?'☠️ Deadly for you right now.':r.ttd<30?'⚠️ Risky.':'✓ You can take it.'}`)}else twSet('twUpNext',`Next floor (${f+1}): tap ▲ to choose your way up.`)}else twSet('twUpNext','The top floor.')}
+
+const TWSTN={atk:'ATK',def:'DEF',hp:'max HP',atkdef:'DEF'};
+function twSkLine(R,id){const D=twSkDef(R,id),lv=(R.skills[id]||{}).lv||1;if(!D.mult)return `${D.d} · every ${D.cd.toFixed(1)} s`;
+  const sc=D.scale||twMain(R),pct=Math.round(D.mult*twSkLvMul(lv)*(sc==='hp'?7:100));return `${D.d} · ${pct}% ${TWSTN[sc]||'ATK'}${D.type==='bolt'&&(D.hits||1)>1?' each':''} · every ${D.cd.toFixed(1)} s`}
+function twSkillsHTML(){const W=TW,R=W.R,sel=TWV.sel,inv=Object.keys(R.skills).filter(id=>!R.sk.includes(id)),mods=Object.keys(TWSMOD).filter(k=>R.smods[k]>0),selId=R.sk[sel];
+  const card=i=>{const id=R.sk[i];if(!id)return `<div class="twskc ${sel===i?'sel':''}" onclick="twSel(${i})"><div class="hd"><em>➕</em><b>Empty slot ${i+1}</b></div><small>Tap a skill below to put it here.</small></div>`;
+    const D=twSkDef(R,id),S2=R.skills[id],cost=twLvCost(S2.lv),max=S2.lv>=TWC.scrollMax,socks=twSockets(S2.lv);
+    return `<div class="twskc ${sel===i?'sel':''}" onclick="twSel(${i})"><div class="hd"><em>${D.i}</em><b>${twEsc(D.n)}</b>${D.own?`<small style="margin:0 0 0 4px">${TWWN[D.wst]||''}</small>`:''}<span>Lv ${S2.lv}</span></div><small>${twEsc(twSkLine(R,id))}</small>
+      <div class="row2">${S2.mods.map(k=>`<button class="twsock" onclick="event.stopPropagation();twUnsockBtn('${id}','${k}')" title="Tap to take it out">${TWSMOD[k].i} ${TWSMOD[k].n} ✕</button>`).join('')}${'<span class="twsock empty">empty socket</span>'.repeat(Math.max(0,socks-S2.mods.length))}</div>
+      <div class="row2"><button class="btn sm gold" ${max||R.scrolls<cost?'disabled':''} onclick="event.stopPropagation();twSkUpBtn('${id}')">${max?'Max level':`📜 ${cost} → Lv ${S2.lv+1}`}</button>${R.sk.filter(Boolean).length>1?`<button class="btn sm" onclick="event.stopPropagation();twSlotBtn(${i},null)">Take out</button>`:''}</div></div>`};
+  return `<h4>✨ Skills <span class="muted small">📜 ${R.scrolls} scroll${R.scrolls===1?'':'s'}</span><button class="btn sm" onclick="twAutoBtn('sk')">✨ Auto</button></h4>
+   <div class="twsks">${[0,1,2].map(card).join('')}</div>
+   <p class="muted small">Tap a slot to select it, then tap a skill or a modifier below. Sockets: 2, then 3 from Lv 5 and 4 from Lv 9. Auto picks the strongest set.</p>
+   <h5>YOUR OTHER SKILLS</h5>${inv.length?`<div class="twinv">${inv.map(id=>{const D=twSkDef(R,id);return `<button class="twchip" onclick="twSlotBtn(TWV.sel,'${id}')">${D.i} <b>${twEsc(D.n)}</b> · Lv ${R.skills[id].lv}<small>${twEsc(twSkLine(R,id))}</small></button>`}).join('')}</div>`:'<p class="muted small">None yet. Skills drop from 🎁 gift boxes.</p>'}
+   <h5>MODIFIERS</h5>${mods.length?`<div class="twinv">${mods.map(k=>{const M=TWSMOD[k],ok=selId&&R.skills[selId].mods.length<twSockets(R.skills[selId].lv)&&!R.skills[selId].mods.includes(k);return `<button class="twchip" ${ok?'':'disabled'} onclick="twSockBtn('${k}')">${M.i} <b>${M.n}</b> ×${R.smods[k]}<small>${M.d}</small></button>`}).join('')}</div>`:'<p class="muted small">None yet. Modifiers drop from 🎁 gift boxes.</p>'}`}
+function twAfxTxt([k,v]){const A=TWCAFX[k];if(k==='sight')return `+${v}% sight`;if(!A)return `${k} ${v}`;if(A.flat)return `+${v} ${A.n}${v>1?'s':''}`;return `${v>0?'+':''}${v}% ${A.n}`}
+function twCharmsHTML(){const W=TW,R=W.R,L=R.charms.slice().sort((a,b)=>(b.eq-a.eq)||(b.r-a.r)||(twCharmScore(b)-twCharmScore(a))),n=R.charms.filter(c=>c.eq).length;
+  const row=c=>`<div class="twch r${c.r}${c.eq?' eq':''}"><div><b>${c.i} ${twEsc(c.n)}</b>${c.afx.map(a=>`<small>${twAfxTxt(a)}</small>`).join('')}</div><div class="bt">
+    <button class="btn sm ${c.eq?'':'gold'}" ${!c.eq&&n>=TWC.eqCharms?'disabled':''} onclick="twEqBtn(${c.id},${c.eq?0:1})">${c.eq?'Take off':'Wear'}</button>${c.eq?'':`<button class="btn sm" onclick="twSalvBtn(${c.id},this)">🪨 ${twN(twCharmCoal(R,c))}</button>`}</div></div>`;
+  return `<h4>🔮 Charms <span class="muted small">${n}/${TWC.eqCharms} worn</span><button class="btn sm" onclick="twAutoBtn('ch')">✨ Auto</button></h4>
+   <p class="muted small">Charms last for this run. Wear up to four; break the rest into coal (tap twice). Normal, <b style="color:#7fb2ff">magic</b>, <b style="color:#ffd23f">rare</b>, <b style="color:#ff9a3c">unique</b>.</p>
+   ${L.length?L.map(row).join(''):'<p class="muted small">None yet. Magic and rare monsters drop them most.</p>'}`}
+function twClimbHTML(){const W=TW,R=W.R,off=twOffer(R);if(!off)return '';
+  return `<h4>🗺️ Floor ${off.f}: choose your way up</h4><p class="muted small">The version you choose stays for the rest of the run. Modifiers add danger and loot.</p>
+   ${off.list.map((sp,i)=>{const th=TWTH[sp.th],fm=twFm(sp),r=twRead(W,off.f,sp),cls=r.ttd<12||r.hits>8?'danger':r.ttd<30||r.hits>4?'warn':'ok';
+     return `<button class="twoff" onclick="twClimb(${i})"><span class="hd">${th.i} <b>${twEsc(th.n)}</b>${fm.rw?`<span class="rw">+${Math.round(fm.rw*100)}% loot</span>`:''}</span>
+      ${sp.mods.length?sp.mods.map(k=>`<span class="md">${TWMOD[k].i} <b>${TWMOD[k].n}</b>: ${TWMOD[k].d}</span>`).join(''):'<span class="md">No modifiers</span>'}
+      <span class="dg ${cls}">About ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits a monster · ${cls==='danger'?'☠️ deadly for you now':cls==='warn'?'⚠️ risky':'✓ you can take it'}</span></button>`}).join('')}
+   <button class="btn" onclick="twSheet('climb')">Not yet</button>`}
+
+function twSel(i){TWV.sel=i;twSheetBody('sk')}
+function twSlotTap(i){TWV.sel=i;if(TWV.sheet!=='sk')twSheet('sk');else twSheetBody('sk')}
+function twSlotBtn(i,id){if(!TW)return;if(twSlot(TW,i,id)){try{sound('buff')}catch(e){}}twSheetBody('sk');twHud()}
+function twSockBtn(k){if(!TW)return;const id=TW.R.sk[TWV.sel];if(id&&twSock(TW,id,k))try{sound('up4')}catch(e){}twSheetBody('sk')}
+function twUnsockBtn(id,k){if(TW&&twUnsock(TW,id,k))twSheetBody('sk')}
+function twSkUpBtn(id){if(TW&&twSkUp(TW,id)){try{sound('up4')}catch(e){}twSheetBody('sk');twHud()}}
+function twAutoBtn(w){if(!TW)return;twAuto(TW,w);try{sound('buff')}catch(e){}twSheetBody(w);twHud()}
+function twEqBtn(id,on){if(!TW)return;if(twEquip(TW,id,on))try{sound(on?'buff':'debuff')}catch(e){}twSheetBody('ch')}
+function twSalvBtn(id,b){if(!TW)return;if(b.dataset.arm!=='1'){b.dataset.arm='1';const t=b.textContent;b.textContent='Break it?';setTimeout(()=>{if(b.isConnected){b.dataset.arm='';b.textContent=t}},3000);return}
+  const v=twSalvage(TW,id);if(v){try{sound('up4')}catch(e){}}twSheetBody('ch')}
 function twBuyBtn(k,max){if(!TW||TW.over)return;const n=twBuy(TW,k,max);if(n)try{sound('up4')}catch(e){}twHud()}
-function twFloorBtn(d){if(!TW)return;const R=TW.R,f=R.floor,left=d>0&&(f===5||f===10)&&!R.bossDone[f]&&!TW.boss;
-  if(twFloor(TW,d)){try{sound(d>0?'buff':'debuff')}catch(e){}if(left)toast(`You left ${twBossOf(R,f).n} behind on floor ${f}. Come back down to fight it.`)}twHud()}
+function twFloorBtn(d){if(!TW)return;const R=TW.R,f=R.floor;if(d>0&&f<TWC.floors&&!R.maps[f+1]){twOffer(R);twSheet('climb',1);return}
+  const left=d>0&&(f===5||f===10)&&!R.bossDone[f]&&!TW.boss;if(twFloor(TW,d)){try{sound(d>0?'buff':'debuff')}catch(e){}if(left)toast(`You left ${twBossOf(R,f).n} behind on floor ${f}. Come back down to fight it.`)}twHud()}
+function twClimb(i){if(!TW)return;const R=TW.R,off=twOffer(R);if(!off)return;const f=R.floor,left=(f===5||f===10)&&!R.bossDone[f]&&!TW.boss;
+  TWV.sheet=null;twQ('twSheet').hidden=true;if(twFloor(TW,1,off.list[i])){try{sound('buff')}catch(e){}if(left)toast(`You left ${twBossOf(R,f).n} behind on floor ${f}. Come back down to fight it.`)}twHud()}
 function twBossBtn(){if(TW&&twBossGo(TW))twHud()}
 function twEndRun(){if(TW&&!TW.over)twEnd(TW,'quit')}
 function twResult(){const W=TW;if(!W||!W.over)return;const R=W.R,why=W.over.why,d=twQ('twr');const sh=twQ('twSheet');sh.hidden=true;TWV.sheet=null;
-  const h=R.haul,nm=twEsc(twName(R)),bo=twBossOf(R,10);
+  const h=R.haul,nm=twEsc(twName(R)),bo=twBossOf(R,10),F=R.found||{};
   const title=why==='win'?'🏔️ The Tower is yours':why==='dead'?`❄️ The storm took ${nm}`:'🚪 You left the Tower';
   const sub=why==='win'?`${nm} threw down ${twEsc(bo.n)} at the top of the Tower.`:why==='dead'?`On floor ${R.floor}. The climb starts over from the bottom.`:`From floor ${R.floor}.`;
   const pic=why==='win'&&TWPOR[R.boss]?`<img class="twresimg" src="portraits/${TWPOR[R.boss]}.jpg" alt="">`:'';
   const box=document.createElement('div');box.className='twres';box.innerHTML=`<div>${pic}<h3>${title}</h3><p>${sub}</p>
     <div class="hl"><span>🏔️ Floor ${R.best}</span><span>⏱️ ${twClock(R.t*1000)}</span><span>💀 ${R.kills}</span><span>${'★'.repeat(R.star)} Lv ${R.lv}</span></div>
+    <p class="muted small">🎁 ${F.gifts||0} gifts · 🔮 ${F.charms||0} charms · ⭐ ${F.uniq||0} unique monsters</p>
     <p>You keep: <b>🪙 ${twN(h.gold)}</b> · <b>💎 ${h.gems}</b>${h.tinsel?` · <b>🎗️ ${h.tinsel} Tinsel</b>`:''}${h.cos?` · <b>🎁 a Christmas cosmetic</b> (it arrives with the cosmetics update)`:''}</p>
     <p class="muted small">The Tower rests for 10 minutes.</p><button class="btn gold" onclick="twClose()">Back</button></div>`;d.appendChild(box)}
 
 /* ---------- drawing ---------- */
 function twResize(){const c=TWV.c;TWV.dpr=Math.min(2,window.devicePixelRatio||1);TWV.w=c.clientWidth;TWV.h=c.clientHeight;c.width=Math.round(TWV.w*TWV.dpr);c.height=Math.round(TWV.h*TWV.dpr);
-  TWV.ground=twGround(TWV.w,TWV.h);const A=TWV.w*TWV.h;
+  TWV.ground=twGround(TWV.w,TWV.h);TWV.gth=null;const A=TWV.w*TWV.h;
   TWV.snow=[[A/1300,.6,1.3,35,60,.34,.55],[A/2300,1.2,2.2,70,110,.5,.85],[A/5200,2,3.4,150,230,.62,1.35]].map(([n,r0,r1,v0,v1,a,w])=>({a,w,p:Array.from({length:Math.round(n)},()=>({x:Math.random()*TWV.w,y:Math.random()*TWV.h,r:r0+Math.random()*(r1-r0),v:v0+Math.random()*(v1-v0),o:Math.random()*6.28}))}))}
 function twGround(w,h){const dpr=TWV.dpr,g=document.createElement('canvas');g.width=Math.max(1,Math.round(w*dpr));g.height=Math.max(1,Math.round(h*dpr));const x=g.getContext('2d');x.scale(dpr,dpr);
   x.fillStyle='#15171d';x.fillRect(0,0,w,h);let s=1234567;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
@@ -11520,68 +11873,104 @@ function twBossImg(k){if(!TWPOR[k]||TWV.bimg[k]!==undefined)return;TWV.bimg[k]=n
 function twLoadImg(R){TWV.img=null;const p=porFile(R.fk,R.el);if(!p)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
   if(!p.own){const hr={fire:-12,water:170,nature:62,light:8,shadow:228}[R.el]||0;try{x.filter=`sepia(.55) hue-rotate(${hr}deg) saturate(1.45) contrast(1.05)`}catch(e){}}
   x.beginPath();x.arc(64,64,64,0,6.29);x.clip();const s=Math.min(im.width,im.height);x.drawImage(im,(im.width-s)/2,(im.height-s)/2*.6,s,s,0,0,128,128);TWV.img=c};im.src='portraits/'+p.f+'.jpg'}
-/* emoji baked once per size: a cold dark wash for monsters, red for elites, white for the hit flash */
+/* emoji baked once per size and wash: n cold dark, m magic blue, r rare gold, u unique orange, b boss, h hit flash, c chilled, f frozen */
+const TWWASH={n:'rgba(16,22,34,.34)',m:'rgba(40,90,255,.3)',r:'rgba(255,190,20,.28)',u:'rgba(255,110,10,.32)',b:'rgba(40,10,60,.28)',h:'rgba(255,255,255,.75)',c:'rgba(90,170,255,.45)',f:'rgba(200,235,255,.7)'};
 function twSpr(e,px,v){px=Math.max(8,Math.round(px/3)*3);const k=e+'|'+px+'|'+v;if(TWV.spr[k])return TWV.spr[k];const c=document.createElement('canvas'),S2=Math.ceil(px*1.35*TWV.dpr);c.width=c.height=S2;const x=c.getContext('2d');
   x.scale(TWV.dpr,TWV.dpr);const s=S2/TWV.dpr;x.font=`${px}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(e,s/2,s/2+px*.07);
-  if(v){x.globalCompositeOperation='source-atop';x.fillStyle=v==='h'?'rgba(255,255,255,.75)':v==='e'?'rgba(150,10,20,.42)':v==='b'?'rgba(40,10,60,.28)':'rgba(16,22,34,.34)';x.fillRect(0,0,s,s)}
+  if(v&&TWWASH[v]){x.globalCompositeOperation='source-atop';x.fillStyle=TWWASH[v];x.fillRect(0,0,s,s)}
   c.sz=s;return TWV.spr[k]=c}
 function twDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dpr=TWV.dpr;x.setTransform(dpr,0,0,dpr,0,0);
   const topH=twQ('twr').querySelector('.twtop').offsetHeight-12,botEl=twQ('twBot'),sh=twQ('twSheet'),botTop=h-botEl.offsetHeight-(sh.hidden?0:sh.offsetHeight);
   const tcy=(topH+botTop)/2;TWV.cy=TWV.cy==null?tcy:TWV.cy+(tcy-TWV.cy)*Math.min(1,dt*6);const sc=Math.max(.5,Math.min(1.35,Math.min(w/430,(botTop-topH+60)/470))),cx=w/2,cy=TWV.cy;
-  const X=v=>cx+v*sc,Y=v=>cy+v*sc,t=W.t;
-  x.drawImage(TWV.ground,0,0,w,h);
-  /* drops lie under everything */
+  const X=v=>cx+v*sc,Y=v=>cy+v*sc,t=W.t,f=W.R.floor,th=W.th,col=TWEL[W.R.el]||'#fff';
+  x.drawImage(TWV.ground,0,0,w,h);x.globalAlpha=.16;x.fillStyle=th.tint;x.fillRect(0,0,w,h);x.globalAlpha=1;
+  /* drops lie under everything; rare and unique charms throw a beam of light */
   for(const p of W.drops){const px=X(p.x),py=Y(p.y);
     if(p.k==='gold'){x.fillStyle='#e8b93a';x.beginPath();x.arc(px,py,4.2*sc,0,6.29);x.fill();x.fillStyle='#fff4b8';x.beginPath();x.arc(px-1.2*sc,py-1.3*sc,1.5*sc,0,6.29);x.fill()}
     else if(p.k==='coal'){x.fillStyle='#1b1b1f';x.beginPath();x.arc(px,py,4.6*sc,0,6.29);x.fill();x.fillStyle='#ff7a2a';x.fillRect(px-1*sc,py-1*sc,1.8*sc,1.8*sc)}
-    else{const e={gem:'💎',stone:'🔮',heart:'❤️',tinsel:'🎗️'}[p.k]||'✦',s=twSpr(e,14*sc,'');x.drawImage(s,px-s.sz/2,py-s.sz/2,s.sz,s.sz)}}
+    else if(p.k==='charm'){const c=p.v,cl=TWRC[c.r];if(c.r>=2){const g=x.createLinearGradient(px,py-110*sc,px,py);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,cl);x.globalAlpha=.55;x.fillStyle=g;x.fillRect(px-3*sc,py-110*sc,6*sc,110*sc);x.globalAlpha=1}
+      x.save();x.translate(px,py);x.rotate(Math.PI/4);x.fillStyle=cl;x.fillRect(-4.5*sc,-4.5*sc,9*sc,9*sc);x.strokeStyle='#000a';x.lineWidth=1;x.strokeRect(-4.5*sc,-4.5*sc,9*sc,9*sc);x.restore()}
+    else{const e={gem:'💎',stone:'🔮',heart:'❤️',tinsel:'🎗️',gift:'🎁'}[p.k]||'✦',s=twSpr(e,(p.k==='gift'?17:14)*sc,'');x.drawImage(s,px-s.sz/2,py-s.sz/2,s.sz,s.sz)}}
   /* units, back to front */
   let bpos=null;const list=W.mobs.map(m=>({m,y:m.y})).concat([{e:1,y:W.ey}]).sort((a,b)=>a.y-b.y);
   for(const it of list){if(it.e){twDrawEcho(x,X(W.ex),Y(W.ey),sc,W);continue}const m=it.m;let mx=X(m.x),my=Y(m.y);
     const dx=W.ex-m.x,dy=W.ey-m.y,d=Math.hypot(dx,dy)||1;if(m.lunge>0){const l=Math.sin(m.lunge/.16*Math.PI)*8*sc;mx+=dx/d*l;my+=dy/d*l}
-    const px=m.r*2.3*sc,bob=Math.sin(m.ph*9)*1.6*sc,sq=m.hitT>0?.86:1;
+    const px=m.r*2.3*sc,bob=m.frz>0||m.stun>0?0:Math.sin(m.ph*9)*1.6*sc,sq=m.hitT>0?.86:1,rr=m.rar||0;
     x.fillStyle='rgba(0,0,0,.42)';x.beginPath();x.ellipse(mx,my+m.r*.85*sc,m.r*.95*sc,m.r*.32*sc,0,0,6.29);x.fill();
-    if(m.elite||m.boss){const g=x.createRadialGradient(mx,my,0,mx,my,px*.8);g.addColorStop(0,m.boss?'rgba(170,60,255,.35)':'rgba(255,40,40,.3)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(mx-px,my-px,px*2,px*2)}
-    const bi=m.boss&&TWV.bimg[m.T.k];if(bi){const rr=m.r*1.4*sc;bpos={mx,my:my+bob*.5,rr,bi,sq};x.save();x.translate(mx,my+bob*.5);x.scale(1/sq,sq);x.drawImage(bi,-rr,-rr,rr*2,rr*2);x.lineWidth=3.5*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,rr,0,6.29);x.stroke();
-      if(m.hitT>0){x.fillStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(0,0,rr,0,6.29);x.fill()}x.restore()}
-    else{const s=twSpr(m.T.e,px,m.hitT>0?'h':m.elite?'e':m.boss?'b':'n');x.save();x.translate(mx,my+bob);x.rotate((dx<0?-1:1)*.06*Math.sin(m.ph*4.5));x.scale(1/sq*(m.hitT>0?1.04:1),sq);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz);x.restore()}
-    if(!m.boss&&m.hp<m.maxHp){const bw=m.r*1.9*sc,by=my+m.r*1.05*sc;x.fillStyle='rgba(0,0,0,.7)';x.fillRect(mx-bw/2-1,by-1,bw+2,5);x.fillStyle=m.elite?'#ff5a5a':'#e04848';x.fillRect(mx-bw/2,by,bw*Math.max(0,m.hp/m.maxHp),3)}}
-  /* shots */
-  x.save();x.globalCompositeOperation='lighter';const col=TWEL[W.R.el]||'#fff';
-  for(const s of W.shots){if(s.delay>0)continue;const px=X(s.x),py=Y(s.y);x.strokeStyle=col;x.globalAlpha=.55;x.lineWidth=4*sc;x.beginPath();x.moveTo(X(s.px)-(X(s.x)-X(s.px))*2,Y(s.py)-(Y(s.y)-Y(s.py))*2);x.lineTo(px,py);x.stroke();x.globalAlpha=1;
-    const g=x.createRadialGradient(px,py,0,px,py,(s.crit?13:9)*sc);g.addColorStop(0,'#ffffff');g.addColorStop(.35,col);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(px,py,(s.crit?13:9)*sc,0,6.29);x.fill()}
-  x.restore();
-  x.fillStyle='#bfe6ff';x.font=`700 ${16*sc}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';for(const s of W.eshots)x.fillText('♪',X(s.x),Y(s.y));
-  /* effects */
-  for(const f of W.fx){const p=f.age/f.dur,r=(f.r0+(f.r1-f.r0)*(1-Math.pow(1-p,2)))*sc;x.globalAlpha=Math.max(0,1-p);
-    if(f.k==='poof'){x.fillStyle=f.col;x.globalAlpha*=.35;x.beginPath();x.arc(X(f.x),Y(f.y),r,0,6.29);x.fill()}
-    else{x.strokeStyle=f.col;x.lineWidth=3*sc*(1-p)+1;x.beginPath();x.arc(X(f.x),Y(f.y),r,0,6.29);x.stroke();
-      if(f.txt){x.fillStyle=f.col;x.font=`800 ${14*sc}px system-ui,sans-serif`;x.fillText(f.txt,X(f.x),Y(f.y)-40*sc-p*24*sc)}}}
-  x.globalAlpha=1;
-  /* the storm: far and middle snow, then the fog, then the near snow over it */
-  const g0=TWV.gust;TWV.gNext-=dt;if(TWV.gNext<=0&&TWV.gT<=0){TWV.gT=2.6;TWV.gNext=8+Math.random()*9}if(TWV.gT>0){TWV.gT-=dt;TWV.gust=Math.sin(Math.max(0,TWV.gT)/2.6*Math.PI)}else TWV.gust=0;
-  const wind=50+40*Math.sin(t*.23)+TWV.gust*300,f=W.R.floor;
+    if(rr||m.boss){const g=x.createRadialGradient(mx,my,0,mx,my,px*.85);g.addColorStop(0,m.boss?'rgba(170,60,255,.35)':TWRC[rr]+'66');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(mx-px,my-px,px*2,px*2)}
+    const bi=m.boss&&TWV.bimg[m.T.k];if(bi){const br=m.r*1.4*sc;bpos={mx,my:my+bob*.5,rr:br,bi,sq};x.save();x.translate(mx,my+bob*.5);x.scale(1/sq,sq);x.drawImage(bi,-br,-br,br*2,br*2);x.lineWidth=3.5*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,br,0,6.29);x.stroke();
+      if(m.hitT>0){x.fillStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(0,0,br,0,6.29);x.fill()}x.restore()}
+    else{const v=m.hitT>0?'h':m.frz>0?'f':m.chill>0?'c':m.boss?'b':['n','m','r','u'][rr];const s=twSpr(m.T.e,px,v);x.save();x.translate(mx,my+bob);x.rotate(m.frz>0?0:(dx<0?-1:1)*.06*Math.sin(m.ph*4.5));x.scale(1/sq*(m.hitT>0?1.04:1),sq);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz);x.restore()}
+    if(m.shield>0){x.strokeStyle='rgba(150,210,255,.8)';x.lineWidth=2;x.beginPath();x.arc(mx,my,m.r*1.25*sc,0,6.29);x.stroke()}
+    if(m.burn){x.fillStyle='#ff8a2a';for(let j=0;j<3;j++){const a=t*7+j*2.1;x.globalAlpha=.6+.4*Math.sin(a*1.7);x.beginPath();x.arc(mx+Math.cos(a)*m.r*.6*sc,my-m.r*.4*sc-((t*30+j*9)%14)*sc,2*sc,0,6.29);x.fill()}x.globalAlpha=1}
+    if(!m.boss&&m.hp<m.maxHp){const bw=m.r*1.9*sc,by=my+m.r*1.05*sc;x.fillStyle='rgba(0,0,0,.7)';x.fillRect(mx-bw/2-1,by-1,bw+2,5);x.fillStyle=rr?TWRC[rr]:'#e04848';x.fillRect(mx-bw/2,by,bw*Math.max(0,m.hp/m.maxHp),3)}
+    if(m.name){x.font=`700 ${10.5*sc}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.lineWidth=3;x.strokeStyle='rgba(0,0,0,.8)';x.strokeText(m.name,mx,my-m.r*1.35*sc);x.fillStyle=TWRC[rr];x.fillText(m.name,mx,my-m.r*1.35*sc)}}
+  /* the storm: far snow, then the fog (tinted by the theme, closer in a Whiteout), then the near snow over it */
+  TWV.gNext-=dt;if(TWV.gNext<=0&&TWV.gT<=0){TWV.gT=2.6;TWV.gNext=8+Math.random()*9}if(TWV.gT>0){TWV.gT-=dt;TWV.gust=Math.sin(Math.max(0,TWV.gT)/2.6*Math.PI)}else TWV.gust=0;
+  const wind=50+40*Math.sin(t*.23)+TWV.gust*300;
   const snow=(L,streak)=>{const al=Math.min(.95,L.a*(1+f*.035));x.fillStyle=x.strokeStyle=`rgba(200,205,216,${al})`;x.lineCap='round';
     for(const p of L.p){const vy=p.v*(1+TWV.gust*.8),vx=wind*L.w+Math.sin(t*1.3+p.o)*12;p.y+=vy*dt;p.x+=vx*dt;if(p.y>h+8){p.y=-8;p.x=Math.random()*w}if(p.x>w+8)p.x-=w+16;else if(p.x<-8)p.x+=w+16;
     if(streak){const k=.016;x.lineWidth=p.r*1.25;x.beginPath();x.moveTo(p.x-vx*k,p.y-vy*k);x.lineTo(p.x,p.y);x.stroke()}
     else if(p.r<1.4)x.fillRect(p.x,p.y,p.r*1.6,p.r*1.6);else{x.beginPath();x.arc(p.x,p.y,p.r,0,6.29);x.fill()}}};
   snow(TWV.snow[0]);
-  const ex=X(W.ex),ey=Y(W.ey),r0=(128-(f-1)*5)*sc,fg=x.createRadialGradient(ex,ey,r0*.3,ex,ey,r0*2.3);fg.addColorStop(0,'rgba(46,49,58,0)');fg.addColorStop(.38,'rgba(48,51,60,.5)');fg.addColorStop(.7,'rgba(46,49,58,.86)');fg.addColorStop(1,'rgba(42,45,53,.97)');
+  const [fr,fgc,fb]=th.fog,ex=X(W.ex),ey=Y(W.ey),r0=(128-(f-1)*5)*sc*W.fm.fog*(1+W.st.sight),fg=x.createRadialGradient(ex,ey,r0*.3,ex,ey,r0*2.3);
+  fg.addColorStop(0,`rgba(${fr},${fgc},${fb},0)`);fg.addColorStop(.38,`rgba(${fr+2},${fgc+2},${fb+2},.5)`);fg.addColorStop(.7,`rgba(${fr},${fgc},${fb},.86)`);fg.addColorStop(1,`rgba(${fr-4},${fgc-4},${fb-5},.97)`);
   x.fillStyle=fg;x.fillRect(0,0,w,h);x.fillStyle=`rgba(96,100,112,${.09+f*.009})`;x.fillRect(0,0,w,h);
   if(bpos){const {mx,my,rr,bi,sq}=bpos;x.save();x.globalAlpha=.6;x.translate(mx,my);x.scale(1/sq,sq);x.drawImage(bi,-rr,-rr,rr*2,rr*2);x.globalAlpha=.8;x.lineWidth=3*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,rr,0,6.29);x.stroke();x.restore()}
+  /* shots, in the echo's weapon style or the Tower skill's own look */
+  for(const s of W.shots){if(s.delay>0||s.mel)continue;const px=X(s.x),py=Y(s.y),vx=X(s.x)-X(s.px),vy=Y(s.y)-Y(s.py),a=Math.atan2(vy,vx);
+    if(s.ice){x.save();x.translate(px,py);x.fillStyle='#d8f3ff';x.beginPath();x.moveTo(0,10*sc);x.lineTo(-3*sc,-14*sc);x.lineTo(3*sc,-14*sc);x.closePath();x.fill();x.restore()}
+    else if(s.star){x.save();x.globalCompositeOperation='lighter';const g=x.createRadialGradient(px,py,0,px,py,16*sc);g.addColorStop(0,'#fff');g.addColorStop(.4,'#ffd54a');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(px,py,16*sc,0,6.29);x.fill();x.strokeStyle='#ffe9a0';x.lineWidth=3*sc;x.beginPath();x.moveTo(px,py);x.lineTo(px-vx*4,py-vy*4);x.stroke();x.restore()}
+    else if(s.lob){const sp=twSpr('🎁',16*sc,'');x.save();x.translate(px,py-Math.sin(Math.min(1,s.prog||0)*Math.PI)*0);x.rotate(t*6);x.drawImage(sp,-sp.sz/2,-sp.sz/2,sp.sz,sp.sz);x.restore()}
+    else if(s.wst==='arrow'){x.save();x.translate(px,py);x.rotate(a);x.strokeStyle='#e8dcc0';x.lineWidth=2*sc;x.beginPath();x.moveTo(-18*sc,0);x.lineTo(0,0);x.stroke();x.fillStyle=col;x.beginPath();x.moveTo(5*sc,0);x.lineTo(-2*sc,-3.5*sc);x.lineTo(-2*sc,3.5*sc);x.closePath();x.fill();x.strokeStyle=col;x.lineWidth=1.5*sc;x.beginPath();x.moveTo(-18*sc,0);x.lineTo(-22*sc,-3*sc);x.moveTo(-18*sc,0);x.lineTo(-22*sc,3*sc);x.stroke();x.restore()}
+    else if(s.wst==='note'){x.font=`700 ${18*sc}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillStyle=col;x.fillText('♫',px,py+Math.sin(t*14+s.x)*4*sc)}
+    else if(s.wst==='coal'||s.wst==='breath'){x.save();x.globalCompositeOperation='lighter';const g=x.createRadialGradient(px,py,0,px,py,9*sc);g.addColorStop(0,'#fff2c0');g.addColorStop(.4,'#ff7a2a');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(px,py,9*sc,0,6.29);x.fill();x.restore();if(s.wst==='coal'){x.fillStyle='#1b1b1f';x.beginPath();x.arc(px,py,3.6*sc,0,6.29);x.fill()}}
+    else{x.save();x.globalCompositeOperation='lighter';x.strokeStyle=col;x.globalAlpha=.55;x.lineWidth=4*sc;x.beginPath();x.moveTo(px-vx*2,py-vy*2);x.lineTo(px,py);x.stroke();x.globalAlpha=1;
+      const g=x.createRadialGradient(px,py,0,px,py,9*sc);g.addColorStop(0,'#ffffff');g.addColorStop(.35,col);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(px,py,9*sc,0,6.29);x.fill();x.restore()}}
+  x.fillStyle='#bfe6ff';x.font=`700 ${16*sc}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';for(const s of W.eshots)x.fillText(s.frost?'❄':'♪',X(s.x),Y(s.y));
+  /* effects */
+  for(const F of W.fx)twFx(x,F,X,Y,sc,t);
+  x.globalAlpha=1;
+  /* names of rare and unique monsters show through the fog, so you know what's coming */
+  for(const m of W.mobs)if(m.name&&Math.hypot(m.x-W.ex,m.y-W.ey)>r0/sc*.6){x.font=`700 ${10.5*sc}px system-ui,sans-serif`;x.textAlign='center';x.globalAlpha=.85;x.lineWidth=3;x.strokeStyle='rgba(0,0,0,.8)';x.strokeText(m.name,X(m.x),Y(m.y)-m.r*1.35*sc);x.fillStyle=TWRC[m.rar];x.fillText(m.name,X(m.x),Y(m.y)-m.r*1.35*sc);x.globalAlpha=1}
   snow(TWV.snow[1]);snow(TWV.snow[2],1);
   if(TWV.gust>0){x.fillStyle=`rgba(150,156,170,${.5*TWV.gust})`;x.fillRect(0,0,w,h)}
   /* numbers ride above the storm so they stay readable */
   x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
   for(const n of W.nums){const a=n.age,sz=(n.big?19:13)*sc*(a<.12?1+(.12-a)*3:1);x.globalAlpha=Math.max(0,1-a*a);x.font=`800 ${sz}px system-ui,sans-serif`;
     const ny=Y(n.y)-a*42*sc;x.lineWidth=3.2;x.strokeStyle='rgba(0,0,0,.85)';x.strokeText(n.txt,X(n.x),ny);x.fillStyle=n.col;x.fillText(n.txt,X(n.x),ny)}
+  /* the loot feed, top left under the HUD */
+  x.textAlign='left';x.font=`700 12px system-ui,sans-serif`;W.feed.forEach((F,i)=>{const yy=topH+20+i*17;x.globalAlpha=Math.max(0,Math.min(1,(6-F.age)/1.5));x.lineWidth=3;x.strokeStyle='rgba(0,0,0,.85)';x.strokeText(F.txt,10,yy);x.fillStyle=F.col;x.fillText(F.txt,10,yy)});
   x.globalAlpha=1}
+/* one effect: rings, puffs, chain lines, breath cones and the weapon hits */
+function twFx(x,F,X,Y,sc,t){const p=F.age/F.dur,fx=X(F.x),fy=Y(F.y);x.globalAlpha=Math.max(0,1-p);
+  if(F.k==='poof'){const r=(F.r0+(F.r1-F.r0)*(1-Math.pow(1-p,2)))*sc;x.fillStyle=F.col;x.globalAlpha*=.35;x.beginPath();x.arc(fx,fy,r,0,6.29);x.fill();return}
+  if(F.k==='ring'){const r=(F.r0+(F.r1-F.r0)*(1-Math.pow(1-p,2)))*sc;x.strokeStyle=F.col;x.lineWidth=3*sc*(1-p)+1;x.beginPath();x.arc(fx,fy,r,0,6.29);x.stroke();
+    if(F.txt){x.fillStyle=F.col;x.font=`800 ${14*sc}px system-ui,sans-serif`;x.textAlign='center';x.fillText(F.txt,fx,fy-40*sc-p*24*sc)}return}
+  if(F.k==='line'){const x2=X(F.x2),y2=Y(F.y2);x.strokeStyle=F.col;x.lineWidth=(F.w||3)*sc*(1-p*.6);x.lineCap='round';x.beginPath();x.moveTo(fx,fy);
+    if(!F.w){const n=5;for(let i=1;i<n;i++){const q=i/n;x.lineTo(fx+(x2-fx)*q+(Math.random()-.5)*12*sc,fy+(y2-fy)*q+(Math.random()-.5)*12*sc)}}x.lineTo(x2,y2);x.stroke();return}
+  if(F.k==='cone'){x.save();x.translate(fx,fy);x.rotate(F.ang);const L=F.len*sc,g=x.createLinearGradient(0,0,L,0);g.addColorStop(0,'rgba(255,240,180,.9)');g.addColorStop(.4,'rgba(255,120,40,.7)');g.addColorStop(1,'rgba(120,20,0,0)');
+    x.fillStyle=g;x.beginPath();x.moveTo(0,0);x.lineTo(L,-L*.32);x.quadraticCurveTo(L*1.1,0,L,L*.32);x.closePath();x.fill();x.restore();return}
+  const r=(F.r||16)*sc,a=F.ang||0;x.save();x.translate(fx,fy);x.lineCap='round';
+  if(F.k==='w_blade'||F.k==='w_scythe'){const big=F.k==='w_scythe',R2=r*(big?2.3:1.7),sw=p*1.6;x.rotate(a);x.strokeStyle=big?'#e9dcff':'#ffffff';x.lineWidth=(big?6:4)*sc*(1-p);x.shadowColor=F.col;x.shadowBlur=10;
+    x.beginPath();x.arc(-R2*.4,0,R2,-1.1+sw-.5,1.1+sw-.5);x.stroke()}
+  else if(F.k==='w_claw'){x.rotate(a+Math.PI/4);x.strokeStyle='#ffe2e2';x.lineWidth=3*sc*(1-p*.7);const L=r*1.8*Math.min(1,p*3);for(let i=-1;i<=1;i++){x.beginPath();x.moveTo(-L/2,i*6*sc);x.lineTo(L/2,i*6*sc+3*sc);x.stroke()}}
+  else if(F.k==='w_bash'){x.strokeStyle='#d9cbb0';x.lineWidth=4*sc*(1-p);x.beginPath();x.arc(0,0,r*(1+p*1.6),0,6.29);x.stroke();x.strokeStyle='rgba(30,25,20,.8)';x.lineWidth=2*sc;
+    for(let i=0;i<5;i++){const b=i*1.26+a;x.beginPath();x.moveTo(Math.cos(b)*r*.5,Math.sin(b)*r*.5);x.lineTo(Math.cos(b+.2)*r*1.5,Math.sin(b+.2)*r*1.5);x.stroke()}}
+  else if(F.k==='w_slap'){const s=twSpr('✋🏻',r*3,'');x.translate((1-p*2)*r*1.6,0);x.rotate(-.4+p*.8);x.globalAlpha=Math.max(0,1-p*p);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz)}
+  else if(F.k==='w_stomp'){const s=twSpr('🥾',r*3.2,''),fall=Math.min(1,p/.35);x.translate(0,-(1-fall)*90*sc);x.globalAlpha=p<.35?1:Math.max(0,1-(p-.35)/.65);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz);
+    if(p>=.35){x.translate(0,0);x.strokeStyle='#a08a6a';x.lineWidth=4*sc;x.beginPath();x.arc(0,0,r*(1+(p-.35)*4),0,6.29);x.stroke()}}
+  else{x.fillStyle=F.col;x.globalAlpha*=.5;x.beginPath();x.arc(0,0,r*(.6+p),0,6.29);x.fill()}
+  x.restore();x.globalAlpha=1}
 function twDrawEcho(x,ex,ey,sc,W){const r=25*sc,t=W.t,bob=Math.sin(t*3.2)*1.5*sc,sq=W.squash>0?Math.sin(W.squash/.16*Math.PI)*.12:0,col=TWEL[W.R.el]||'#ddd';
+  if(W.lungeT>0){const l=Math.sin(W.lungeT/.16*Math.PI)*14*sc;ex+=Math.cos(W.lungeA)*l;ey+=Math.sin(W.lungeA)*l}
+  if(W.dash&&TWV.img){x.globalAlpha=.25;for(let i=1;i<=2;i++){const q=Math.max(0,W.dash.t/W.dash.dur-i*.25);const gx=W.dash.x0+(W.dash.x1-W.dash.x0)*q,gy=W.dash.y0+(W.dash.y1-W.dash.y0)*q;x.drawImage(TWV.img,ex+(gx-W.ex)*sc-r,ey+(gy-W.ey)*sc-r,r*2,r*2)}x.globalAlpha=1}
   x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(ex,ey+r*.95,r*.9,r*.3,0,0,6.29);x.fill();
-  const g=x.createRadialGradient(ex,ey,r*.6,ex,ey,r*1.7);g.addColorStop(0,col+'55');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(ex,ey,r*1.7,0,6.29);x.fill();
+  const g=x.createRadialGradient(ex,ey,r*.6,ex,ey,r*1.7);g.addColorStop(0,(W.empT>0?'#ffd54a':col)+'66');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(ex,ey,r*1.7,0,6.29);x.fill();
   x.save();x.translate(ex,ey+bob);x.scale(1+sq,1-sq);
   if(TWV.img)x.drawImage(TWV.img,-r,-r,r*2,r*2);else{x.fillStyle='#262a35';x.beginPath();x.arc(0,0,r,0,6.29);x.fill();const s=twSpr((FAM[W.R.fk]||{}).emoji||'✦',r*1.3,'');x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz)}
-  x.lineWidth=3*sc;x.strokeStyle=col;x.beginPath();x.arc(0,0,r,0,6.29);x.stroke();
+  x.lineWidth=3*sc;x.strokeStyle=W.chillT>0?'#9fd8ff':col;x.beginPath();x.arc(0,0,r,0,6.29);x.stroke();
+  if(W.guardT>0){x.strokeStyle='rgba(180,230,255,.7)';x.lineWidth=2*sc;x.beginPath();x.arc(0,0,r*1.25,0,6.29);x.stroke()}
   if(W.hurtT>0){x.fillStyle=`rgba(255,40,40,${W.hurtT/.18*.45})`;x.beginPath();x.arc(0,0,r,0,6.29);x.fill()}
   x.restore();
   const bw=r*1.9,by=ey+r+6*sc;x.fillStyle='rgba(0,0,0,.75)';x.fillRect(ex-bw/2-1,by-1,bw+2,6);x.fillStyle='#4be37a';x.fillRect(ex-bw/2,by,bw*Math.max(0,W.hp/W.st.hp),4)}
@@ -11606,7 +11995,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='2730a19225',OFF_N=161;
+const OFF_VER='071dbd6d46',OFF_N=161;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
