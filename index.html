@@ -12436,7 +12436,9 @@ wayView=function(){const C=WAYC(),r=C.run,res=resHTML();
    ${comp}
    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" onclick="wayBegin()">${C.walks?'Walk again':'Begin the walk'}</button></div>`};
 {const base=portalsHTML;portalsHTML=function(){const C=WAYC(),h=base(),r=C.run;
-  const ws=r?`Step ${r.floor}/${WAYC_N} · walking`:C.wins?`Reached the Font ×${C.wins}`:'The cloud is open';return h.replace(/(<b>The Way<\/b><small>)[^<]*/,'$1'+ws)}}
+  const ws=r?`Step ${r.floor}/${WAYC_N} · walking`:C.wins?`Reached the Font ×${C.wins}`:'The cloud is open';
+  /* the user (2026-12-04): the Way's icon is moving cloud, not a portal */
+  return h.replace(/(<b>The Way<\/b><small>)[^<]*/,'$1'+ws).replace(/(<button class="portal way[^>]*>)<span class="pring"><i><\/i><i><\/i><\/span>/,'$1<span class="pcloud"><i class="pf"></i><i class="pc c1"></i><i class="pc c2"></i><i class="pc c3"></i></span>')}}
 
 /* headless balance runs for the Way: same habits as twSim (spend coal evenly, Auto every 5 s), always fights the troll */
 function waySim(o={}){const R=wayNewRun(o.comp?{uid:0,fam:o.comp.split('|')[0],el:o.comp.split('|')[1]}:null);R.troll=o.troll?1:0;const W=twWorld(R,true),cap=o.max||2400,log=[];let lastF=1,lastT=0;
@@ -12455,6 +12457,21 @@ function waySim(o={}){const R=wayNewRun(o.comp?{uid:0,fam:o.comp.split('|')[0],e
 #twr .twcomp>span{flex:none;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #twr .twcomp .twbar{flex:1;margin:0;height:11px}#twr .twcomp .twbar i{background:linear-gradient(90deg,#2f7fd0,#7fd0ff)}#twr .twcomp .twbar span{line-height:11px}
 #twr .wayask>div{max-width:340px}
+html body .pcloud{position:relative;width:min(34vw,150px);aspect-ratio:1;border-radius:26px;overflow:hidden;background:linear-gradient(180deg,#0b1230 0%,#243460 42%,#6f7fae 78%,#a9b3d3 100%);box-shadow:0 0 0 3px color-mix(in srgb,var(--p2) 55%,#000),0 0 26px 2px #1e6fff77,inset 0 0 18px #0b123088}
+html body .portal.way.on .pcloud{box-shadow:0 0 0 3px var(--p2),0 0 40px 8px #1e6fffaa,inset 0 0 18px #0b123088}
+html body .pcloud .pf{position:absolute;left:50%;top:14%;width:28%;aspect-ratio:1;margin-left:-14%;border-radius:50%;background:radial-gradient(circle,#fff 0,#f7f3ff 30%,#c9d6ff88 58%,transparent 72%);box-shadow:0 0 30px 10px #dfe6ff44;animation:wglow 4s ease-in-out infinite alternate}
+html body .pcloud .pc{position:absolute;left:-60%;right:-60%;pointer-events:none;
+ background:radial-gradient(ellipse 18% 42% at 12% 50%,#f4f6ffdd,transparent 70%),radial-gradient(ellipse 22% 52% at 34% 60%,#e6ebfacc,transparent 70%),radial-gradient(ellipse 16% 40% at 55% 42%,#f7f8ffdd,transparent 70%),radial-gradient(ellipse 24% 54% at 78% 58%,#dfe5f6cc,transparent 70%),radial-gradient(ellipse 14% 38% at 95% 46%,#f4f6ffdd,transparent 70%)}
+html body .pcloud .c1{top:24%;height:30%;opacity:.55;animation:pcdrift 22s linear infinite alternate}
+html body .pcloud .c2{top:46%;height:34%;opacity:.75;animation:pcdrift 15s linear infinite alternate-reverse}
+html body .pcloud .c3{bottom:-10%;height:42%;opacity:.92;animation:pcdrift 11s linear infinite alternate}
+@keyframes pcdrift{from{transform:translateX(-16%)}to{transform:translateX(16%)}}
+html body .pmini.way{position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(180deg,#0b1230,#3a4a7c 55%,#a9b3d3);box-shadow:0 0 12px #1e6fff88}
+html body .pmini.way::before,html body .pmini.way::after{content:"";position:absolute;left:-40%;right:-40%;border-radius:50%;
+ background:radial-gradient(ellipse 22% 45% at 20% 50%,#f4f6ffee,transparent 72%),radial-gradient(ellipse 26% 55% at 50% 55%,#e6ebfaee,transparent 72%),radial-gradient(ellipse 22% 45% at 80% 50%,#f4f6ffee,transparent 72%)}
+html body .pmini.way::before{top:18%;height:40%;opacity:.6;animation:pcdrift 9s linear infinite alternate}
+html body .pmini.way::after{bottom:-12%;height:50%;animation:pcdrift 6s linear infinite alternate-reverse}
+@media (prefers-reduced-motion:reduce){html body .pcloud .pc,html body .pcloud .pf,html body .pmini.way::before,html body .pmini.way::after{animation:none}}
 html body .twpk.sel{outline:2px solid #ffd54a;outline-offset:1px;background:#ffd54a22}`;document.body.appendChild(st)}
 /* ---- 99c_way_meet.js ---- */
 /* ============ The Way: the meeting before each fight (2026-12-04, the user's request) ============
@@ -12562,7 +12579,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='ec8f146a4c',OFF_N=162;
+const OFF_VER='3ee6d13450',OFF_N=162;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
