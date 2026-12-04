@@ -11321,11 +11321,11 @@ const twSkLvMul=lv=>Math.pow(1.25,lv-1);
 
 function twWorld(R,sim){twFix(R);const W={R,sim:!!sim,mobs:[],shots:[],eshots:[],drops:[],nums:[],fx:[],feed:[],t:0,spawnT:0,cds:[.2,.9,1.6,2.3],ex:0,ey:0,face:1,
   boss:null,squash:0,hurtT:0,chillT:0,guardT:0,empT:0,dash:null,over:null,uniqAt:null};
-  twSetFloor(W);twRecalc(W);W.hp=W.st.hp*(R.hpf==null?1:R.hpf);twBurst(W,4);W.banner={t:2.4,txt:`Floor ${R.floor}`,sub:twFloorSub(R,R.floor)};return W}
+  twSetFloor(W);twRecalc(W);W.hp=W.st.hp*(R.hpf==null?1:R.hpf);W.comp=R.comp?twCompMk(W):null;twBurst(W,4);W.banner={t:2.4,txt:`Floor ${R.floor}`,sub:twFloorSub(R,R.floor)};return W}
 function twSetFloor(W){const R=W.R,sp=twSpecOf(R,R.floor);W.spec=sp;W.fm=twFm(sp);W.th=TWTH[sp.th]||TWTH.drifts;W.uniqAt=R.floor>=2&&!(R.uniqDone||{})[R.floor]&&Math.random()<TWC.uniqCh?W.t+twRand(8,30):null}
 function twFloorSub(R,f){const sp=twSpecOf(R,f),th=TWTH[sp.th]||TWTH.drifts;
   return (f===5||f===10)&&!R.bossDone[f]?`${th.n} · ${twBossOf(R,f).n} waits here · tap ⚔ to fight it`:`${th.n}${sp.mods.length?' · '+sp.mods.map(k=>TWMOD[k].n).join(' · '):''}`}
-function twRecalc(W){const old=W.st;W.st=twStats(W.R,W.fm);if(old&&W.hp!=null)W.hp=Math.min(W.st.hp,W.hp/old.hp*W.st.hp)}
+function twRecalc(W){const old=W.st;W.st=twStats(W.R,W.fm);if(old&&W.hp!=null)W.hp=Math.min(W.st.hp,W.hp/old.hp*W.st.hp);if(W.comp)twCompRecalc(W,W.comp)}
 function twBurst(W,n){for(let i=0;i<n;i++)twSpawn(W,{d:250+Math.random()*80})}
 const twQty=W=>1+W.fm.rw+W.st.qty+twGreedAll(W);
 function twGreedAll(W){return 0}
@@ -11357,6 +11357,7 @@ function twStep(W,dt){if(W.over)return;const R=W.R,fm=W.fm;W.t+=dt;R.t+=dt;
   else{let gx=0,gy=0;if(tg&&tg.d>170){gx=tg.m.x;gy=tg.m.y}
     const L=Math.hypot(gx,gy);if(L>55){gx*=55/L;gy*=55/L}const dx=gx-W.ex,dy=gy-W.ey,d=Math.hypot(dx,dy);if(d>2){const v=Math.min(d,(tg&&tg.d>170?60:Math.hypot(W.ex,W.ey)>70?90:30)*dt);W.ex+=dx/d*v;W.ey+=dy/d*v}}
   if(tg)W.face=tg.m.x<W.ex?-1:1;
+  if(W.comp)twCompStep(W,dt);
   W.lungeT=Math.max(0,(W.lungeT||0)-dt);W.squash=Math.max(0,W.squash-dt);W.hurtT=Math.max(0,W.hurtT-dt);W.chillT=Math.max(0,W.chillT-dt);W.guardT=Math.max(0,W.guardT-dt);W.empT=Math.max(0,W.empT-dt);
   /* every slotted skill fires on its own, faster with SPD */
   const sf=W.st.spd/100*(W.chillT>0?.75:1);
@@ -11379,15 +11380,18 @@ function twStep(W,dt){if(W.over)return;const R=W.R,fm=W.fm;W.t+=dt;R.t+=dt;
     if(m.burn){const b=m.burn;b.t-=dt;const x=b.dps*dt;m.hp-=x;b.acc=(b.acc||0)+x;if((b.n=(b.n||0)+dt)>=.5){if(!W.sim&&b.acc>=1)W.nums.push({x:m.x,y:m.y-m.r-4,txt:twN(b.acc),age:0,col:'#ff9a4a'});b.n=0;b.acc=0}
       if(b.t<=0)m.burn=null;if(m.hp<=0){twKill(W,m,b.by);continue}}
     if(m.frz>0||m.stun>0)continue;
-    const dx=W.ex-m.x,dy=W.ey-m.y,d=Math.hypot(dx,dy)||1,reach=m.ranged?150:m.r+24,sl=m.chill>0?.55:1;m.face=dx<0?-1:1;
+    const CP=W.comp&&!W.comp.dead&&Math.hypot(W.comp.x-m.x,W.comp.y-m.y)<Math.hypot(W.ex-m.x,W.ey-m.y)?W.comp:null;
+    const dx=(CP?CP.x:W.ex)-m.x,dy=(CP?CP.y:W.ey)-m.y,d=Math.hypot(dx,dy)||1,reach=m.ranged?150:m.r+24,sl=m.chill>0?.55:1;m.face=dx<0?-1:1;
     if(d>reach){const v=m.spd*dt*(m.hitT>0?.35:1)*sl;m.x+=dx/d*v;m.y+=dy/d*v}
     else{m.atkT-=dt*m.as*sl;if(m.atkT<=0){m.atkT=m.boss?2.2:1.3;m.lunge=.16;
       if(m.ranged)W.eshots.push({x:m.x,y:m.y,vx:dx/d*240,vy:dy/d*240,dmg:m.atk,life:1.6,frost:m.afx.includes('frost')});
+      else if(CP)twHurtC(W,m.atk,m);
       else{twHurt(W,m.atk,m);if(m.afx.includes('frost'))W.chillT=2;if(m.boss&&!W.sim)W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.5,col:'#c9d4e6',r0:10,r1:90})}}}}
   for(let i=0;i<W.mobs.length;i++)for(let j=i+1;j<W.mobs.length;j++){const a=W.mobs[i],b=W.mobs[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,o=a.r+b.r-d;
     if(o>0){const k=o/d*.5,wa=a.boss?0:b.boss?1:.5,wb=1-wa;a.x-=dx*k*wa*2;a.y-=dy*k*wa*2;b.x+=dx*k*wb*2;b.y+=dy*k*wb*2}}
   for(let i=W.eshots.length-1;i>=0;i--){const s=W.eshots[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
-    if(Math.hypot(s.x-W.ex,s.y-W.ey)<22){W.eshots.splice(i,1);twHurt(W,s.dmg,null);if(s.frost)W.chillT=2}else if(s.life<=0)W.eshots.splice(i,1)}
+    if(Math.hypot(s.x-W.ex,s.y-W.ey)<22){W.eshots.splice(i,1);twHurt(W,s.dmg,null);if(s.frost)W.chillT=2}
+    else if(W.comp&&!W.comp.dead&&Math.hypot(s.x-W.comp.x,s.y-W.comp.y)<22){W.eshots.splice(i,1);twHurtC(W,s.dmg,null)}else if(s.life<=0)W.eshots.splice(i,1)}
   for(let i=W.drops.length-1;i>=0;i--){const p=W.drops[i];p.age+=dt;
     if(p.age<.5){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.9;p.vy*=.9}
     else{const dx=W.ex-p.x,dy=W.ey-p.y,d=Math.hypot(dx,dy)||1,v=Math.min(d,(200+p.age*700)*dt);p.x+=dx/d*v;p.y+=dy/d*v;if(d<18){W.drops.splice(i,1);twGet(W,p)}}}
@@ -11455,6 +11459,32 @@ function twDamage(W,m,d,crit,greed){if(!W.mobs.includes(m))return;if(m.shield>0)
 function twHurt(W,a,src){const D=W.st.def,mit=D/(D+4*a),d=a*(1-mit)*twRand(.9,1.1)*(W.guardT>0?.7:1);W.hp-=d;W.hurtT=.18;twEv(W,'hurt');
   if(!W.sim)W.nums.push({x:W.ex+(Math.random()-.5)*20,y:W.ey-34,txt:'-'+twN(d),age:0,col:'#ff5a5a'});
   if(W.hp<=0){W.hp=0;twEnd(W,'dead')}}
+
+/* ---------- a companion (the Way, after the story: 2026-12-04) ----------
+   One more echo can fight beside the hero (R.comp {uid,fk,el,hpf}). It shares the run's ★, level, upgrades and charms,
+   follows at the hero's side, and casts its own three skills (levels grow with the run's level, no modifiers). Monsters go
+   for whichever of the two is nearer. If it falls it stays down until the next step (the Way revives it). Casting borrows
+   the hero's slot in the world for a moment (position, stats, HP, skills), so every skill type works unchanged. */
+const twCompLv=R=>Math.min(TWC.scrollMax,1+Math.floor((R.lv-1)/8));
+const twCompR=(W,C)=>({...W.R,fk:C.fk,el:C.el,uid:C.uid});
+function twCompMk(W){const c=W.R.comp;const C={fk:c.fk,el:c.el,uid:c.uid,x:W.ex-46,y:W.ey+12,cds:[.5,1.3,2.1],face:1,lungeT:0,lungeA:0,squash:0,hurtT:0,empT:0,guardT:0,dead:false};
+  twCompRecalc(W,C);C.hp=C.st.hp*(c.hpf==null?1:c.hpf);if(C.hp<=0){C.hp=0;C.dead=true}return C}
+function twCompRecalc(W,C){const old=C.st;C.st=twStats(twCompR(W,C),W.fm);if(old&&C.hp!=null)C.hp=Math.min(C.st.hp,C.hp/old.hp*C.st.hp)}
+function twCompStep(W,dt){const C=W.comp;C.lungeT=Math.max(0,C.lungeT-dt);C.squash=Math.max(0,C.squash-dt);C.hurtT=Math.max(0,C.hurtT-dt);C.empT=Math.max(0,C.empT-dt);C.guardT=Math.max(0,C.guardT-dt);
+  if(C.dead)return;const gx=W.ex-46,gy=W.ey+12,dx=gx-C.x,dy=gy-C.y,d=Math.hypot(dx,dy);if(d>3){const v=Math.min(d,150*dt);C.x+=dx/d*v;C.y+=dy/d*v}
+  const tg=twNearest(W,C.x,C.y);if(tg)C.face=tg.m.x<C.x?-1:1;C.hp=Math.min(C.st.hp,C.hp+C.st.hp*C.st.regen*dt);
+  const sf=C.st.spd/100,CR={fk:C.fk,el:C.el};
+  for(let i=0;i<3;i++){C.cds[i]-=dt*sf;if(C.cds[i]>0)continue;const id='e'+i;if(!twSkDefOk(CR,id)){C.cds[i]=1e9;continue}
+    C.cds[i]=twCompCast(W,C,i,id)?twSkDef(twCompR(W,C),id).cd:.3}}
+function twCompCast(W,C,i,id){const R=W.R,lv=twCompLv(R),keep={ex:W.ex,ey:W.ey,st:W.st,hp:W.hp,squash:W.squash,lungeT:W.lungeT,lungeA:W.lungeA,empT:W.empT,guardT:W.guardT,dash:W.dash},rk={fk:R.fk,el:R.el,uid:R.uid,sk:R.sk,skills:R.skills};
+  Object.assign(W,{ex:C.x,ey:C.y,st:C.st,hp:C.hp,squash:0,lungeT:0,empT:C.empT,guardT:C.guardT,dash:null});
+  Object.assign(R,{fk:C.fk,el:C.el,uid:C.uid,sk:['e0','e1','e2',null],skills:{e0:{lv,mods:[]},e1:{lv,mods:[]},e2:{lv,mods:[]}}});
+  let ok=false;try{ok=twCast(W,i,twSkDef(R,id))}finally{C.hp=W.hp;if(W.squash>0)C.squash=W.squash;if(W.lungeT>0){C.lungeT=W.lungeT;C.lungeA=W.lungeA}C.empT=W.empT;C.guardT=W.guardT;
+    Object.assign(W,keep);Object.assign(R,rk)}
+  return ok}
+function twHurtC(W,a,src){const C=W.comp;if(!C||C.dead)return;const D=C.st.def,d=a*(1-D/(D+4*a))*twRand(.9,1.1)*(C.guardT>0?.7:1);C.hp-=d;C.hurtT=.18;
+  if(!W.sim)W.nums.push({x:C.x+(Math.random()-.5)*20,y:C.y-34,txt:'-'+twN(d),age:0,col:'#ff8a8a'});
+  if(C.hp<=0){C.hp=0;C.dead=true;if(!W.sim){W.fx.push({k:'poof',x:C.x,y:C.y,age:0,dur:.6,col:'#cfd6e2',r0:12,r1:40});twNote(W,`💤 ${twName({fk:C.fk,el:C.el})} is down until the next step`,'#ff9a9a')}}}
 
 /* ---------- loot ---------- */
 function twDrop(W,m,k,v){if(!v)return;if(W.sim){twGet(W,{k,v});return}
@@ -11862,7 +11892,7 @@ function twResult(){const W=TW;if(!W||!W.over)return;const R=W.R,why=W.over.why,
   const box=document.createElement('div');box.className='twres';box.innerHTML=`<div>${pic}<h3>${title}</h3><p>${sub}</p>
     <div class="hl"><span>🏔️ Floor ${R.best}</span><span>⏱️ ${twClock(R.t*1000)}</span><span>💀 ${R.kills}</span><span>${'★'.repeat(R.star)} Lv ${R.lv}</span></div>
     <p class="muted small">🎁 ${F.gifts||0} gifts · 🔮 ${F.charms||0} charms · ⭐ ${F.uniq||0} unique monsters</p>
-    <p>You keep: <b>🪙 ${twN(h.gold)}</b> · <b>💎 ${h.gems}</b>${h.tinsel?` · <b>🎗️ ${h.tinsel} Tinsel</b>`:''}${h.cos?` · <b>🎁 a Christmas cosmetic</b> (it arrives with the cosmetics update)`:''}</p>
+    <p>You keep: <b>🪙 ${twN(h.gold)}</b> · <b>💎 ${h.gems}</b>${h.tinsel?` · <b>🎗️ ${h.tinsel} Tinsel</b>`:''}${h.cos?` · <b>🎁 ${h.cos>1?h.cos+' Christmas cosmetics':'a Christmas cosmetic'}</b> (wear it from an echo's Cosmetics)`:''}</p>
     ${(h.glyphs||[]).length?`<p>✦ Exclusive glyphs, already in your glyph bag: <b>${h.glyphs.map(k=>TWG[k]?TWG[k].i+' '+TWG[k].name:'').join(', ')}</b></p>`:''}
     <p class="muted small">The Tower rests for 5 minutes.</p><button class="btn gold" onclick="twClose()">Back</button></div>`;d.appendChild(box)}
 
@@ -11903,8 +11933,8 @@ function twDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dp
       x.save();x.translate(px,py);x.rotate(Math.PI/4);x.fillStyle=cl;x.fillRect(-4.5*sc,-4.5*sc,9*sc,9*sc);x.strokeStyle='#000a';x.lineWidth=1;x.strokeRect(-4.5*sc,-4.5*sc,9*sc,9*sc);x.restore()}
     else{const e={gem:'💎',stone:'🔮',heart:'❤️',tinsel:'🎗️',gift:'🎁'}[p.k]||'✦',s=twSpr(e,(p.k==='gift'?17:14)*sc,'');x.drawImage(s,px-s.sz/2,py-s.sz/2,s.sz,s.sz)}}
   /* units, back to front */
-  let bpos=null;const list=W.mobs.map(m=>({m,y:m.y})).concat([{e:1,y:W.ey}]).sort((a,b)=>a.y-b.y);
-  for(const it of list){if(it.e){twDrawEcho(x,X(W.ex),Y(W.ey),sc,W);continue}const m=it.m;let mx=X(m.x),my=Y(m.y);
+  let bpos=null;const list=W.mobs.map(m=>({m,y:m.y})).concat([{e:1,y:W.ey}],W.comp?[{c:1,y:W.comp.y}]:[]).sort((a,b)=>a.y-b.y);
+  for(const it of list){if(it.e){twDrawEcho(x,X(W.ex),Y(W.ey),sc,W);continue}if(it.c){twDrawComp(x,X(W.comp.x),Y(W.comp.y),sc,W,W.comp);continue}const m=it.m;let mx=X(m.x),my=Y(m.y);
     const dx=W.ex-m.x,dy=W.ey-m.y,d=Math.hypot(dx,dy)||1;if(m.lunge>0){const l=Math.sin(m.lunge/.16*Math.PI)*8*sc;mx+=dx/d*l;my+=dy/d*l}
     const px=m.r*2.3*sc,bob=m.frz>0||m.stun>0?0:Math.sin(m.ph*9)*1.6*sc,sq=m.hitT>0?.86:1,rr=m.rar||0;
     x.fillStyle='rgba(0,0,0,.42)';x.beginPath();x.ellipse(mx,my+m.r*.85*sc,m.r*.95*sc,m.r*.32*sc,0,0,6.29);x.fill();
@@ -11985,6 +12015,22 @@ function twDrawEcho(x,ex,ey,sc,W){const r=25*sc,t=W.t,bob=Math.sin(t*3.2)*1.5*sc
   if(W.hurtT>0){x.fillStyle=`rgba(255,40,40,${W.hurtT/.18*.45})`;x.beginPath();x.arc(0,0,r,0,6.29);x.fill()}
   x.restore();
   const bw=r*1.9,by=ey+r+6*sc;x.fillStyle='rgba(0,0,0,.75)';x.fillRect(ex-bw/2-1,by-1,bw+2,6);x.fillStyle='#4be37a';x.fillRect(ex-bw/2,by,bw*Math.max(0,W.hp/W.st.hp),4)}
+/* the companion's token (the Way, after the story): smaller, its own portrait, faded while it's down */
+function twCompImg(C){const k=C.fk+'|'+C.el;if(TWV.cimgK===k)return;TWV.cimgK=k;TWV.cimg=null;const p=porFile(C.fk,C.el);if(!p)return;const im=new Image();
+  im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=112;const x=c.getContext('2d');
+    if(!p.own){const hr={fire:-12,water:170,nature:62,light:8,shadow:228}[C.el]||0;try{x.filter=`sepia(.55) hue-rotate(${hr}deg) saturate(1.45) contrast(1.05)`}catch(e){}}
+    x.beginPath();x.arc(56,56,56,0,6.29);x.clip();const s=Math.min(im.width,im.height);x.drawImage(im,(im.width-s)/2,(im.height-s)/2*.6,s,s,0,0,112,112);TWV.cimg=c};im.src='portraits/'+p.f+'.jpg'}
+function twDrawComp(x,ex,ey,sc,W,C){twCompImg(C);const r=20*sc,t=W.t,bob=C.dead?0:Math.sin(t*3.2+1.7)*1.5*sc,sq=C.squash>0?Math.sin(C.squash/.16*Math.PI)*.12:0,col=TWEL[C.el]||'#ddd';
+  if(C.lungeT>0){const l=Math.sin(C.lungeT/.16*Math.PI)*12*sc;ex+=Math.cos(C.lungeA)*l;ey+=Math.sin(C.lungeA)*l}
+  x.fillStyle='rgba(0,0,0,.45)';x.beginPath();x.ellipse(ex,ey+r*.95,r*.9,r*.3,0,0,6.29);x.fill();x.globalAlpha=C.dead?.35:1;
+  if(!C.dead){const g=x.createRadialGradient(ex,ey,r*.6,ex,ey,r*1.6);g.addColorStop(0,(C.empT>0?'#ffd54a':col)+'55');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(ex,ey,r*1.6,0,6.29);x.fill()}
+  x.save();x.translate(ex,ey+bob);x.scale(1+sq,1-sq);
+  if(TWV.cimg)x.drawImage(TWV.cimg,-r,-r,r*2,r*2);else{x.fillStyle='#262a35';x.beginPath();x.arc(0,0,r,0,6.29);x.fill();const s=twSpr((FAM[C.fk]||{}).emoji||'✦',r*1.3,'');x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz)}
+  x.lineWidth=2.5*sc;x.strokeStyle=col;x.beginPath();x.arc(0,0,r,0,6.29);x.stroke();
+  if(C.hurtT>0){x.fillStyle=`rgba(255,40,40,${C.hurtT/.18*.45})`;x.beginPath();x.arc(0,0,r,0,6.29);x.fill()}
+  if(C.dead){const s=twSpr('💤',r*1.1,'');x.drawImage(s,-s.sz/2,-r*1.9-s.sz/2,s.sz,s.sz)}
+  x.restore();x.globalAlpha=1;
+  if(!C.dead){const bw=r*1.9,by=ey+r+5*sc;x.fillStyle='rgba(0,0,0,.75)';x.fillRect(ex-bw/2-1,by-1,bw+2,5);x.fillStyle='#7fd0ff';x.fillRect(ex-bw/2,by,bw*Math.max(0,C.hp/C.st.hp),3)}}
 /* ---- 97_tower_glyphs.js ---- */
 /* ============ Tower-exclusive glyphs (2026-12-03, the user's design) ============
    Six glyphs found only in the Christmas Tower of Pain, for the main game's gear. Their power is fixed: no tiers to climb,
@@ -12043,6 +12089,325 @@ FRAGS.abyss.how=`Clear floor ${FRG2.abyss} of The Abyss.`;
 /* fragments a save earns under the new targets show their window once the profile opens */
 {const base=openProfile;openProfile=function(id){const t0=Date.now();const r=base(id);
   if(S&&S.frag){const got=FRAG_ORDER.filter(k=>S.frag[k]&&S.frag[k]>=t0);if(got.length){FRAGQ.push(...got);setTimeout(fragPump,800)}}return r}}
+/* ---- 99a_xmas_cosmetics.js ---- */
+/* ============ Christmas cosmetics (2026-12-04; the user's design in art/CHRISTMAS_TOWER_PLAN.md) ============
+   Santa Hat and Reindeer Antlers (a new Hat slot), the Christmas Frame and Snowfall particles. Unlike the other cosmetics,
+   every copy is its own item: it rolls 2 different stats from HP / DEF / ATK / SPD, gives +10% base each at Lv 1 and +2%
+   per level after, and levels on its own with 🎗️ Tinsel (Tower of Pain material, S.tower.tinsel) only.
+   Sources: the Christmas Troll. On the Tower's floor 10 he drops one 50% of the time; on the Way his first defeat always drops
+   one, later ones 50%. Old Tower runs that owed one (S.tower.cosOwed) are paid when the save opens.
+   State: S.xcos {n, list:[{id,k,st:[stat,stat],lv}]}; an echo wears a copy as m.xc[kind] = id. Its look rides the normal
+   cosmetic slot (m.van[kind] = 'x_<key>'), so it shows on every card and battle card through vanBits; VAN.x_* have
+   stat 'xmas', which the base stat code ignores, and the % comes from the copy (monStats and the Tower's twStats). */
+const XCOS={santa:{kind:'hat',name:'Santa Hat',i:'🎅'},antlers:{kind:'hat',name:'Reindeer Antlers',i:'🦌'},
+ frame:{kind:'frame',name:'Christmas Frame',i:'🎄'},snow:{kind:'aura',name:'Snowfall',i:'❄️'}};
+VAN.x_santa={kind:'hat',name:'Santa Hat',stat:'xmas',excl:'tower',c:[]};
+VAN.x_antlers={kind:'hat',name:'Reindeer Antlers',stat:'xmas',excl:'tower',c:[]};
+VAN.x_frame={kind:'frame',name:'Christmas Frame',stat:'xmas',excl:'tower',c:['#0e5a2c','#d4283a','#fff2ea']};
+VAN.x_snow={kind:'aura',name:'Snowfall',stat:'xmas',excl:'tower',c:['#ffffff','#cfe6ff'],m:'fall'};
+VKIND.hat='Hat';
+const XC_STATS=['hp','def','atk','spd'];
+const XC=()=>S.xcos||(S.xcos={n:1,list:[]});
+const xcById=id=>XC().list.find(c=>c.id===id);
+const xcPct=c=>10+2*(c.lv-1);
+const xcCost=c=>Math.round(6*Math.pow(1.2,c.lv-1));
+const xcTin=()=>TWS().tinsel||0;
+const xcStatTxt=c=>c.st.map(s=>`+${xcPct(c)}% ${STATN[s]}`).join(' · ');
+const xcWearer=id=>S.mons.find(m=>m.xc&&Object.values(m.xc).includes(id));
+function xcosGive(k,lines){k=k&&XCOS[k]?k:pick(Object.keys(XCOS));const a=XC_STATS.slice().sort(()=>Math.random()-.5),c={id:XC().n++,k,st:[a[0],a[1]],lv:1};
+  XC().list.push(c);if(lines)lines.push(`${XCOS[k].i} ${XCOS[k].name} (Christmas cosmetic: ${xcStatTxt(c)})`);return c}
+function xcosClaim(lines){const T=TWS();let n=0;while((T.cosOwed||0)>0){T.cosOwed--;xcosGive(null,lines);n++}return n}
+/* the stat bonus of the copies an echo wears (only while its look is still in that slot) */
+function xcBonus(m){const b={hp:0,def:0,atk:0,spd:0};if(!m||!m.xc)return b;
+  for(const kind in m.xc){const c=xcById(m.xc[kind]);if(!c||!m.van||m.van[kind]!=='x_'+c.k)continue;c.st.forEach(s=>b[s]+=xcPct(c))}return b}
+const xcAny=b=>b.hp||b.def||b.atk||b.spd;
+const xcMul=(o,b)=>({...o,hp:o.hp*(1+b.hp/100),def:o.def*(1+b.def/100),atk:o.atk*(1+b.atk/100),spd:o.spd*(1+b.spd/100)});
+/* the bonus is on BASE stats, like the other cosmetics, so gear % scales with it */
+{const base=monStats;monStats=function(m){const b=xcBonus(m);if(!xcAny(b))return base.apply(this,arguments);
+  const sf=statsFor;statsFor=function(){const o=sf.apply(this,arguments);return {...o,hp:Math.round(o.hp*(1+b.hp/100)),def:Math.round(o.def*(1+b.def/100)),atk:Math.round(o.atk*(1+b.atk/100)),spd:Math.round(o.spd*(1+b.spd/100))}};
+  try{return base.apply(this,arguments)}finally{statsFor=sf}}}
+/* the Tower and the Way: the climbing echo brings its Christmas cosmetics (the plan: "only the new Christmas cosmetics come along") */
+{const base=twStats;twStats=function(R,fm){const o=base.apply(this,arguments);const m=R&&R.uid?getMon(R.uid):null;const b=xcBonus(m);if(!xcAny(b))return o;
+  const r=xcMul(o,b);r.spd=Math.max(30,Math.min(400,r.spd));return r}}
+
+/* ---- the look: hats drawn over the card's top edge; the frame and the snow use the normal cosmetic layers ---- */
+const XC_HAT={
+ x_santa:`<svg viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="xcsr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4a4a"/><stop offset=".6" stop-color="#c8141f"/><stop offset="1" stop-color="#7a0a12"/></linearGradient></defs>
+  <path d="M20 66 C30 34 52 12 80 8 C96 6 108 14 112 26 C104 22 94 22 88 30 C84 40 92 52 98 64 Z" fill="url(#xcsr)"/>
+  <path d="M84 30 C90 24 100 22 108 27" fill="none" stroke="#ff8a8a" stroke-width="2" opacity=".6"/>
+  <circle cx="110" cy="30" r="9" fill="#fff"/><circle cx="107" cy="27" r="3.5" fill="#fff" opacity=".9"/>
+  <rect x="10" y="60" width="96" height="20" rx="10" fill="#fbfbff"/><path d="M14 66 Q30 62 46 67 T80 66 T104 66" fill="none" stroke="#d9dde8" stroke-width="2.5"/></svg>`,
+ x_antlers:`<svg viewBox="0 0 120 80" aria-hidden="true"><g fill="none" stroke="#7a4a22" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M38 76 C34 58 26 44 14 30 M28 50 C20 48 12 50 6 54 M22 40 C24 28 22 18 16 8 M16 30 C10 26 8 18 8 12"/>
+  <path d="M82 76 C86 58 94 44 106 30 M92 50 C100 48 108 50 114 54 M98 40 C96 28 98 18 104 8 M104 30 C110 26 112 18 112 12"/></g>
+  <g fill="none" stroke="#b07a44" stroke-width="2.5" stroke-linecap="round" opacity=".8"><path d="M37 70 C34 58 28 46 18 34"/><path d="M83 70 C86 58 92 46 102 34"/></g>
+  <circle cx="60" cy="64" r="0" /></svg>`};
+{const base=vanBits;vanBits=function(v){const r=base.apply(this,arguments);if(!v||!v.hat||!XC_HAT[v.hat])return r;
+  return {cls:r.cls+' hasvh',html:r.html+`<span class="vh vh-${v.hat}">${XC_HAT[v.hat]}</span>`}}}
+
+/* ---- wearing: one look per slot, so a Christmas copy and a normal cosmetic replace each other ---- */
+{const base=setVan;setVan=function(uid,kind,k){const m=getMon(uid);if(m&&m.xc&&m.xc[kind]){delete m.xc[kind];if(!Object.keys(m.xc).length)delete m.xc;if(m.van&&/^x_/.test(m.van[kind]||''))delete m.van[kind]}
+  if(!k&&m&&m.van&&!Object.keys(m.van).length)delete m.van;return base.apply(this,arguments)}}
+function xcEquip(uid,id){const m=getMon(uid),c=xcById(id);if(!m||!c)return;const kind=XCOS[c.k].kind,o=xcWearer(id);
+  if(o&&o!==m){for(const kd in o.xc)if(o.xc[kd]===id){delete o.xc[kd];if(o.van&&o.van[kd]==='x_'+c.k)delete o.van[kd]}if(!Object.keys(o.xc).length)delete o.xc;if(o.van&&!Object.keys(o.van).length)delete o.van}
+  m.van=m.van||{};m.van[kind]='x_'+c.k;m.xc=m.xc||{};m.xc[kind]=id;persist();sound('buff');closeModal()}
+function xcRemove(uid,kind){const m=getMon(uid);if(!m)return;if(m.xc){delete m.xc[kind];if(!Object.keys(m.xc).length)delete m.xc}if(m.van&&/^x_/.test(m.van[kind]||'')){delete m.van[kind];if(!Object.keys(m.van).length)delete m.van}persist();closeModal()}
+function xcUp(id){const c=xcById(id);if(!c)return;const cost=xcCost(c),T=TWS();if((T.tinsel||0)<cost)return toast(`Not enough Tinsel: ${XCOS[c.k].name} needs 🎗️${cost}.`);
+  T.tinsel-=cost;c.lv++;persist();sound('up4');toast(`${XCOS[c.k].name} is now Lv ${c.lv}: ${xcStatTxt(c)}.`);refresh()}
+const xcUpBtn=c=>`<button class="btn sm" ${xcTin()>=xcCost(c)?'':'disabled'} onclick="xcUp(${c.id})" title="Next level: +${xcPct(c)+2}% each">⬆ Lv ${c.lv+1} · 🎗️${xcCost(c)}</button>`;
+
+/* the Cosmetics section of an echo's page: Hat joins Wings, Frame and Particles */
+vanSlots=function(m){return `<div class="vslots">${['hat','wing','frame','aura'].map(kind=>{const k=m.van&&m.van[kind],V=k&&VAN[k],c=m.xc&&m.xc[kind]?xcById(m.xc[kind]):null;
+  const line=c&&V&&k==='x_'+c.k?`Lv ${c.lv} · ${xcStatTxt(c)}`:V&&V.stat!=='xmas'?`Lv ${vanLv(k)} · +${vanPctOf(k)}% base ${STATN[V.stat]}`:'';
+  return `<button class="vslot ${V?'on':''}" onclick="openVanPick(${m.uid},'${kind}')"><span class="muted small">${VKIND[kind]}</span><b>${V?esc(V.name):'Empty'}</b><span class="small ${V?'plus':'muted'}">${line||'tap to choose'}</span></button>`}).join('')}</div>`};
+openVanPick=function(uid,kind){openModal(()=>{const m=getMon(uid);if(!m)return '<p>This echo is gone.</p>';const cur=m.van&&m.van[kind],curX=m.xc&&m.xc[kind];
+  const list=Object.entries(VAN).filter(([k,V])=>V.kind===kind&&V.stat!=='xmas'&&(VOWN()[k]||0)>0);
+  const xs=XC().list.filter(c=>XCOS[c.k].kind===kind).sort((a,b)=>(b.lv-a.lv)||(a.id-b.id));
+  const norm=list.map(([k,V])=>{const free=vanFree(k)+(cur===k?1:0);
+     return `<div class="card vitem">${mcard(m,{van:Object.assign({},m.van||{},{[kind]:k}),pw:false,cls:'vprev'})}<div><b>${V.name}</b><div class="muted small">Lv ${vanLv(k)} · +${vanPctOf(k)}% base ${STATN[V.stat]} · ${free} of ${VOWN()[k]} free</div><div style="margin:4px 0">${vanUpBtn(k)}</div>
+      ${cur===k?`<button class="btn sm" onclick="setVan(${uid},'${kind}',null)">Remove</button>`:`<button class="btn sm gold" ${free>0?'':'disabled'} onclick="setVan(${uid},'${kind}','${k}')">${free>0?'Equip':'All in use'}</button>`}</div></div>`}).join('');
+  const xmas=xs.map(c=>{const X=XCOS[c.k],w=xcWearer(c.id),mine=curX===c.id;
+     return `<div class="card vitem xcitem">${mcard(m,{van:Object.assign({},m.van||{},{[kind]:'x_'+c.k}),pw:false,cls:'vprev'})}<div><b>${X.i} ${X.name}</b><div class="small plus">Lv ${c.lv} · ${xcStatTxt(c)}</div>
+      <div class="muted small">${mine?'Worn by this echo':w?`Worn by ${esc(monName(w))}: equipping moves it here`:'Free'}</div><div style="margin:4px 0">${xcUpBtn(c)}</div>
+      ${mine?`<button class="btn sm" onclick="xcRemove(${uid},'${kind}')">Remove</button>`:`<button class="btn sm gold" onclick="xcEquip(${uid},${c.id})">Equip</button>`}</div></div>`}).join('');
+  const none=kind==='hat'?'No hats yet. The Christmas Troll drops the Santa Hat and the Reindeer Antlers, on the Tower of Pain and on the Way.':`You don't own any ${VKIND[kind]} yet. Buy them with Glory in the Coliseum's Glory Store.`;
+  return `<h3>${VKIND[kind]} for ${esc(monName(m))}</h3>
+   ${norm||xmas?`<div class="vshop">${norm}</div>${xmas?`<h4 style="margin:12px 0 6px">🎄 Christmas <span class="muted small">🎗️ ${fmt(xcTin())} Tinsel</span></h4><p class="muted small">Each copy has its own two stats and its own level, raised with Tinsel from the Tower of Pain.</p><div class="vshop">${xmas}</div>`:''}`:`<p class="muted">${none}</p>`}
+   <div class="row" style="justify-content:flex-end;margin-top:12px">${kind==='hat'?'':`<button class="btn" onclick="closeModal();openGlory()">🏅 Glory Store</button>`}<button class="btn gold" onclick="closeModal()">Done</button></div>`})};
+
+/* ---- drops: the Tower's troll pays a real cosmetic now, and old owed ones are paid on opening ---- */
+{const base=twBossDown;twBossDown=function(W,m,q){const r=base.apply(this,arguments);if(!W.sim&&W.R.mode!=='way'&&(TWS().cosOwed||0)>0){const L=[];xcosClaim(L);L.forEach(t=>twNote(W,'🎁 '+t,'#ff8a8a'));persist()}return r}}
+{const base=openProfile;openProfile=function(id){const r=base.apply(this,arguments);if(S&&S.tower&&(S.tower.cosOwed||0)>0){const L=[];xcosClaim(L);persist();setTimeout(()=>toast(`🎄 The Christmas Troll's gift arrived: ${L.join(', ')}`),1200)}return r}}
+
+{const st=document.createElement('style');st.textContent=`
+html body .mcard.hasvh,html body .u.hasvh{overflow:visible}
+html body .vh{position:absolute;left:50%;top:0;width:62%;z-index:6;pointer-events:none;transform:translate(-50%,-56%) rotate(-8deg);filter:drop-shadow(0 2px 2px #000a)}
+html body .vh svg{display:block;width:100%;height:auto}
+html body .vh-x_antlers{width:84%;transform:translate(-50%,-62%)}
+html body .u .vh{width:46%}html body .u .vh-x_antlers{width:66%}
+html body .vf-x_frame i{transform:none;border-radius:50%;width:9px;height:9px;background:radial-gradient(circle at 35% 30%,#ffb0b0,#d4283a 55%,#7a0a14);box-shadow:0 0 5px #d4283a,0 1px 2px #000}
+html body .vf-x_frame b{width:22px;height:10px;border-radius:0;background:none;box-shadow:none}
+html body .vf-x_frame b::before,html body .vf-x_frame b::after{content:"";position:absolute;top:0;width:11px;height:8px;background:linear-gradient(135deg,#3fbf6a,#0e5a2c);border-radius:0 80% 0 80%}
+html body .vf-x_frame b::before{left:0}html body .vf-x_frame b::after{right:0;transform:scaleX(-1)}
+html body .vp-fall i{bottom:auto;top:-6%;background:radial-gradient(circle,#fff 0,#fff 45%,transparent 72%);box-shadow:0 0 4px #cfe6ff;animation:vpFall 3.6s linear infinite}
+@keyframes vpFall{0%{transform:translate(0,0);opacity:0}12%{opacity:1}85%{opacity:.95}100%{transform:translate(-10px,1100%);opacity:0}}
+html body .xcitem{border-color:#d4283a66}`;document.body.appendChild(st)}
+/* ---- 99b_way_climb.js ---- */
+/* ============ The Way as a climb (2026-12-04, the user's design) ============
+   The Way plays like the Christmas Tower of Pain: the same real-time arena and build (skills, modifiers, charms, coal
+   upgrades, stars), but ten STEPS up through moving cloud to the Font instead of floors, and nobody chooses the way up.
+   · Zach walks it. He is the player himself fighting beside his echoes (hence the Font element, and a Stomp that turns the
+     fallen to his side). The first walks are Zach alone; once the story is finished, one other echo of your choice can walk
+     beside him (R.comp, the companion in 95_tower_core.js).
+   · Every step holds one encounter (R.enc): someone who died because of you, oldest age first, unsettled ones only;
+     nameless dead of each age fill the rest. It shows once Zach reaches the step's level (wayStepLv).
+       kill: the person, as a boss. Beating them settles them for good (S.waySettled) and plays their farewell.
+       res:  those who died because of your choices. The arena pauses for their scene and one choice (heal fully or two gifts).
+       nameless: a stranger, as a smaller boss.
+     After each encounter Zach takes the next step on his own.
+   · At the top: on the walks before the first arrival, a choice: go on to the Font, or approach something moving in the
+     distance: the Christmas Troll. Later walks offer him 1 time in 4, as on the Tower. His first defeat always drops a
+     Christmas cosmetic (99a_xmas_cosmetics.js), later ones 50%. Falling to him isn't the end: Zach crawls to the Font.
+   · No cooldown and no daily limit. The Font pays its big prize on the first arrival, a smaller one after. S.wayWins still
+     opens Act V's last chapter. Dying ends the walk; whoever you settled stays settled.
+   State: S.wayc {walks,wins,trollWins,run,last}. The run is a Tower run (R) with mode 'way', saved in S.wayc.run. */
+const WAYC=()=>S.wayc||(S.wayc={walks:0,wins:0,trollWins:0,run:null,last:null});
+const WAYC_N=10;
+const wayStepLv=f=>twMobLv(f)+3;
+const WAYMULT={kill:{hp:12,atk:2.6},nameless:{hp:7,atk:2.1},last:{hp:20,atk:3},troll:{hp:38,atk:3.8}};
+Object.assign(TWMOB,{
+ wshade:{n:'Lingering Shade',e:'👤',hp:1,atk:1,spd:58,r:16},wwisp:{n:'Grave Candle',e:'🕯️',hp:.7,atk:1.2,spd:80,r:14,ranged:1},
+ wmask:{n:'Hollow Mask',e:'🎭',hp:.9,atk:1.15,spd:66,r:15},wbones:{n:'Old Bones',e:'💀',hp:1.5,atk:.95,spd:44,r:17},
+ wmoth:{n:'Ash Moth',e:'🦋',hp:.6,atk:1,spd:118,r:13},wcrow:{n:'Cloud Crow',e:'🦅',hp:.75,atk:1.05,spd:105,r:15},
+ whound:{n:'Grief Hound',e:'🐕',hp:1.1,atk:1.1,spd:92,r:17},wghost:{n:'Unquiet Ghost',e:'👻',hp:.8,atk:1.25,spd:56,r:15,ranged:1}});
+/* one road per age (kept out of TWTH so the Tower never rolls them) */
+const WAYTH={
+ 1:{n:'The Grass Road',i:'🌾',mobs:['whound','wcrow','wshade','wmoth'],tint:'#9fb4d8',fog:[150,162,186]},
+ 2:{n:'The Trench Road',i:'🪖',mobs:['wbones','wshade','wghost','wcrow'],tint:'#9aa4bc',fog:[142,150,170]},
+ 3:{n:'The Summit Road',i:'⛰️',mobs:['wmask','wwisp','wmoth','wshade'],tint:'#b4b8d8',fog:[156,160,190]},
+ 4:{n:'The Broken Road',i:'🏗️',mobs:['wbones','wmask','whound','wghost'],tint:'#a49cbc',fog:[146,142,170]},
+ 5:{n:'The Star Road',i:'✨',mobs:['wwisp','wghost','wmoth','wmask'],tint:'#a8b8e8',fog:[150,160,196]}};
+const WAYRN=[['Weeping','Hollow','Grieving','Restless','Pale','Silent','Forgotten','Bitter','Lost','Cold'],['Mourner','Echo','Revenant','Shade','Wanderer','Lament','Pilgrim','Remnant','Whisper','Ghost']];
+const isWay=W=>!!(W&&W.R&&W.R.mode==='way');
+const wayStoryDone=()=>{try{const a=STORY[STORY.length-1],c=a.chapters[a.chapters.length-1];return chDone(a,c)}catch(e){return false}};
+
+/* the ten encounters: the unsettled dead first, oldest age first, then strangers of each age */
+function wayPlan10(){const open=wayDead().filter(e=>!WSET()[wayKey(e)]).slice(0,WAYC_N);
+  for(let j=0;open.length<WAYC_N;j++){const [age,n]=WAY_NAMELESS[j%WAY_NAMELESS.length];open.push({t:'nameless',k:n,age})}
+  return open.sort((a,b)=>a.age-b.age)}
+function wayNewRun(comp){const z=S.mons.find(m=>m.fam==='zach');const R=twNewRun({uid:z?z.uid:0,fam:'zach',el:'font'});
+  Object.assign(R,{mode:'way',boss:null,mini:null,bossDone:{5:1,10:1},enc:wayPlan10(),encDone:{},phase:'climb',troll:!WAYC().wins||Math.random()<.25?1:0});
+  R.maps={};for(let f=1;f<=WAYC_N;f++)R.maps[f]={th:'w'+R.enc[f-1].age,mods:[]};
+  if(comp)R.comp={uid:comp.uid,fk:comp.fam,el:comp.el,hpf:1};return R}
+const wayEnc=R=>R.enc[R.floor-1];
+function wayEncName(e){return e?wayEN(e):''}
+
+/* ---- the engine, in Way mode ---- */
+{const base=twSetFloor;twSetFloor=function(W){base(W);if(!isWay(W))return;const a=+(W.spec.th||'w1').slice(1)||1;W.th=WAYTH[a]||WAYTH[1];W.uniqAt=null}}
+{const base=twFloorSub;twFloorSub=function(R,f){if(R.mode!=='way')return base(R,f);const e=R.enc[f-1],th=WAYTH[e.age]||WAYTH[1];
+  return `${th.n} · ${e.t==='res'?'someone is waiting to be heard':e.t==='kill'?wayEncName(e)+' is waiting':'a stranger lingers'} at Lv ${wayStepLv(f)}`}}
+{const base=twSpawn;twSpawn=function(W,o){const m=base.apply(this,arguments);if(isWay(W)&&m.rar===2&&!m.boss)m.name=`${pick(WAYRN[0])} ${pick(WAYRN[1])}`;return m}}
+/* no Tinsel or Tower glyphs on the Way, except from the Christmas Troll */
+{const base=twDrop;twDrop=function(W,m,k,v){if(isWay(W)&&(k==='tinsel'||k==='glyph')&&W.R.phase!=='troll')return;return base.apply(this,arguments)}}
+/* the Way levels 30% faster than the Tower, so a walk takes about 10–11 minutes (sims, 2026-12-04) */
+{const base=twXp;twXp=function(W,x){return base(W,isWay(W)?x*1.3:x)}}
+{const base=twStep;twStep=function(W,dt){if(W.pause)return;base(W,dt);if(isWay(W)&&!W.over)wayTick(W)}}
+function wayTick(W){const R=W.R,f=R.floor;
+  if(R.phase!=='climb'&&R.phase!=='fight'&&R.phase!=='troll'){W.spawnT=1;W.mobs.length=0}
+  if(W.stepAt&&W.t>=W.stepAt){W.stepAt=0;wayAfterEnc(W);return}
+  if(R.phase==='climb'&&!W.boss&&!R.encDone[f]&&R.lv>=wayStepLv(f))wayEncStart(W);
+  else if(R.phase==='troll'&&!W.boss&&!W.stepAt)wayTrollGo(W);
+  else if(R.phase==='choice'&&!W.sim&&!W.choiceUp)setTimeout(()=>wayChoiceShow(W),0)}
+function wayBossSpec(R,f,e){const bm=TWC.boss[f]||TWC.boss[10],mul=f===WAYC_N?WAYMULT.last:e.t==='kill'?WAYMULT.kill:WAYMULT.nameless,k='wp'+f;
+  if(e.t==='kill'){const [fk,el]=e.k.split('|');const p=porFile(fk,el);if(p)TWPOR[k]=p.f}
+  return {k,n:wayEncName(e),e:e.t==='kill'?'🗡️':'👤',hp:mul.hp/bm.hp,atk:mul.atk/bm.atk,spd:40}}
+function wayEncStart(W){const R=W.R,f=R.floor,e=wayEnc(R);W.mobs.length=0;W.shots.length=0;W.eshots.length=0;
+  if(e.t==='res'){R.phase='res';if(W.sim){R.encDone[f]=1;W.hp=W.st.hp;W.stepAt=W.t+.1;return}
+    W.banner={t:2.4,txt:wayEncName(e),sub:'They don’t want a fight. They want to be heard.'};W.pause=true;twSave();setTimeout(()=>wayResScene(W,f),900);return}
+  R.phase='fight';const sp=wayBossSpec(R,f,e);if(!W.sim)twBossImg(sp.k);W.boss=twSpawn(W,{boss:sp,d:260});twEv(W,'boss');
+  if(!W.sim){W.banner={t:2.6,txt:sp.n,sub:e.t==='kill'?'They’ve been waiting for you':'A stranger blocks the Way'};twNote(W,e.t==='kill'?`🗡️ ${sp.n} steps out of the cloud`:`👤 ${sp.n}`,'#ff9a9a')}}
+function wayTrollGo(W){const R=W.R,bm=TWC.boss[10];W.mobs.length=0;W.boss=twSpawn(W,{boss:{k:'troll',n:TWBOSS.troll.n,e:TWBOSS.troll.e,hp:WAYMULT.troll.hp/bm.hp,atk:WAYMULT.troll.atk/bm.atk,spd:40},d:270});
+  twEv(W,'boss');if(!W.sim){twBossImg('troll');W.banner={t:2.8,txt:TWBOSS.troll.n,sub:'He doesn’t belong on the Way. He doesn’t care.'}}}
+/* an encounter boss falls */
+{const base=twBossDown;twBossDown=function(W,m,q){if(!isWay(W))return base.apply(this,arguments);const R=W.R,f=R.floor,troll=R.phase==='troll',e=wayEnc(R);W.boss=null;
+  for(let i=0;i<8;i++)twDrop(W,m,'gold',Math.round(12*f*f*10*q));
+  twDrop(W,m,'gem',Math.round((troll?40:f===WAYC_N?25:e.t==='kill'?12:6)*q));for(let i=0;i<(troll?6:3);i++)twDrop(W,m,'stone',1);
+  for(let i=0;i<(troll?4:3);i++)twDrop(W,m,'gift',1);twDrop(W,m,'charm',twMkCharm(W,troll||f===WAYC_N?4:3));
+  twXp(W,twXpKill(f)*20);twDrop(W,m,'coal',twCoalAt(f)*30*q*W.st.coal);
+  if(troll){const C=WAYC(),tin=Math.round(rint(20,40)*q);for(let i=0;i<tin;i++)twDrop(W,m,'tinsel',1);for(let j=twChance(W,2*q);j>0;j--)twDrop(W,m,'glyph',twGlyphKey());
+    if(!C.trollWins||Math.random()<.5){R.haul.cos=(R.haul.cos||0)+1;if(!W.sim){const L=[];xcosGive(null,L);R.haul.cosN=(R.haul.cosN||[]).concat(L);twNote(W,'🎁 '+L[0],'#ff8a8a')}}
+    if(!W.sim)C.trollWins=(C.trollWins||0)+1;R.trollWon=1;R.phase='trolldone';
+    if(!W.sim){W.banner={t:3,txt:'The Christmas Troll falls',sub:'Something he dropped glitters in the snow'};W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.9,col:'#ffd54a',r0:20,r1:220})}
+    W.stepAt=W.t+2.4;return}
+  R.encDone[f]=1;R.phase='after';
+  if(e.t==='kill'&&!W.sim){if(!WSET()[e.k]){WSET()[e.k]=Date.now();twDrop(W,m,'gem',40)}twNote(W,`🕊️ ${wayEncName(e)} is settled`,'#bfe6ff')}
+  if(!W.sim){W.banner={t:2.4,txt:e.t==='kill'?`${wayEncName(e)} is settled`:'The stranger fades',sub:'The way ahead clears a little'};W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.9,col:'#dfe6ff',r0:20,r1:200})}
+  W.stepAt=W.t+(W.sim?.1:2)}}
+/* after an encounter: a farewell scene for the settled, then the next step (or the top) */
+function wayAfterEnc(W){const R=W.R,f=R.floor,e=wayEnc(R);
+  if(R.phase==='trolldone'){wayGoFont(W);return}
+  if(R.phase==='after'&&e.t==='kill'&&!W.sim){W.pause=true;R.phase='farewell';twSave();
+    const k=e.k,n=kname(k);playScene([[k,WAY_BYE[k]||"You again. Fine. It’s finished now, for both of us."],[N,`${n} steps back into the cloud and doesn’t come out. Whatever was lingering is gone.`]],
+      {bg:(STORY[Math.max(1,HOME[k]||1)]||{}).bg,title:'Settled',done:()=>{if(TW!==W)return;W.pause=false;wayStepUp(W)}});return}
+  wayStepUp(W)}
+function wayStepUp(W){const R=W.R;if(W.over)return;
+  if(R.floor>=WAYC_N){if(R.troll&&!R.trollWon){R.phase='choice';W.mobs.length=0;if(!W.sim)wayChoiceShow(W)}else wayGoFont(W);return}
+  R.phase='climb';W.stepAt=0;twFloor(W,1);W.hp=Math.min(W.st.hp,W.hp+W.st.hp*.25);
+  if(W.comp){const C=W.comp;if(C.dead){C.dead=false;C.hp=C.st.hp*.5}else C.hp=Math.min(C.st.hp,C.hp+C.st.hp*.25);C.x=W.ex-46;C.y=W.ey+12}
+  if(!W.sim){W.banner={t:3,txt:`Step ${R.floor}`,sub:twFloorSub(R,R.floor)};try{sound('buff')}catch(e){}twSave()}}
+
+/* ---- the scenes over the paused arena ---- */
+function wayResScene(W,f){if(TW!==W||W.over)return;const R=W.R,e=R.enc[f-1],RS=WAY_RES[e.k];if(!RS){R.encDone[f]=1;W.pause=false;wayStepUp(W);return}
+  const choice=WAY_RES_CH[e.k].map(([t,then],c)=>({t:t+(c===0?' · 💚 Zach heals fully':' · 🎁 two gift boxes'),then,do:()=>{if(TW!==W||R.encDone[f])return;R.encDone[f]=1;
+      if(!WSET()['r_'+e.k]){WSET()['r_'+e.k]=Date.now();S.gems+=40;R.haul.gems+=40}
+      if(c===0){W.hp=W.st.hp;if(W.comp&&!W.comp.dead)W.comp.hp=W.comp.st.hp}else{twGift(W);twGift(W)}
+      twNote(W,`🕯️ ${RS.n}: heard`,'#f2c46a');persist()}}));
+  playScene([...wayResLines(e.k),{who:null,t:'They don’t want a fight. They want to be heard.',choice}],
+    {bg:RS.bg,title:'The Way: '+RS.n,done:()=>{if(TW!==W)return;W.pause=false;if(!R.encDone[f])R.encDone[f]=1;R.phase='after';wayStepUp(W)}})}
+/* the top: the Font, or the thing moving in the distance */
+function wayChoiceShow(W){if(TW!==W||W.over||W.R.phase!=='choice')return;const d=twQ('twr');if(!d||d.querySelector('.wayask'))return;W.choiceUp=1;W.pause=true;
+  const box=document.createElement('div');box.className='twres wayask';box.innerHTML=`<div><h3>✦ The Font is close</h3>
+   <p>The cloud thins. Up ahead, the stone arch and the white light under it.</p><p>…And off to the side, half-hidden in the snow, you see something moving in the distance.</p>
+   <div class="col" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><button class="btn gold" onclick="wayChoose(0)">✦ Go on to the Font</button><button class="btn" onclick="wayChoose(1)">👀 Approach it?</button></div></div>`;d.appendChild(box)}
+function wayChoose(t){const W=TW;if(!isWay(W)||W.R.phase!=='choice')return;const b=twQ('twr').querySelector('.wayask');if(b)b.remove();W.choiceUp=0;W.pause=false;
+  if(t){W.R.phase='troll';twSave()}else wayGoFont(W)}
+
+/* ---- the end of a walk ---- */
+function wayGoFont(W,fell){if(W.over&&W.over.why!=='font')return;W.over={why:'font',t:W.t};W.shown=1;const R=W.R;if(W.sim)return;
+  setTimeout(()=>{twClose();const C=WAYC(),lines=[],first=!S.wayWins&&!C.wins;C.run=null;C.walks=(C.walks||0)+1;C.wins=(C.wins||0)+1;S.wayWins=(S.wayWins||0)+1;
+    if(first)givePrize({gems:300,sig:['arcane',3],socket:2,key:'medium',gold:80000},lines);else givePrize({gold:30000,gems:20},lines);
+    if(!S.wayFirst){S.wayFirst=1;givePrize({van:'f_spire'},lines)}
+    const h=R.haul;lines.unshift(`On the way up: 🪙 ${twN(h.gold)} · 💎 ${h.gems}${h.tinsel?` · 🎗️ ${h.tinsel} Tinsel`:''}`);(h.cosN||[]).forEach(t=>lines.push('🎁 '+t));
+    (h.glyphs||[]).forEach(k=>TWG[k]&&lines.push(`✦ ${TWG[k].i} ${TWG[k].name} glyph`));
+    C.last={why:'font',t:Math.round(R.t),lv:R.lv,star:R.star,kills:R.kills,troll:!!R.trollWon,fell:!!fell};persist();
+    const met=R.enc.filter((e,i)=>e.t!=='nameless'&&R.encDone[i+1]).map(e=>e.t==='res'?wayEN(e).replace(/^The /,'the '):wayEN(e)),fin=wayVerseDone();
+    RUNRES={win:true,title:'The Font',lines};
+    playScene([...(fell?[[N,"The troll leaves you face-down in the snow and lumbers off, laughing. You crawl the last of the way."]]:[]),
+      [N,"The cloud opens all at once, the way a held breath does."],
+      [N,"Ahead stands the stone arch, and under it a pearl of white light that hasn’t changed since the first note was struck. Behind you the Way is already closing. It will open again whenever you need it."],
+      [N,met.length?`Somewhere behind you, ${listN(met)} ${met.length>1?'have':'has'} stopped waiting.`:"Nobody you knew was waiting on the Way this time. Only strangers. That’s its own kind of mercy."],
+      [V,fin?"Back again. Good. I like the company.":"You walked it, all of it, and all of them. Come to the Font, {name}. Bring the Fragments."]],
+      {bg:'st_font',title:'The Font',done:()=>openWay()})},900)}
+{const base=twEnd;twEnd=function(W,why){if(!isWay(W))return base.apply(this,arguments);if(W.over)return;const R=W.R;
+  if(why==='dead'&&R.phase==='troll'){wayGoFont(W,1);return}
+  W.over={why,t:W.t};if(W.sim)return;twEv(W,'end');const C=WAYC();C.walks=(C.walks||0)+1;C.run=null;C.last={why,step:R.floor,t:Math.round(R.t),lv:R.lv,star:R.star,kills:R.kills};persist()}}
+{const base=twResult;twResult=function(){const W=TW;if(!isWay(W))return base.apply(this,arguments);if(!W.over||W.over.why==='font')return;const R=W.R,why=W.over.why,h=R.haul;
+  twQ('twSheet').hidden=true;TWV.sheet=null;const box=document.createElement('div');box.className='twres';
+  box.innerHTML=`<div><h3>${why==='dead'?'☁️ The cloud closed over Zach':'🚪 You turned back'}</h3><p>${why==='dead'?`On step ${R.floor}.`:`From step ${R.floor}.`} Whoever you settled stays settled. Walk again whenever you’re ready.</p>
+   <div class="hl"><span>🪜 Step ${R.floor}</span><span>⏱️ ${twClock(R.t*1000)}</span><span>💀 ${R.kills}</span><span>${'★'.repeat(R.star)} Lv ${R.lv}</span></div>
+   <p>You keep: <b>🪙 ${twN(h.gold)}</b> · <b>💎 ${h.gems}</b></p><button class="btn gold" onclick="twClose();openWay()">Back</button></div>`;twQ('twr').appendChild(box)}}
+{const base=twSave;twSave=function(){if(!isWay(TW))return base.apply(this,arguments);if(TW.over)return;const R=TW.R;R.hpf=Math.max(.05,TW.hp/TW.st.hp);
+  if(R.comp&&TW.comp)R.comp.hpf=TW.comp.dead?0:Math.max(.05,TW.comp.hp/TW.comp.st.hp);WAYC().run=R;persist()}}
+/* reopening a walk: whatever was mid-way picks up again */
+{const base=twShow;twShow=function(R){if(R.mode==='way'){if(R.phase==='res'||R.phase==='fight')R.phase='climb';}
+  base.apply(this,arguments);const d=twQ('twr');d.classList.toggle('wayon',R.mode==='way');if(R.mode!=='way')return;
+  if(!twQ('twComp')){const c=document.createElement('div');c.id='twComp';c.className='twcomp';d.querySelector('.twtop').appendChild(c)}
+  if(R.phase==='after'||R.phase==='farewell'){R.phase='after';TW.stepAt=TW.t+.3}
+  else if(R.phase==='trolldone')TW.stepAt=TW.t+.3;
+  TW.banner={t:3,txt:`Step ${R.floor}`,sub:twFloorSub(R,R.floor)}}}
+{const base=twHud;twHud=function(){base();const W=TW;if(!isWay(W))return;const R=W.R,f=R.floor,e=wayEnc(R);
+  twSet('twF',`Step ${f}/${WAYC_N}`);
+  twSet('twMob',R.phase==='troll'?'something in the snow':R.encDone[f]?'the way clears':R.lv>=wayStepLv(f)?'they’re here':`${e.t==='res'?'🕯️':e.t==='kill'?'🗡️':'👤'} at Lv ${wayStepLv(f)}`);
+  twQ('twBossF').hidden=true;
+  twSet('twModL',`${W.th.i} ${twEsc(W.th.n)} · ${R.phase==='troll'||R.phase==='trolldone'?'<b>the Christmas Troll</b>':`next: <b>${twEsc(e.t==='nameless'?'a stranger':wayEncName(e))}</b>`}`,'innerHTML');
+  const c=twQ('twComp');if(c){if(W.comp){const C=W.comp;c.hidden=false;twSet('twComp',`<span>${twEsc(twName({fk:C.fk,el:C.el}))}</span><div class="twbar cp"><i style="width:${C.dead?0:(C.hp/C.st.hp*100).toFixed(1)}%"></i><span>${C.dead?'💤 down until the next step':`${twN(C.hp)} / ${twN(C.st.hp)}`}</span></div>`,'innerHTML')}else c.hidden=true}}}
+{const base=twSheetBody;twSheetBody=function(k){if(k!=='out'||!isWay(TW))return base.apply(this,arguments);const sh=twQ('twSheet');
+  sh.innerHTML=`<h4>🚪 Leave the Way</h4><p>Close the Way and the walk waits here, paused, until you come back.</p><button class="btn gold" onclick="twClose()">Close · keep the walk</button>
+   <p style="margin-top:14px">Or end the walk here. You keep the 🪙 gold and 💎 gems you’ve picked up, and whoever you settled stays settled. You can walk again straight away.</p><button class="btn" onclick="twEndRun()">End the walk</button>`}}
+{const base=musArea;musArea=function(b){const d=document.getElementById('twr');if(isWay(TW)&&d&&!d.hidden)return TW.boss?'boss':'way';return base.apply(this,arguments)}}
+
+/* ---- the Way's window ---- */
+function wayPickComp(uid){ui.wayComp=ui.wayComp===uid?null:uid;drawModal()}
+function wayBegin(){const C=WAYC();if(C.run)return twShow(C.run);if(TW)return;let comp=null;
+  if(wayStoryDone()&&ui.wayComp){comp=getMon(ui.wayComp);if(comp&&comp.fam==='zach')comp=null}
+  closeAll();C.run=wayNewRun(comp);persist();twShow(C.run)}
+function wayEnd(btn){if(btn&&!btn.dataset.armed){btn.dataset.armed=1;btn.textContent='Tap again to end this walk';return}const C=WAYC();if(!C.run)return;
+  C.run=null;C.walks=(C.walks||0)+1;C.last={why:'quit'};persist();drawModal()}
+wayStart=wayBegin;
+wayView=function(){const C=WAYC(),r=C.run,res=resHTML();
+  const head=`<div class="phead way"><span class="pmini way"></span><div><h3 style="margin:0">The Way</h3><div class="muted small">Ten steps up through the cloud to the Font · walk whenever you like</div></div></div>`;
+  const sky=p=>`<div class="wsky calm" style="--p:${p}"><div class="wfont"></div><div class="wcl c1"></div><div class="wcl c2"></div><div class="wcl c3"></div></div>`;
+  const pips=(L,done)=>`<div class="wpips">${L.map((e,i)=>`<span class="wpip ${done&&done[i+1]?'done':''} ${e.t}" title="${esc(wayEN(e))}">${wayArt(e)}</span>`).join('<i></i>')}<i></i><span class="wpip font" title="The Font">✦</span></div>`;
+  if(r){const done=Object.keys(r.encDone||{}).length;
+    return `${head}${res}${sky(done/WAYC_N)}${pips(r.enc,r.encDone)}<p style="text-align:center">Zach${r.comp?` and <b>${esc(twName({fk:r.comp.fk,el:r.comp.el}))}</b>`:''} ${r.comp?'are':'is'} on <b>step ${r.floor} of ${WAYC_N}</b> · Lv ${r.lv} ${'★'.repeat(r.star)}</p>
+     <div class="row" style="justify-content:flex-end;gap:6px"><button class="btn sm danger" onclick="wayEnd(this)">End walk</button><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" onclick="wayBegin()">Resume the walk</button></div>`}
+  const dead=wayDead(),open=dead.filter(e=>!WSET()[wayKey(e)]),setl=dead.length-open.length,fights=open.filter(e=>e.t==='kill').length,heard=open.length-fights,plan=wayPlan10();
+  const sd=wayStoryDone();let comp='';
+  if(sd){const L=twPickList().filter(m=>m.fam!=='zach'),n=ui.wayCN||24,sel=ui.wayComp&&getMon(ui.wayComp)?ui.wayComp:null;
+    comp=`<h4 style="margin:12px 0 4px">Who walks beside Zach?</h4><p class="muted small">The story is done, so one echo may walk with him. It shares his level, stars, upgrades and charms, and fights with its own skills. Tap again to walk alone.</p>
+     <div class="twpick">${L.slice(0,n).map(m=>`<button class="twpk el-${m.el} ${sel===m.uid?'sel':''}" onclick="wayPickComp(${m.uid})">${art(m.fam,m.el)}<b>${esc(twName({fk:m.fam,el:m.el}))}</b><small>${'★'.repeat(Math.min(6,FAM[m.fam].nat||1))}</small></button>`).join('')}</div>${moreBtn(Math.min(n,L.length),L.length,'wayCN',24)}`}
+  const last=C.last&&C.last.why==='font'?`<p>🏆 Zach reached the Font${C.wins>1?` (${C.wins} times)`:''}.</p>`:C.last&&C.last.why==='dead'?`<p>The cloud closed over Zach on step ${C.last.step}. Whoever you settled stays settled.</p>`:'';
+  const story=C.wins&&!wayVerseDone()?`<div class="row" style="justify-content:center;margin:0 0 8px"><button class="btn gold" onclick="closeAll();setTab('story')">📜 Go to the Font: The First Verse</button></div>`:'';
+  return `${head}${res}${sky(C.last&&C.last.why==='font'?1:0)}${last}${story}
+   <div class="wsum small"><span>⚔️ <b>${fights}</b> to fight</span><span>🕯️ <b>${heard}</b> to hear</span><span>🕊️ <b>${setl}</b> settled</span></div>
+   ${pips(plan)}<p class="muted small" style="text-align:center;margin:2px 0 8px">${(()=>{const k=plan.filter(e=>e.t!=='nameless').length;return k?`Your next walk: ${k} you know${open.length>WAYC_N?`, and ${open.length-WAYC_N} more waiting further back`:''}${k<WAYC_N?'; strangers on the other steps':''}.`:'Nobody you know is waiting on the Way. Only strangers, one on each step.'})()}</p>
+   <ul class="small duelrules"><li><b>Zach walks the Way himself</b>, starting at level 1, and builds as he climbs: coal upgrades, stars, skills and modifiers from gift boxes, and charms, like the Tower of Pain.</li>
+    <li>Each of the ${WAYC_N} steps holds one encounter, which shows once Zach reaches that step's level. <b>Those you killed</b> fight him and are settled for good. <b>Those who died because of your choices</b> want to be heard: a scene and one choice. Then he takes the next step on his own.</li>
+    <li>${sd?'Since the story is finished, one echo may walk beside him.':'Finish the story and one other echo may walk beside him.'}</li>
+    <li>No rest needed between walks. Gold and gems you pick up are yours even if Zach falls. Reaching the Font pays ${S.wayWins||C.wins?'🪙30,000 and 💎20':'💎300, 3 🔷 Arcane Sigils, 2 ⛏️ Socket Chisels, a 🗝️ Medium Key and 🪙80,000 the first time, then 🪙30,000 and 💎20'}.${S.wayFirst?'':` Your first arrival also gives the ✨ ${VAN.f_spire.name}.`}</li></ul>
+   ${comp}
+   <div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" onclick="wayBegin()">${C.walks?'Walk again':'Begin the walk'}</button></div>`};
+{const base=portalsHTML;portalsHTML=function(){const C=WAYC(),h=base(),r=C.run;
+  const ws=r?`Step ${r.floor}/${WAYC_N} · walking`:C.wins?`Reached the Font ×${C.wins}`:'The cloud is open';return h.replace(/(<b>The Way<\/b><small>)[^<]*/,'$1'+ws)}}
+
+/* headless balance runs for the Way: same habits as twSim (spend coal evenly, Auto every 5 s), always fights the troll */
+function waySim(o={}){const R=wayNewRun(o.comp?{uid:0,fam:o.comp.split('|')[0],el:o.comp.split('|')[1]}:null);R.troll=o.troll?1:0;const W=twWorld(R,true),cap=o.max||2400,log=[];let lastF=1,lastT=0;
+  while(!W.over&&W.t<cap){twStep(W,TWC.tick);
+    if(Math.floor(W.t*2)!==Math.floor((W.t-TWC.tick)*2)){
+      for(let g=0;g<40;g++){const ks=['atk','hp','def',...(R.up.spd<R.up.atk/3?['spd']:[])];const k=ks.reduce((a,b)=>twUpCost(R,a)<=twUpCost(R,b)?a:b);if(!twBuy(W,k))break}
+      if(Math.floor(W.t/5)!==Math.floor((W.t-.5)/5))twAuto(W);
+      if(R.phase==='choice'){R.phase=o.troll?'troll':'climb';if(!o.troll)wayGoFont(W)}
+      if(R.floor!==lastF){log.push({s:lastF,t:Math.round(W.t-lastT),lv:R.lv,star:R.star});lastF=R.floor;lastT=W.t}}}
+  return {why:W.over?W.over.why:'timeout',t:Math.round(W.t),step:R.floor,lv:R.lv,star:R.star,troll:!!R.trollWon,log,comp:W.comp?{dead:W.comp.dead}:null}}
+
+{const st=document.createElement('style');st.textContent=`
+#twr.wayon .twfl button{display:none}
+#twr.wayon .twfl .fv{min-width:84px}
+#twr .twcomp{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:11.5px;color:#cfe6ff}
+#twr .twcomp>span{flex:none;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#twr .twcomp .twbar{flex:1;margin:0;height:11px}#twr .twcomp .twbar i{background:linear-gradient(90deg,#2f7fd0,#7fd0ff)}#twr .twcomp .twbar span{line-height:11px}
+#twr .wayask>div{max-width:340px}
+html body .twpk.sel{outline:2px solid #ffd54a;outline-offset:1px;background:#ffd54a22}`;document.body.appendChild(st)}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -12064,7 +12429,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='470b623d32',OFF_N=161;
+const OFF_VER='4e6b67fda8',OFF_N=161;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
