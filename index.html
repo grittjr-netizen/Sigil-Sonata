@@ -11142,6 +11142,437 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #battle .zfx.zsplat svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1.5px #000c)}
 #battle .zfx.zboot svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 3px 6px #000c)}
 </style>`);
+/* ---- 95_tower_core.js ---- */
+/* ============ Christmas Tower of Pain: the engine (2026-12-03; plan: art/CHRISTMAS_TOWER_PLAN.md) ============
+   Phase 1, the feel prototype. One echo climbs a 10-floor blizzard in a real-time idle arena (96_tower_view.js draws it).
+   It enters at its natural ★, awakened, Lv 1, with only its first skill, and fights on its own. Floors are fixed targets that
+   grow ×TWC.hpG each: climbing is exponential growth, farming a floor is linear, and more than TWC.over levels above the
+   floor's monsters every reward halves per extra level. Go up or down a floor whenever you like; dying ends the run.
+   Gold and gems go straight into the save as they're picked up, so a death never takes them back; Tinsel (the Christmas
+   cosmetics' upgrade material, used from Phase 4) banks in S.tower.tinsel. A run that ends starts a 10-minute cooldown.
+   State: S.tower {best,runs,wins,tinsel,cosOwed,cdUntil,run}. run (R) is plain JSON, saved with the game, so closing the app
+   pauses the run and it resumes where it stopped. The world (W: monsters, shots, drops) is rebuilt on resume.
+   twStep is pure simulation: twSim plays whole runs headless for balance (W.sim skips numbers, effects and the save). */
+const TWC={tick:1/30,f1:.5,floors:10,mobLv:12,hp0:900,hpG:8,atk0:14,atkG:8.5,lvG:1.08,xp0:12,xpG:1.13,kpl:14,over:5,
+  coal0:3,coalG:4,upC0:{atk:8,hp:8,def:10,spd:24},upG:1.18,upP:{atk:.1,hp:.1,def:.1,spd:.05},
+  stoneCh:.025,eliteN:14,spawnT:.55,maxMobs:12,regen:.008,heartCh:.03,heartV:.2,cd:10*60e3,reach:240,
+  boss:{5:{hp:14,atk:3},10:{hp:30,atk:3.5}}};
+/* the Tower's own monsters (Phase 3 paints them; emoji stand in until then) */
+const TWMOB=[
+ {k:'elf',n:'Frostbitten Elf',e:'🧝',hp:1,atk:1,spd:64,r:16},
+ {k:'imp',n:'Coal Imp',e:'👿',hp:.7,atk:1.2,spd:88,r:14},
+ {k:'nut',n:'Cracked Nutcracker',e:'💂',hp:1.45,atk:.9,spd:46,r:17},
+ {k:'deer',n:'Feral Reindeer',e:'🦌',hp:1.1,atk:1.1,spd:96,r:18},
+ {k:'wreath',n:'Wreath Crawler',e:'🎄',hp:1.25,atk:.85,spd:52,r:17},
+ {k:'carol',n:'Frozen Caroler',e:'👻',hp:.8,atk:1.25,spd:56,r:15,ranged:1}];
+const TWMINI={krampus:{n:'Coal Krampus',e:'👹'},snowman:{n:'Hollow Snowman',e:'☃️'},ginger:{n:'Gingerbread Ghoul',e:'🍪'}};
+const TWBOSS={undermaw:{n:'The Undermaw',e:'🕳️'},mother:{n:'Mother of Gloom',e:'🕷️'},king:{n:'The Hollow King',e:'💀'},troll:{n:'The Christmas Troll',e:'🧌'}};
+const TWEL={fire:'#ff6a3c',water:'#4fb4ff',nature:'#7be07b',light:'#ffd95a',shadow:'#b98cff',font:'#f2efff'};
+const TWS=()=>S.tower||(S.tower={best:0,runs:0,wins:0,tinsel:0,cosOwed:0,cdUntil:0,run:null});
+let TW=null;   /* the live world while the Tower is open */
+let twOn=null; /* the view's sound hook: twOn(kind) for hit, crit, kill, hurt, lv, star, boss, end (never in sims) */
+const twEv=(W,k)=>{if(!W.sim&&twOn)try{twOn(k,W)}catch(e){}};
+
+const twMobLv=f=>TWC.mobLv*f, twMobHp=f=>TWC.hp0*Math.pow(TWC.hpG,f-1), twMobAtk=f=>TWC.atk0*Math.pow(TWC.atkG,f-1)*(f===1?TWC.f1:1);
+const twXpNeed=lv=>TWC.xp0*Math.pow(TWC.xpG,lv-1), twXpKill=f=>twXpNeed(twMobLv(f))/TWC.kpl;
+const twUpCost=(R,k)=>Math.round(TWC.upC0[k]*Math.pow(TWC.upG,R.up[k]||0)), twStarCost=s=>s+1;
+/* more than TWC.over levels above the floor's monsters, every reward (XP, coal, gold, gems, drops) halves per level */
+function twDim(R){const x=R.lv-twMobLv(R.floor)-TWC.over;return x>0?Math.pow(.5,x):1}
+/* the game's own stats at the run's ★ and level (capped at 60 there), times the Tower's compounding level and upgrades */
+function twStats(R){const g=statsFor(R.fk,R.el,R.star,Math.min(R.lv,60),true),M=Math.pow(TWC.lvG,R.lv-1),u=k=>Math.pow(1+TWC.upP[k],R.up[k]||0);
+  return {hp:g.hp*M*u('hp'),atk:g.atk*M*u('atk'),def:g.def*M*u('def'),spd:Math.min(400,g.spd*u('spd')),cr:Math.min(100,g.cr||15),cd:g.cd||50}}
+function twSkill1(R){const f=FAM[R.fk];let s=null;try{s=buildSkills(f,R.el,true)[0]}catch(e){}return s||{name:'Strike',mult:3.5,scale:'atk',hits:1,target:'enemy'}}
+/* one cast's damage before the crit roll */
+function twCastDmg(W){const s=W.s1,st=W.st;return (s.scale==='hp'?st.hp*.07:s.scale==='def'||s.scale==='atkdef'?st.def:st.atk)*(s.mult||3.5)}
+function twNewRun(m){const f=FAM[m.fam];return {v:1,uid:m.uid,fk:m.fam,el:m.el,nat:Math.min(6,f.nat||1),star:Math.min(6,f.nat||1),lv:1,xp:0,floor:1,best:1,
+  coal:0,stones:0,up:{atk:0,hp:0,def:0,spd:0},hpf:1,t:0,kills:0,
+  mini:pick(Object.keys(TWMINI)),boss:Math.random()<.25?'troll':pick(['undermaw','mother','king']),bossDone:{},haul:{gold:0,gems:0,tinsel:0}}}
+
+function twWorld(R,sim){const W={R,sim:!!sim,mobs:[],shots:[],eshots:[],drops:[],nums:[],fx:[],t:0,spawnT:0,atkT:.4,spawned:0,ex:0,ey:0,face:1,
+  boss:null,banner:{t:2.4,txt:`Floor ${R.floor}`,sub:twFloorSub(R.floor)},squash:0,hurtT:0,over:null};
+  W.s1=twSkill1(R);twRecalc(W);W.hp=W.st.hp*(R.hpf==null?1:R.hpf);twBurst(W,4);return W}
+function twFloorSub(f){return f===5?'A mini-boss waits here':f===10?'The top of the Tower':`Monsters Lv ${twMobLv(f)}`}
+function twRecalc(W){const old=W.st;W.st=twStats(W.R);if(old&&W.hp!=null)W.hp=Math.min(W.st.hp,W.hp/old.hp*W.st.hp)}
+function twBurst(W,n){for(let i=0;i<n;i++)twSpawn(W,{d:250+Math.random()*80})}
+
+function twSpawn(W,o={}){const R=W.R,f=R.floor,a=Math.random()*Math.PI*2,d=o.d||320,B=o.boss;
+  const T=B||pick(TWMOB),elite=!B&&(++W.spawned%TWC.eliteN===0),bm=B?TWC.boss[f]||TWC.boss[10]:null;
+  const hp=twMobHp(f)*(T.hp||1)*(elite?4:1)*(bm?bm.hp:1);
+  const m={T,x:W.ex+Math.cos(a)*d,y:W.ey+Math.sin(a)*d*.85,hp,maxHp:hp,atk:twMobAtk(f)*(T.atk||1)*(elite?2:1)*(bm?bm.atk:1),
+    spd:T.spd||50,r:B?34:T.r,elite,boss:!!B,atkT:.8+Math.random(),hitT:0,ph:Math.random()*6.28,face:1,lunge:0};
+  W.mobs.push(m);return m}
+function twNearest(W,x,y,skip){let b=null,bd=1e9;for(const m of W.mobs){if(skip&&skip.includes(m))continue;const d=Math.hypot(m.x-x,m.y-y);if(d<bd){bd=d;b=m}}return b?{m:b,d:bd}:null}
+
+function twStep(W,dt){if(W.over)return;const R=W.R;W.t+=dt;R.t+=dt;
+  W.spawnT-=dt;if(W.spawnT<=0&&W.mobs.length<(W.boss?6:TWC.maxMobs)){twSpawn(W);W.spawnT=TWC.spawnT*(.6+Math.random()*.8)*(W.boss?2.5:1)}
+  /* the echo holds the middle, stepping toward a far target on a short leash */
+  const tg=twNearest(W,W.ex,W.ey);let gx=0,gy=0;if(tg&&tg.d>170){gx=tg.m.x;gy=tg.m.y}
+  {const L=Math.hypot(gx,gy);if(L>55){gx*=55/L;gy*=55/L}const dx=gx-W.ex,dy=gy-W.ey,d=Math.hypot(dx,dy);if(d>2){const v=Math.min(d,(tg&&tg.d>170?60:30)*dt);W.ex+=dx/d*v;W.ey+=dy/d*v}}
+  if(tg)W.face=tg.m.x<W.ex?-1:1;
+  W.squash=Math.max(0,W.squash-dt);W.hurtT=Math.max(0,W.hurtT-dt);
+  W.atkT-=dt*W.st.spd/100;if(W.atkT<=0&&tg&&tg.d<=TWC.reach){twCast(W);W.atkT=1}
+  /* the echo's shots home in on their targets */
+  for(let i=W.shots.length-1;i>=0;i--){const s=W.shots[i];if(s.delay>0){s.delay-=dt;continue}
+    if(!W.mobs.includes(s.t)){W.shots.splice(i,1);continue}const dx=s.t.x-s.x,dy=s.t.y-s.y,d=Math.hypot(dx,dy),v=s.sp*dt;
+    s.px=s.x;s.py=s.y;if(d<=v+s.t.r*.5){W.shots.splice(i,1);twDamage(W,s.t,s.dmg,s.crit)}else{s.x+=dx/d*v;s.y+=dy/d*v}}
+  /* monsters walk in, then strike (the Caroler sings from a distance) */
+  for(const m of W.mobs){m.ph+=dt;m.hitT=Math.max(0,m.hitT-dt);m.lunge=Math.max(0,m.lunge-dt);
+    const dx=W.ex-m.x,dy=W.ey-m.y,d=Math.hypot(dx,dy)||1,reach=m.T.ranged?150:m.r+24;m.face=dx<0?-1:1;
+    if(d>reach){const v=m.spd*dt*(m.hitT>0?.35:1);m.x+=dx/d*v;m.y+=dy/d*v}
+    else{m.atkT-=dt;if(m.atkT<=0){m.atkT=m.boss?2.2:1.3;m.lunge=.16;
+      if(m.T.ranged)W.eshots.push({x:m.x,y:m.y,vx:dx/d*240,vy:dy/d*240,dmg:m.atk,life:1.6});
+      else{twHurt(W,m.atk,m);if(m.boss&&!W.sim)W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.5,col:'#c9d4e6',r0:10,r1:90})}}}}
+  for(let i=0;i<W.mobs.length;i++)for(let j=i+1;j<W.mobs.length;j++){const a=W.mobs[i],b=W.mobs[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,o=a.r+b.r-d;
+    if(o>0){const k=o/d*.5,wa=a.boss?0:b.boss?1:.5,wb=1-wa;a.x-=dx*k*wa*2;a.y-=dy*k*wa*2;b.x+=dx*k*wb*2;b.y+=dy*k*wb*2}}
+  for(let i=W.eshots.length-1;i>=0;i--){const s=W.eshots[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
+    if(Math.hypot(s.x-W.ex,s.y-W.ey)<22){W.eshots.splice(i,1);twHurt(W,s.dmg,null)}else if(s.life<=0)W.eshots.splice(i,1)}
+  for(let i=W.drops.length-1;i>=0;i--){const p=W.drops[i];p.age+=dt;
+    if(p.age<.45){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.9;p.vy*=.9}
+    else{const dx=W.ex-p.x,dy=W.ey-p.y,d=Math.hypot(dx,dy)||1,v=Math.min(d,(200+p.age*700)*dt);p.x+=dx/d*v;p.y+=dy/d*v;if(d<18){W.drops.splice(i,1);twGet(W,p)}}}
+  if(W.over)return;
+  if(W.winAt&&W.t>=W.winAt){twEnd(W,'win');return}
+  W.hp=Math.min(W.st.hp,W.hp+W.st.hp*TWC.regen*dt);
+  if(!W.sim){for(let i=W.nums.length-1;i>=0;i--)if((W.nums[i].age+=dt)>1)W.nums.splice(i,1);
+    for(let i=W.fx.length-1;i>=0;i--)if((W.fx[i].age+=dt)>W.fx[i].dur)W.fx.splice(i,1);
+    if(W.banner&&(W.banner.t-=dt)<=0)W.banner=null}}
+
+function twCast(W){const s=W.s1,st=W.st,h=Math.max(1,s.hits||1),base=twCastDmg(W);W.squash=.16;
+  if(/all/i.test(s.target||'')){/* an all-enemies first skill: a nova around the echo */
+    const r=170;if(!W.sim)W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.45,col:TWEL[W.R.el]||'#fff',r0:20,r1:r});
+    W.mobs.filter(m=>Math.hypot(m.x-W.ex,m.y-W.ey)<=r+m.r).forEach(m=>{const crit=Math.random()*100<st.cr;twDamage(W,m,base*.75*(.9+Math.random()*.2)*(crit?1+st.cd/100:1),crit)});return}
+  const ts=[];for(let i=0;i<h;i++){const n=twNearest(W,W.ex,W.ey,ts);if(n&&n.d<=TWC.reach)ts.push(n.m)}if(!ts.length)return;
+  for(let i=0;i<h;i++){const crit=Math.random()*100<st.cr;
+    W.shots.push({x:W.ex,y:W.ey-10,px:W.ex,py:W.ey-10,t:ts[i%ts.length],dmg:base/h*(h>1?1.25:1)*(.9+Math.random()*.2)*(crit?1+st.cd/100:1),crit,sp:600,delay:i*.08})}}
+
+function twDamage(W,m,d,crit){if(!W.mobs.includes(m))return;m.hp-=d;m.hitT=.12;
+  if(!W.sim)W.nums.push({x:m.x+(Math.random()-.5)*16,y:m.y-m.r-6,txt:twN(d),age:0,col:crit?'#ffd54a':'#ffffff',big:crit||m.boss});twEv(W,crit?'crit':'hit');
+  if(m.hp<=0)twKill(W,m)}
+function twHurt(W,a,src){const D=W.st.def,mit=D/(D+4*a),d=a*(1-mit)*(.9+Math.random()*.2);W.hp-=d;W.hurtT=.18;twEv(W,'hurt');
+  if(!W.sim)W.nums.push({x:W.ex+(Math.random()-.5)*20,y:W.ey-34,txt:'-'+twN(d),age:0,col:'#ff5a5a'});
+  if(W.hp<=0){W.hp=0;twEnd(W,'dead')}}
+
+function twDrop(W,m,k,v){if(!(v>0))return;if(W.sim){twGet(W,{k,v});return}
+  const a=Math.random()*Math.PI*2,s=60+Math.random()*120;W.drops.push({k,v,x:m.x,y:m.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,age:0})}
+function twKill(W,m){const R=W.R,f=R.floor,dm=twDim(R),e=m.elite?5:1;W.mobs.splice(W.mobs.indexOf(m),1);R.kills++;twEv(W,m.boss?'bossdown':'kill');
+  if(!W.sim)W.fx.push({k:'poof',x:m.x,y:m.y,age:0,dur:.5,col:m.elite?'#ff6a6a':'#cfd6e2',r0:m.r*.6,r1:m.r*1.8});
+  if(m.boss){twBossDown(W,m);return}
+  twXp(W,twXpKill(f)*(m.elite?4:1)*dm);
+  twDrop(W,m,'coal',TWC.coal0*Math.pow(TWC.coalG,f-1)*e*(.8+Math.random()*.4)*dm);
+  twDrop(W,m,'gold',Math.round(12*f*f*e*(.8+Math.random()*.4)*dm));
+  if(Math.random()<.004*(1+f/4)*e*dm)twDrop(W,m,'gem',m.elite&&Math.random()<.3?2:1);
+  if(m.elite||Math.random()<TWC.stoneCh*dm)twDrop(W,m,'stone',1);
+  if(Math.random()<TWC.heartCh)twDrop(W,m,'heart',1);
+  if(Math.random()<.003*e*dm)twDrop(W,m,'tinsel',1)}
+function twBossDown(W,m){const R=W.R,f=R.floor;R.bossDone[f]=1;W.boss=null;const troll=f===10&&R.boss==='troll';
+  for(let i=0;i<10;i++)twDrop(W,m,'gold',Math.round(12*f*f*12));
+  twDrop(W,m,'gem',f===10?40:15);for(let i=0;i<(f===10?6:3);i++)twDrop(W,m,'stone',1);
+  const tin=f===5?rint(3,6):troll?rint(20,40):rint(8,15);for(let i=0;i<tin;i++)twDrop(W,m,'tinsel',1);
+  twXp(W,twXpKill(f)*25);twDrop(W,m,'coal',TWC.coal0*Math.pow(TWC.coalG,f-1)*40);
+  if(troll&&Math.random()<.5){R.haul.cos=(R.haul.cos||0)+1;if(!W.sim)TWS().cosOwed=(TWS().cosOwed||0)+1}
+  if(!W.sim){W.banner={t:3,txt:`${twBossOf(R,f).n} falls`,sub:f===10?'The Tower is yours':'Its treasure scatters'};W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.9,col:'#ffd54a',r0:20,r1:220})}
+  if(f===10)W.winAt=W.t+2.2}
+function twBossOf(R,f){return f===5?TWMINI[R.mini]:TWBOSS[R.boss]}
+function twBossGo(W){const R=W.R,f=R.floor;if(W.over||W.boss||!(f===5||f===10)||R.bossDone[f])return false;const b=twBossOf(R,f);
+  W.boss=twSpawn(W,{boss:{k:f===5?R.mini:R.boss,n:b.n,e:b.e,hp:1,atk:1,spd:40},d:270});
+  twEv(W,'boss');if(!W.sim)W.banner={t:2.6,txt:b.n,sub:f===5?'The floor 5 mini-boss':'The master of the Tower'};return true}
+
+function twXp(W,x){const R=W.R;R.xp+=x;let up=false;while(R.xp>=twXpNeed(R.lv)){R.xp-=twXpNeed(R.lv);R.lv++;up=true}
+  if(up){twRecalc(W);twEv(W,'lv');W.hp=Math.min(W.st.hp,W.hp+W.st.hp*.1);if(!W.sim)W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.7,col:'#7fd0ff',r0:10,r1:70,txt:'LEVEL UP'})}}
+function twGet(W,p){const R=W.R,v=p.v;
+  if(p.k==='coal')R.coal+=v;
+  else if(p.k==='stone'){R.stones+=v;twStars(W)}
+  else if(p.k==='heart')W.hp=Math.min(W.st.hp,W.hp+W.st.hp*TWC.heartV);
+  else{R.haul[p.k==='gem'?'gems':p.k]+=v;if(!W.sim){const T=TWS();if(p.k==='gold')S.gold+=v;else if(p.k==='gem')S.gems+=v;else if(p.k==='tinsel')T.tinsel=(T.tinsel||0)+v}}}
+function twStars(W){const R=W.R;let up=false;while(R.star<6&&R.stones>=twStarCost(R.star)){R.stones-=twStarCost(R.star);R.star++;up=true}
+  if(up){twRecalc(W);twEv(W,'star');if(!W.sim){W.banner={t:2.2,txt:'★'.repeat(R.star),sub:'Evolved'};W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.9,col:'#ffd54a',r0:10,r1:120})}}}
+function twBuy(W,k,max){const R=W.R;let n=0;while(R.coal>=twUpCost(R,k)&&n<(max?500:1)){R.coal-=twUpCost(R,k);R.up[k]=(R.up[k]||0)+1;n++}if(n)twRecalc(W);return n}
+function twFloor(W,d){const R=W.R,nf=R.floor+d;if(W.over||nf<1||nf>TWC.floors)return false;
+  W.drops.forEach(p=>twGet(W,p));W.drops=[];W.mobs=[];W.shots=[];W.eshots=[];W.boss=null;
+  R.floor=nf;R.best=Math.max(R.best,nf);W.spawnT=.6;W.ex=W.ey=0;twBurst(W,4);
+  if(!W.sim)W.banner={t:2.4,txt:`Floor ${nf}`,sub:twFloorSub(nf)};return true}
+function twEnd(W,why){if(W.over)return;W.over={why,t:W.t};const R=W.R;if(W.sim)return;twEv(W,'end');const T=TWS();
+  T.runs=(T.runs||0)+1;if(why==='win')T.wins=(T.wins||0)+1;T.best=Math.max(T.best||0,why==='win'?11:R.best);
+  T.cdUntil=Date.now()+TWC.cd;T.run=null;T.last={why,fk:R.fk,el:R.el,floor:R.floor,best:R.best,t:Math.round(R.t),kills:R.kills,haul:R.haul,lv:R.lv,star:R.star};persist()}
+
+/* rough survival and kill-speed reads for the floor you're on, and for the next one (the HUD and twSim use them) */
+function twRead(W,f){const st=W.st,a=twMobAtk(f),mit=st.def/(st.def+4*a),dps=a*(1-mit)*5/1.3,net=dps-st.hp*TWC.regen;
+  const hits=twMobHp(f)/(twCastDmg(W)*(1+st.cr/100*st.cd/100));return {ttd:net<=0?1e9:st.hp/net,hits}}
+function twN(v){v=Math.max(0,v);const u=[[1e15,'Qa'],[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']];
+  for(const [d,s] of u)if(v>=d){const x=v/d;return String(x>=100?Math.round(x):x>=10?x.toFixed(1):x.toFixed(2)).replace(/\.0+$|(\.\d*?)0+$/,'$1')+s}return String(Math.round(v))}
+
+/* headless balance runs: a simple player who spends coal evenly, climbs when two levels over the floor and not in danger,
+   steps down when hurt, and fights each boss once it can */
+function twSim(fk,el,o={}){const f=FAM[fk];const R=twNewRun({uid:0,fam:fk,el});if(o.boss)R.boss=o.boss;const W=twWorld(R,true),log=[],cap=o.max||1800;let lastF=1,lastT=0;
+  while(!W.over&&W.t<cap){twStep(W,TWC.tick);
+    if(Math.floor(W.t*2)!==Math.floor((W.t-TWC.tick)*2)){
+      for(let g=0;g<40;g++){const ks=['atk','hp','def',...(W.R.up.spd<W.R.up.atk/3?['spd']:[])];const k=ks.reduce((a,b)=>twUpCost(R,a)<=twUpCost(R,b)?a:b);if(!twBuy(W,k))break}
+      const rn=twRead(W,R.floor+1),rc=twRead(W,R.floor);
+      if(W.winAt&&W.t>=W.winAt){twEnd(W,'win');break}
+      if((R.floor===5||R.floor===10)&&!R.bossDone[R.floor]&&!W.boss&&R.lv>=twMobLv(R.floor)+(o.bossLv||3))twBossGo(W);
+      else if(!W.boss&&R.floor<10&&(R.floor!==5||R.bossDone[5]||o.skipMini)&&R.lv>=twMobLv(R.floor)+(o.climb||2)&&rn.ttd>(o.safe||25))twFloor(W,1);
+      else if(W.hp<W.st.hp*.3&&R.floor>1&&!W.boss)twFloor(W,-1);
+      if(R.floor!==lastF){log.push({f:lastF,t:Math.round(W.t-lastT),lv:R.lv,star:R.star});lastF=R.floor;lastT=W.t}}}
+  return {why:W.over?W.over.why:'timeout',t:Math.round(W.t),floor:R.floor,best:R.best,lv:R.lv,star:R.star,kills:R.kills,up:{...R.up},haul:R.haul,log}}
+/* ---- 96_tower_view.js ---- */
+/* ============ Christmas Tower of Pain: the arena, HUD and menus (2026-12-03; engine in 95_tower_core.js) ============
+   A full-screen layer (#twr) over the game: a canvas arena (cracked frozen ground, three layers of gray snow, gusts that
+   white the screen out, fog that closes in as you climb), a HUD on top, and the skill bar and tabs below. Tabs open a sheet
+   over the lower part while the fight keeps going above it. The loop runs only while the Tower is open and the page is
+   visible; the run saves every 15 s and on close, so closing the app pauses it. Battle tab: an Event card at the top. */
+{const st=document.createElement('style');st.id='twcss';st.textContent=`
+#twr{position:fixed;inset:0;z-index:50;background:#121419;color:#e8e6ef;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#twr[hidden]{display:none}
+#twc{position:absolute;inset:0;width:100%;height:100%;display:block}
+#twr .twtop{position:absolute;left:0;right:0;top:0;z-index:2;padding:max(8px,env(safe-area-inset-top,0px)) 10px 14px;background:linear-gradient(180deg,#0a0b0ef2,#0a0b0ecc 70%,transparent)}
+#twr .twr1{display:flex;align-items:center;gap:8px}
+#twr .twx{width:34px;height:34px;flex:none;border-radius:10px;border:1px solid #ffffff24;background:#ffffff10;color:#ddd;font-size:15px;padding:0}
+#twr .twface{width:40px;height:40px;flex:none;border-radius:50%;overflow:hidden;border:2px solid var(--twc,#ccc);background:#222;display:flex;align-items:center;justify-content:center;font-size:24px}
+#twr .twface img{width:100%;height:100%;object-fit:cover}
+#twr .twwho{min-width:0;flex:1;line-height:1.2}
+#twr .twwho b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#twr .twwho span{font-size:12px;color:#b9b4c8;white-space:nowrap}
+#twr .twwho .st{color:#ffd54a;letter-spacing:-1.5px;font-size:10.5px;margin-right:2px}
+#twr .twfl{display:flex;align-items:center;gap:5px;flex:none}
+#twr .twfl button{width:36px;height:36px;border-radius:10px;border:1.5px solid #ffffff2a;background:#1d2029;color:#fff;font-size:14px;padding:0}
+#twr .twfl button:disabled{opacity:.3}
+#twr .twfl button.ok{border-color:#6fdc8c}#twr .twfl button.warn{border-color:#ffb347;color:#ffcf8a}#twr .twfl button.danger{border-color:#ff5a5a;color:#ff9a9a}
+#twr .twfl .fv{text-align:center;line-height:1.1;min-width:60px}
+#twr .twfl .fv b{font-size:15px}#twr .twfl .fv small{display:block;font-size:10.5px;color:#a9a6b6}
+#twr .twbar{position:relative;height:13px;border-radius:7px;background:#000000a0;border:1px solid #ffffff1c;overflow:hidden;margin-top:7px}
+#twr .twbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#b3202f,#ff5a5a)}
+#twr .twbar span{position:absolute;inset:0;font-size:10px;line-height:13px;text-align:center;font-weight:700;text-shadow:0 1px 2px #000}
+#twr .twbar.xp{height:5px;margin-top:3px}#twr .twbar.xp i{background:linear-gradient(90deg,#3a7bd5,#7fd0ff)}
+#twr .twbar.bhp{height:15px;margin-top:4px}#twr .twbar.bhp i{background:linear-gradient(90deg,#5a1a96,#d04aff)}#twr .twbar.bhp span{line-height:15px}
+#twr .twr2{display:flex;gap:10px;margin-top:6px;font-size:12px;align-items:center;white-space:nowrap}
+#twr .twr2 .twkept{margin-left:auto;color:#d9c88c}
+#twr .twr2 .dim{color:#ff9a6a}
+#twr .twboss{margin-top:7px}#twr .twboss b{font-size:12px;color:#ecc3ff}
+#twr .twban{position:absolute;left:0;right:0;top:34%;z-index:2;text-align:center;pointer-events:none;opacity:0;transition:opacity .35s}
+#twr .twban.on{opacity:1}#twr .twban b{display:block;font-size:30px;letter-spacing:.05em;color:#eef3ff;text-shadow:0 2px 12px #000,0 0 24px #9fb6d8aa}
+#twr .twban small{font-size:13px;color:#c8cfdc;text-shadow:0 1px 6px #000}
+#twr .twbot{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:14px 10px max(10px,var(--sab,0px));background:linear-gradient(0deg,#0a0b0ef5,#0a0b0ed0 75%,transparent)}
+#twr .twsk{display:flex;gap:10px;justify-content:center;margin-bottom:8px}
+#twr .twslot{position:relative;width:60px;height:60px;border-radius:14px;border:1.5px solid #ffffff2e;background:#1a1d25;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:9.5px;line-height:1.1;text-align:center;overflow:hidden;color:#ddd;padding:2px}
+#twr .twslot .cdw{position:absolute;inset:0;background:conic-gradient(#000000b0 var(--p,0%),transparent 0);pointer-events:none}
+#twr .twslot em{font-style:normal;font-size:21px;line-height:1.1}
+#twr .twslot.lock{opacity:.38;border-style:dashed}
+#twr .twtabs{display:flex;gap:6px}
+#twr .twtabs button{flex:1;min-width:0;padding:10px 0;border-radius:11px;border:1px solid #ffffff22;background:#1d2029;color:#e8e6ef;font-size:13px;font-weight:600}
+#twr .twtabs button.on{border-color:#ffd54a;color:#ffd54a}
+#twr .twtabs button.bossb{border-color:#d04aff;color:#f0c4ff;animation:twpulse 1.2s ease-in-out infinite}
+@keyframes twpulse{50%{box-shadow:0 0 14px #d04aff99}}
+#twr .twsheet{position:absolute;left:0;right:0;z-index:3;bottom:var(--twbot,130px);max-height:min(48%,420px);overflow:auto;padding:12px 14px 12px;background:#0f1117f2;border-top:1px solid #ffffff22;border-radius:16px 16px 0 0;box-shadow:0 -8px 24px #000a}
+#twr .twsheet h4{margin:0 0 6px;font-size:15px;display:flex;align-items:baseline;gap:8px}
+#twr .twsheet p{margin:6px 0;font-size:12.5px;color:#c9c5d6}
+#twr .twup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid #ffffff12}
+#twr .twup b{font-size:14px}#twr .twup small{display:block;font-size:11px;color:#a9a6b6}
+#twr .twup .btn{min-width:78px}
+#twr .twres{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;background:#05060acc;padding:20px}
+#twr .twres>div{max-width:360px;width:100%;background:#12141b;border:1px solid #ffffff22;border-radius:18px;padding:20px;text-align:center;box-shadow:0 10px 40px #000}
+#twr .twres h3{margin:0 0 6px;font-size:22px}#twr .twres p{margin:6px 0;color:#c9c5d6;font-size:13.5px}
+#twr .twres .hl{display:flex;justify-content:center;gap:14px;margin:12px 0;font-size:15px;flex-wrap:wrap}
+.twcard{background:linear-gradient(135deg,#1b1e27,#0f1116 60%,#1a1220)!important;border-color:#8a9bb5!important}
+.twcard .di{filter:saturate(.7)}
+.twpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.twpk{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:12px;border:1px solid var(--line,#ffffff22);background:#ffffff08;color:inherit;font:inherit;text-align:center;cursor:pointer}
+.twpk img,.twpk .por{width:58px;height:58px;border-radius:10px;object-fit:cover;font-size:36px;display:flex;align-items:center;justify-content:center}
+.twpk b{font-size:11.5px;line-height:1.2}.twpk small{font-size:10.5px;color:#ffd54a}`;
+ document.body.appendChild(st)}
+
+const TWV={c:null,x:null,w:0,h:0,dpr:1,ground:null,snow:[],gust:0,gNext:9,gT:0,img:null,raf:0,last:0,acc:0,hudT:0,saveT:0,sheet:null,cy:null,spr:{},sndT:{}};
+const twEsc=s=>typeof esc==='function'?esc(s):String(s);
+function twName(R){try{return monName({fam:R.fk,el:R.el,aw:true})}catch(e){return FAM[R.fk]?FAM[R.fk].name:'Echo'}}
+function twClock(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+/* ---------- the Battle tab's Event card ---------- */
+function twCardHTML(){const T=TWS(),r=T.run,cd=T.cdUntil>Date.now();
+  const st=r?`Resume · floor ${r.floor}`:cd?`Resting · ${twClock(T.cdUntil-Date.now())}`:T.best>10?`Conquered ×${T.wins||1}`:T.best?`Best: floor ${T.best}`:'New';
+  return `<div class="vh" style="margin-top:4px"><h2>Event</h2><span class="muted small">A dark Christmas</span></div>
+  <button class="card colis twcard" onclick="twOpen()"><span class="di">🎄</span><div style="min-width:0"><h3>Christmas Tower of Pain</h3><p>One echo climbs ten floors through a blinding gray blizzard. It fights on its own; you choose its upgrades and when to climb. ${r?`<b>${twEsc(twName(r))}</b> is waiting on floor ${r.floor}.`:'Dying sends you back to the bottom, but the gold and gems you find are yours to keep.'}</p></div><span class="muted small">${st}</span></button>`}
+{const base=viewBattle;viewBattle=function(){const h=base.apply(this,arguments);if(!S||typeof h!=='string'||h.includes('twcard'))return h;return twCardHTML()+h}}
+
+/* ---------- choosing the echo ---------- */
+function twOpen(){const T=TWS();if(T.run){twShow(T.run);return}
+  if(T.cdUntil>Date.now()){toast(`The Tower is resting. It opens again in ${twClock(T.cdUntil-Date.now())}.`);return}
+  ui.twN=40;openModal(twPickView)}
+function twPickList(){const seen=new Set();return S.mons.filter(m=>m.fam!=='hatchling'&&FAM[m.fam]&&!seen.has(m.fam+'|'+m.el)&&seen.add(m.fam+'|'+m.el))
+  .sort((a,b)=>(FAM[b.fam].nat-FAM[a.fam].nat)||twName({fk:a.fam,el:a.el}).localeCompare(twName({fk:b.fam,el:b.el})))}
+function twPickView(){const L=twPickList(),n=ui.twN||40;
+  return `<h3>🎄 Christmas Tower of Pain</h3><p class="muted small">Choose one echo to climb. It enters at its natural ★, awakened, at level 1, with only its first skill. Gear and glyphs stay behind. Monsters drop coal for upgrades, evolution stones for stars, and gold and gems you keep even if you fall.</p>
+  <div class="twpick">${L.slice(0,n).map(m=>{const f=FAM[m.fam];return `<button class="twpk el-${m.el}" onclick="twStart(${m.uid})">${art(m.fam,m.el)}<b>${twEsc(twName({fk:m.fam,el:m.el}))}</b><small>${'★'.repeat(Math.min(6,f.nat||1))}</small></button>`}).join('')}</div>
+  ${moreBtn(Math.min(n,L.length),L.length,'twN',40)}`}
+function twStart(uid){const m=S.mons.find(x=>x.uid===uid);if(!m)return;closeAll();const T=TWS();if(T.run||T.cdUntil>Date.now())return;
+  T.run=twNewRun(m);persist();twShow(T.run)}
+
+/* ---------- the layer ---------- */
+function twBuild(){if(document.getElementById('twr'))return;const d=document.createElement('div');d.id='twr';d.hidden=true;
+  d.innerHTML=`<canvas id="twc"></canvas>
+  <div class="twtop"><div class="twr1"><button class="twx" onclick="twClose()" title="Close (the run waits)">✕</button><div class="twface" id="twFace"></div>
+    <div class="twwho"><b id="twName"></b><span id="twLv"></span></div>
+    <div class="twfl"><button id="twDn" onclick="twFloorBtn(-1)" title="Down a floor">▼</button><div class="fv"><b id="twF"></b><small id="twMob"></small></div><button id="twUp" onclick="twFloorBtn(1)" title="Up a floor">▲</button></div></div>
+   <div class="twbar"><i id="twHpI"></i><span id="twHpT"></span></div><div class="twbar xp"><i id="twXpI"></i></div>
+   <div class="twr2"><span id="twCoal"></span><span id="twStone"></span><span id="twDim" class="dim"></span><span class="twkept" id="twKept"></span></div>
+   <div class="twboss" id="twBossBar" hidden><b id="twBossN"></b><div class="twbar bhp"><i id="twBossI"></i><span id="twBossT"></span></div></div></div>
+  <div class="twban" id="twBan"><b></b><small></small></div>
+  <div class="twsheet" id="twSheet" hidden></div>
+  <div class="twbot" id="twBot"><div class="twsk" id="twSk"></div>
+   <div class="twtabs"><button id="twTabUp" onclick="twSheet('up')">⬆ Upgrade</button><button id="twTabSk" onclick="twSheet('sk')">✨ Skills</button><button id="twTabBoss" class="bossb" onclick="twBossBtn()" hidden>⚔ Boss</button><button id="twTabOut" onclick="twSheet('out')">🚪 Leave</button></div></div>`;
+  document.body.appendChild(d);TWV.c=d.querySelector('#twc');TWV.x=TWV.c.getContext('2d');
+  window.addEventListener('resize',()=>{if(TW)twResize()});
+  document.addEventListener('visibilitychange',()=>{if(!TW)return;if(document.hidden){twSave();twStop()}else if(!document.getElementById('twr').hidden)twGo()});
+  window.addEventListener('pagehide',()=>{if(TW)twSave()})}
+function twShow(R){twBuild();const d=document.getElementById('twr');TW=twWorld(R);TWV.sheet=null;TWV.cy=null;
+  d.querySelector('#twSheet').hidden=true;d.querySelector('.twres')&&d.querySelector('.twres').remove();
+  d.style.setProperty('--twc',TWEL[R.el]||'#ccc');
+  const face=d.querySelector('#twFace');face.className='twface el-'+R.el;face.innerHTML=art(R.fk,R.el);
+  d.querySelector('#twSk').innerHTML=`<div class="twslot" id="twS1"><em>${ELEM[R.el]&&!/svg/.test(ELEM[R.el].i)?ELEM[R.el].i:'✦'}</em>${twEsc(TW.s1.name||'Skill 1')}<div class="cdw"></div></div><div class="twslot lock"><em>🔒</em>Slot 2</div><div class="twslot lock"><em>🔒</em>Slot 3</div>`;
+  twLoadImg(R);d.hidden=false;document.body.classList.add('twon');twResize();twHud();twGo();try{MUSIC.sync()}catch(e){}}
+function twGo(){twStop();TWV.last=0;TWV.acc=0;TWV.raf=requestAnimationFrame(twLoop)}
+function twStop(){if(TWV.raf)cancelAnimationFrame(TWV.raf);TWV.raf=0}
+function twSave(){if(!TW||TW.over)return;const R=TW.R;R.hpf=Math.max(.05,TW.hp/TW.st.hp);TWS().run=R;persist()}
+function twClose(){if(TW&&!TW.over)twSave();twStop();TW=null;const d=document.getElementById('twr');if(d)d.hidden=true;document.body.classList.remove('twon');
+  try{render()}catch(e){}try{MUSIC.sync()}catch(e){}}
+function twLoop(ts){TWV.raf=requestAnimationFrame(twLoop);if(!TW)return;const dt=TWV.last?Math.min(.25,(ts-TWV.last)/1000):0;TWV.last=ts;
+  TWV.acc+=dt;let n=0;while(TWV.acc>=TWC.tick&&n<8){twStep(TW,TWC.tick);TWV.acc-=TWC.tick;n++}if(n>=8)TWV.acc=0;
+  twDraw(dt);if((TWV.hudT-=dt)<=0){twHud();TWV.hudT=.1}if((TWV.saveT+=dt)>15){TWV.saveT=0;twSave()}
+  if(TW.over&&!TW.shown){TW.shown=1;setTimeout(twResult,TW.over.why==='quit'?0:1100)}}
+
+/* ---------- sounds (throttled: the arena makes a lot of noise) ---------- */
+twOn=(k,W)=>{const now=performance.now(),gap={hit:110,crit:140,kill:130,hurt:200}[k]||0;if(gap&&now-(TWV.sndT[k]||0)<gap)return;TWV.sndT[k]=now;
+  const map={hit:'hit',crit:'crit',kill:'kill',hurt:'glance',lv:'levelup',star:'up5',boss:'cutin',bossdown:'lootLeg',end:W.over&&W.over.why==='win'?'win':W.over&&W.over.why==='dead'?'lose':null};
+  if(map[k])try{sound(map[k])}catch(e){}};
+/* the Tower's music: the Abyss loop for now, the boss loop while a boss stands (Phase 3 brings the user's own tracks) */
+{const base=musArea;musArea=function(b){const d=document.getElementById('twr');if(TW&&d&&!d.hidden)return TW.boss?'boss':'abyss';return base.apply(this,arguments)}}
+
+/* ---------- HUD ---------- */
+const twQ=id=>document.getElementById(id);
+function twSet(id,v,prop='textContent'){const e=twQ(id);if(e&&e[prop]!==v)e[prop]=v}
+function twHud(){const W=TW;if(!W)return;const R=W.R,f=R.floor,T=TWS();
+  twSet('twName',twName(R));twSet('twLv',`<span class="st">${'★'.repeat(R.star)}</span> Lv ${R.lv}`,'innerHTML');
+  twSet('twF',`Floor ${f}`);twSet('twMob',`monsters Lv ${twMobLv(f)}`);
+  twQ('twHpI').style.width=(W.hp/W.st.hp*100).toFixed(1)+'%';twSet('twHpT',`${twN(W.hp)} / ${twN(W.st.hp)}`);
+  twQ('twXpI').style.width=Math.min(100,R.xp/twXpNeed(R.lv)*100).toFixed(1)+'%';
+  twSet('twCoal',`🪨 ${twN(R.coal)}`);twSet('twStone',R.star<6?`🔮 ${R.stones}/${twStarCost(R.star)}`:'');
+  const dm=twDim(R);twSet('twDim',dm<1?(dm<.01?'rewards ≈0 (too strong here)':`rewards ×${+dm.toFixed(2)}`):'');
+  twSet('twKept',`🪙${twN(R.haul.gold)} 💎${R.haul.gems}${R.haul.tinsel?` 🎗️${R.haul.tinsel}`:''}`);
+  const up=twQ('twUp'),dn=twQ('twDn');up.disabled=f>=TWC.floors||!!W.over;dn.disabled=f<=1||!!W.over;
+  if(f<TWC.floors){const r=twRead(W,f+1);up.className=r.ttd<12||r.hits>8?'danger':r.ttd<30||r.hits>4?'warn':'ok';
+    up.title=`Up to floor ${f+1}: monsters Lv ${twMobLv(f+1)}, about ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits each${r.ttd<60?`, they could take you in ~${Math.round(r.ttd)}s`:''}`}else up.className='';
+  const b=W.boss;twQ('twBossBar').hidden=!b;if(b){twSet('twBossN',`${b.T.e} ${b.T.n}`);twQ('twBossI').style.width=(Math.max(0,b.hp)/b.maxHp*100).toFixed(1)+'%';twSet('twBossT',`${twN(Math.max(0,b.hp))} / ${twN(b.maxHp)}`)}
+  const bb=twQ('twTabBoss');bb.hidden=!((f===5||f===10)&&!R.bossDone[f]&&!b&&!W.over);
+  const s1=twQ('twS1');if(s1)s1.querySelector('.cdw').style.setProperty('--p',Math.max(0,Math.min(1,W.atkT))*100+'%');
+  const ban=twQ('twBan');if(W.banner){ban.className='twban on';ban.querySelector('b').textContent=W.banner.txt;ban.querySelector('small').textContent=W.banner.sub||''}else ban.className='twban';
+  ['up','sk','out'].forEach(k=>{const t=twQ('twTab'+k[0].toUpperCase()+k.slice(1));if(t)t.classList.toggle('on',TWV.sheet===k)});
+  if(TWV.sheet==='up')twUpRefresh()}
+
+/* ---------- sheets ---------- */
+const TWUPN={atk:['⚔️','ATK'],hp:['❤️','HP'],def:['🛡️','DEF'],spd:['💨','SPD']};
+function twSheet(k){const sh=twQ('twSheet');if(!TW||TW.over)return;if(TWV.sheet===k){TWV.sheet=null;sh.hidden=true;twHud();return}TWV.sheet=k;sh.hidden=false;
+  twQ('twr').style.setProperty('--twbot',twQ('twBot').offsetHeight+'px');
+  const R=TW.R,s=TW.s1;
+  if(k==='up')sh.innerHTML=`<h4>⬆ Upgrades <span class="muted small" id="twUpCoal"></span></h4>
+    ${['atk','hp','def','spd'].map(u=>`<div class="twup"><div><b>${TWUPN[u][0]} ${TWUPN[u][1]} <span class="muted small" id="twUpR_${u}"></span></b><small id="twUpD_${u}"></small></div><button class="btn sm gold" id="twUpB_${u}" onclick="twBuyBtn('${u}',0)"></button><button class="btn sm" id="twUpM_${u}" onclick="twBuyBtn('${u}',1)">Max</button></div>`).join('')}
+    <p id="twUpStar"></p><p id="twUpNext"></p>`;
+  else if(k==='sk')sh.innerHTML=`<h4>✨ Skills</h4><p><b>${twEsc(s.name)}</b>: ${/all/i.test(s.target||'')?'a burst that hits every monster near the echo':`${Math.max(1,s.hits||1)>1?Math.max(1,s.hits)+' shots at the nearest monsters':'a shot at the nearest monster'}`}, ${s.scale==='hp'?Math.round((s.mult||0)*7)+'% of max HP':Math.round((s.mult||0)*100)+'% '+(s.scale==='def'||s.scale==='atkdef'?'DEF':'ATK')}. It fires on its own, faster with SPD.</p>
+    <p class="muted small">Slots 2 and 3 open in the next build: your echo's own skills and the Tower's wintry skills will drop as gifts, with modifiers like AOE, Chain and Dash.</p>`;
+  else if(k==='out')sh.innerHTML=`<h4>🚪 Leave the Tower</h4><p>Close the Tower and the run waits here, paused, until you come back.</p><button class="btn gold" onclick="twClose()">Close · keep the run</button>
+    <p style="margin-top:14px">Or end the run here. You keep the 🪙 gold, 💎 gems and 🎗️ Tinsel you've picked up, the climb starts over next time, and the Tower rests for 10 minutes.</p><button class="btn" onclick="twEndRun()">End the run</button>`;
+  twHud()}
+function twUpRefresh(){const W=TW,R=W.R;twSet('twUpCoal',`🪨 ${twN(R.coal)} coal`);
+  ['atk','hp','def','spd'].forEach(u=>{const c=twUpCost(R,u),r=R.up[u]||0,p=TWC.upP[u];twSet('twUpR_'+u,`rank ${r}`);
+    twSet('twUpD_'+u,u==='spd'?`+${p*100}% attack speed each · now ${Math.round(W.st.spd)} SPD`:`+${p*100}% each · now ×${twN(Math.pow(1+p,r))} · ${twN(W.st[u])}`);
+    const b=twQ('twUpB_'+u);twSet('twUpB_'+u,`🪨 ${twN(c)}`);b.disabled=R.coal<c;twQ('twUpM_'+u).disabled=R.coal<c});
+  twSet('twUpStar',R.star<6?`🔮 Evolution: ${R.stones}/${twStarCost(R.star)} stones to ${'★'.repeat(R.star+1)}. Stars come on their own when you have the stones.`:`${'★'.repeat(6)} Fully evolved.`);
+  const f=R.floor;if(f<TWC.floors){const r=twRead(W,f+1);twSet('twUpNext',`Next floor (${f+1}): monsters Lv ${twMobLv(f+1)}, about ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits each. ${r.ttd<12?'☠️ Deadly for you right now.':r.ttd<30?'⚠️ Risky.':'✓ You can take it.'}`)}else twSet('twUpNext','The top floor.')}
+function twBuyBtn(k,max){if(!TW||TW.over)return;const n=twBuy(TW,k,max);if(n)try{sound('up4')}catch(e){}twHud()}
+function twFloorBtn(d){if(!TW)return;if(twFloor(TW,d))try{sound(d>0?'buff':'debuff')}catch(e){}twHud()}
+function twBossBtn(){if(TW&&twBossGo(TW))twHud()}
+function twEndRun(){if(TW&&!TW.over)twEnd(TW,'quit')}
+function twResult(){const W=TW;if(!W||!W.over)return;const R=W.R,why=W.over.why,d=twQ('twr');const sh=twQ('twSheet');sh.hidden=true;TWV.sheet=null;
+  const h=R.haul,nm=twEsc(twName(R)),bo=twBossOf(R,10);
+  const title=why==='win'?'🏔️ The Tower is yours':why==='dead'?`❄️ The storm took ${nm}`:'🚪 You left the Tower';
+  const sub=why==='win'?`${nm} threw down ${twEsc(bo.n)} at the top of the Tower.`:why==='dead'?`On floor ${R.floor}. The climb starts over from the bottom.`:`From floor ${R.floor}.`;
+  const box=document.createElement('div');box.className='twres';box.innerHTML=`<div><h3>${title}</h3><p>${sub}</p>
+    <div class="hl"><span>🏔️ Floor ${R.best}</span><span>⏱️ ${twClock(R.t*1000)}</span><span>💀 ${R.kills}</span><span>${'★'.repeat(R.star)} Lv ${R.lv}</span></div>
+    <p>You keep: <b>🪙 ${twN(h.gold)}</b> · <b>💎 ${h.gems}</b>${h.tinsel?` · <b>🎗️ ${h.tinsel} Tinsel</b>`:''}${h.cos?` · <b>🎁 a Christmas cosmetic</b> (it arrives with the cosmetics update)`:''}</p>
+    <p class="muted small">The Tower rests for 10 minutes.</p><button class="btn gold" onclick="twClose()">Back</button></div>`;d.appendChild(box)}
+
+/* ---------- drawing ---------- */
+function twResize(){const c=TWV.c;TWV.dpr=Math.min(2,window.devicePixelRatio||1);TWV.w=c.clientWidth;TWV.h=c.clientHeight;c.width=Math.round(TWV.w*TWV.dpr);c.height=Math.round(TWV.h*TWV.dpr);
+  TWV.ground=twGround(TWV.w,TWV.h);const A=TWV.w*TWV.h;
+  TWV.snow=[[A/1300,.6,1.3,35,60,.34,.55],[A/2300,1.2,2.2,70,110,.5,.85],[A/5200,2,3.4,150,230,.62,1.35]].map(([n,r0,r1,v0,v1,a,w])=>({a,w,p:Array.from({length:Math.round(n)},()=>({x:Math.random()*TWV.w,y:Math.random()*TWV.h,r:r0+Math.random()*(r1-r0),v:v0+Math.random()*(v1-v0),o:Math.random()*6.28}))}))}
+function twGround(w,h){const dpr=TWV.dpr,g=document.createElement('canvas');g.width=Math.max(1,Math.round(w*dpr));g.height=Math.max(1,Math.round(h*dpr));const x=g.getContext('2d');x.scale(dpr,dpr);
+  x.fillStyle='#15171d';x.fillRect(0,0,w,h);let s=1234567;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<80;i++){const px=rnd()*w,py=rnd()*h,r=30+rnd()*130,l=rnd()<.45,gr=x.createRadialGradient(px,py,0,px,py,r);gr.addColorStop(0,l?'rgba(78,84,100,.16)':'rgba(4,5,8,.34)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(px-r,py-r,2*r,2*r)}
+  x.lineCap='round';x.lineJoin='round';for(let i=0;i<26;i++){let px=rnd()*w,py=rnd()*h,a=rnd()*6.28;const pts=[[px,py]];const n=4+(rnd()*8|0);for(let j=0;j<n;j++){a+=(rnd()-.5)*1.3;px+=Math.cos(a)*(10+rnd()*26);py+=Math.sin(a)*(10+rnd()*26);pts.push([px,py])}
+    x.beginPath();pts.forEach(([a,b],j)=>j?x.lineTo(a,b):x.moveTo(a,b));x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=2.2;x.stroke();x.strokeStyle='rgba(125,140,168,.16)';x.lineWidth=.9;x.stroke()}
+  for(let i=0;i<46;i++){const px=rnd()*w,py=rnd()*h,rx=18+rnd()*80;x.fillStyle=`rgba(190,198,214,${.02+rnd()*.035})`;x.beginPath();x.ellipse(px,py,rx,rx*(.22+rnd()*.2),rnd()*.4-.2,0,6.28);x.fill()}
+  return g}
+function twLoadImg(R){TWV.img=null;const p=porFile(R.fk,R.el);if(!p)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  if(!p.own){const hr={fire:-12,water:170,nature:62,light:8,shadow:228}[R.el]||0;try{x.filter=`sepia(.55) hue-rotate(${hr}deg) saturate(1.45) contrast(1.05)`}catch(e){}}
+  x.beginPath();x.arc(64,64,64,0,6.29);x.clip();const s=Math.min(im.width,im.height);x.drawImage(im,(im.width-s)/2,(im.height-s)/2*.6,s,s,0,0,128,128);TWV.img=c};im.src='portraits/'+p.f+'.jpg'}
+/* emoji baked once per size: a cold dark wash for monsters, red for elites, white for the hit flash */
+function twSpr(e,px,v){px=Math.max(8,Math.round(px/3)*3);const k=e+'|'+px+'|'+v;if(TWV.spr[k])return TWV.spr[k];const c=document.createElement('canvas'),S2=Math.ceil(px*1.35*TWV.dpr);c.width=c.height=S2;const x=c.getContext('2d');
+  x.scale(TWV.dpr,TWV.dpr);const s=S2/TWV.dpr;x.font=`${px}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(e,s/2,s/2+px*.07);
+  if(v){x.globalCompositeOperation='source-atop';x.fillStyle=v==='h'?'rgba(255,255,255,.75)':v==='e'?'rgba(150,10,20,.42)':v==='b'?'rgba(40,10,60,.28)':'rgba(16,22,34,.34)';x.fillRect(0,0,s,s)}
+  c.sz=s;return TWV.spr[k]=c}
+function twDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dpr=TWV.dpr;x.setTransform(dpr,0,0,dpr,0,0);
+  const topH=twQ('twr').querySelector('.twtop').offsetHeight-12,botEl=twQ('twBot'),sh=twQ('twSheet'),botTop=h-botEl.offsetHeight-(sh.hidden?0:sh.offsetHeight);
+  const tcy=(topH+botTop)/2;TWV.cy=TWV.cy==null?tcy:TWV.cy+(tcy-TWV.cy)*Math.min(1,dt*6);const sc=Math.max(.5,Math.min(1.35,Math.min(w/430,(botTop-topH+60)/470))),cx=w/2,cy=TWV.cy;
+  const X=v=>cx+v*sc,Y=v=>cy+v*sc,t=W.t;
+  x.drawImage(TWV.ground,0,0,w,h);
+  /* drops lie under everything */
+  for(const p of W.drops){const px=X(p.x),py=Y(p.y);
+    if(p.k==='gold'){x.fillStyle='#e8b93a';x.beginPath();x.arc(px,py,4.2*sc,0,6.29);x.fill();x.fillStyle='#fff4b8';x.beginPath();x.arc(px-1.2*sc,py-1.3*sc,1.5*sc,0,6.29);x.fill()}
+    else if(p.k==='coal'){x.fillStyle='#1b1b1f';x.beginPath();x.arc(px,py,4.6*sc,0,6.29);x.fill();x.fillStyle='#ff7a2a';x.fillRect(px-1*sc,py-1*sc,1.8*sc,1.8*sc)}
+    else{const e={gem:'💎',stone:'🔮',heart:'❤️',tinsel:'🎗️'}[p.k]||'✦',s=twSpr(e,14*sc,'');x.drawImage(s,px-s.sz/2,py-s.sz/2,s.sz,s.sz)}}
+  /* units, back to front */
+  const list=W.mobs.map(m=>({m,y:m.y})).concat([{e:1,y:W.ey}]).sort((a,b)=>a.y-b.y);
+  for(const it of list){if(it.e){twDrawEcho(x,X(W.ex),Y(W.ey),sc,W);continue}const m=it.m;let mx=X(m.x),my=Y(m.y);
+    const dx=W.ex-m.x,dy=W.ey-m.y,d=Math.hypot(dx,dy)||1;if(m.lunge>0){const l=Math.sin(m.lunge/.16*Math.PI)*8*sc;mx+=dx/d*l;my+=dy/d*l}
+    const px=m.r*2.3*sc,bob=Math.sin(m.ph*9)*1.6*sc,sq=m.hitT>0?.86:1;
+    x.fillStyle='rgba(0,0,0,.42)';x.beginPath();x.ellipse(mx,my+m.r*.85*sc,m.r*.95*sc,m.r*.32*sc,0,0,6.29);x.fill();
+    if(m.elite||m.boss){const g=x.createRadialGradient(mx,my,0,mx,my,px*.8);g.addColorStop(0,m.boss?'rgba(170,60,255,.35)':'rgba(255,40,40,.3)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(mx-px,my-px,px*2,px*2)}
+    const s=twSpr(m.T.e,px,m.hitT>0?'h':m.elite?'e':m.boss?'b':'n');x.save();x.translate(mx,my+bob);x.rotate((dx<0?-1:1)*.06*Math.sin(m.ph*4.5));x.scale(1/sq*(m.hitT>0?1.04:1),sq);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz);x.restore();
+    if(!m.boss&&m.hp<m.maxHp){const bw=m.r*1.9*sc,by=my+m.r*1.05*sc;x.fillStyle='rgba(0,0,0,.7)';x.fillRect(mx-bw/2-1,by-1,bw+2,5);x.fillStyle=m.elite?'#ff5a5a':'#e04848';x.fillRect(mx-bw/2,by,bw*Math.max(0,m.hp/m.maxHp),3)}}
+  /* shots */
+  x.save();x.globalCompositeOperation='lighter';const col=TWEL[W.R.el]||'#fff';
+  for(const s of W.shots){if(s.delay>0)continue;const px=X(s.x),py=Y(s.y);x.strokeStyle=col;x.globalAlpha=.55;x.lineWidth=4*sc;x.beginPath();x.moveTo(X(s.px)-(X(s.x)-X(s.px))*2,Y(s.py)-(Y(s.y)-Y(s.py))*2);x.lineTo(px,py);x.stroke();x.globalAlpha=1;
+    const g=x.createRadialGradient(px,py,0,px,py,(s.crit?13:9)*sc);g.addColorStop(0,'#ffffff');g.addColorStop(.35,col);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(px,py,(s.crit?13:9)*sc,0,6.29);x.fill()}
+  x.restore();
+  x.fillStyle='#bfe6ff';x.font=`700 ${16*sc}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';for(const s of W.eshots)x.fillText('♪',X(s.x),Y(s.y));
+  /* effects */
+  for(const f of W.fx){const p=f.age/f.dur,r=(f.r0+(f.r1-f.r0)*(1-Math.pow(1-p,2)))*sc;x.globalAlpha=Math.max(0,1-p);
+    if(f.k==='poof'){x.fillStyle=f.col;x.globalAlpha*=.35;x.beginPath();x.arc(X(f.x),Y(f.y),r,0,6.29);x.fill()}
+    else{x.strokeStyle=f.col;x.lineWidth=3*sc*(1-p)+1;x.beginPath();x.arc(X(f.x),Y(f.y),r,0,6.29);x.stroke();
+      if(f.txt){x.fillStyle=f.col;x.font=`800 ${14*sc}px system-ui,sans-serif`;x.fillText(f.txt,X(f.x),Y(f.y)-40*sc-p*24*sc)}}}
+  x.globalAlpha=1;
+  /* the storm: far and middle snow, then the fog, then the near snow over it */
+  const g0=TWV.gust;TWV.gNext-=dt;if(TWV.gNext<=0&&TWV.gT<=0){TWV.gT=2.6;TWV.gNext=8+Math.random()*9}if(TWV.gT>0){TWV.gT-=dt;TWV.gust=Math.sin(Math.max(0,TWV.gT)/2.6*Math.PI)}else TWV.gust=0;
+  const wind=50+40*Math.sin(t*.23)+TWV.gust*300,f=W.R.floor;
+  const snow=(L,streak)=>{const al=Math.min(.95,L.a*(1+f*.035));x.fillStyle=x.strokeStyle=`rgba(200,205,216,${al})`;x.lineCap='round';
+    for(const p of L.p){const vy=p.v*(1+TWV.gust*.8),vx=wind*L.w+Math.sin(t*1.3+p.o)*12;p.y+=vy*dt;p.x+=vx*dt;if(p.y>h+8){p.y=-8;p.x=Math.random()*w}if(p.x>w+8)p.x-=w+16;else if(p.x<-8)p.x+=w+16;
+    if(streak){const k=.016;x.lineWidth=p.r*1.25;x.beginPath();x.moveTo(p.x-vx*k,p.y-vy*k);x.lineTo(p.x,p.y);x.stroke()}
+    else if(p.r<1.4)x.fillRect(p.x,p.y,p.r*1.6,p.r*1.6);else{x.beginPath();x.arc(p.x,p.y,p.r,0,6.29);x.fill()}}};
+  snow(TWV.snow[0]);
+  const ex=X(W.ex),ey=Y(W.ey),r0=(128-(f-1)*5)*sc,fg=x.createRadialGradient(ex,ey,r0*.3,ex,ey,r0*2.3);fg.addColorStop(0,'rgba(46,49,58,0)');fg.addColorStop(.38,'rgba(48,51,60,.5)');fg.addColorStop(.7,'rgba(46,49,58,.86)');fg.addColorStop(1,'rgba(42,45,53,.97)');
+  x.fillStyle=fg;x.fillRect(0,0,w,h);x.fillStyle=`rgba(96,100,112,${.09+f*.009})`;x.fillRect(0,0,w,h);
+  snow(TWV.snow[1]);snow(TWV.snow[2],1);
+  if(TWV.gust>0){x.fillStyle=`rgba(150,156,170,${.5*TWV.gust})`;x.fillRect(0,0,w,h)}
+  /* numbers ride above the storm so they stay readable */
+  x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+  for(const n of W.nums){const a=n.age,sz=(n.big?19:13)*sc*(a<.12?1+(.12-a)*3:1);x.globalAlpha=Math.max(0,1-a*a);x.font=`800 ${sz}px system-ui,sans-serif`;
+    const ny=Y(n.y)-a*42*sc;x.lineWidth=3.2;x.strokeStyle='rgba(0,0,0,.85)';x.strokeText(n.txt,X(n.x),ny);x.fillStyle=n.col;x.fillText(n.txt,X(n.x),ny)}
+  x.globalAlpha=1}
+function twDrawEcho(x,ex,ey,sc,W){const r=25*sc,t=W.t,bob=Math.sin(t*3.2)*1.5*sc,sq=W.squash>0?Math.sin(W.squash/.16*Math.PI)*.12:0,col=TWEL[W.R.el]||'#ddd';
+  x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(ex,ey+r*.95,r*.9,r*.3,0,0,6.29);x.fill();
+  const g=x.createRadialGradient(ex,ey,r*.6,ex,ey,r*1.7);g.addColorStop(0,col+'55');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(ex,ey,r*1.7,0,6.29);x.fill();
+  x.save();x.translate(ex,ey+bob);x.scale(1+sq,1-sq);
+  if(TWV.img)x.drawImage(TWV.img,-r,-r,r*2,r*2);else{x.fillStyle='#262a35';x.beginPath();x.arc(0,0,r,0,6.29);x.fill();const s=twSpr((FAM[W.R.fk]||{}).emoji||'✦',r*1.3,'');x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz)}
+  x.lineWidth=3*sc;x.strokeStyle=col;x.beginPath();x.arc(0,0,r,0,6.29);x.stroke();
+  if(W.hurtT>0){x.fillStyle=`rgba(255,40,40,${W.hurtT/.18*.45})`;x.beginPath();x.arc(0,0,r,0,6.29);x.fill()}
+  x.restore();
+  const bw=r*1.9,by=ey+r+6*sc;x.fillStyle='rgba(0,0,0,.75)';x.fillRect(ex-bw/2-1,by-1,bw+2,6);x.fillStyle='#4be37a';x.fillRect(ex-bw/2,by,bw*Math.max(0,W.hp/W.st.hp),4)}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -11163,7 +11594,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='b69e8d8c54',OFF_N=160;
+const OFF_VER='6eaf7125c7',OFF_N=160;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
