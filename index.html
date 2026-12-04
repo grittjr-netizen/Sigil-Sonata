@@ -11346,9 +11346,11 @@ function twSim(fk,el,o={}){const f=FAM[fk];const R=twNewRun({uid:0,fam:fk,el});i
 #twr .twr2{display:flex;gap:10px;margin-top:6px;font-size:12px;align-items:center;white-space:nowrap}
 #twr .twr2 .twkept{margin-left:auto;color:#d9c88c}
 #twr .twr2 .dim{color:#ff9a6a}
-#twr .twboss{margin-top:7px}#twr .twboss b{font-size:12px;color:#ecc3ff}
+#twr .twboss{margin-top:7px}#twr .twboss b{font-size:12px;color:#ecc3ff;display:flex;align-items:center}
+#twr .twbimg{width:24px;height:24px;border-radius:50%;object-fit:cover;margin-right:6px;border:1.5px solid #c0303e}
+#twr .twres .twresimg{width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #c0303e;margin:0 auto 10px;display:block;box-shadow:0 0 24px #c0303e66}
 #twr .twban{position:absolute;left:0;right:0;top:34%;z-index:2;text-align:center;pointer-events:none;opacity:0;transition:opacity .35s}
-#twr .twban.on{opacity:1}#twr .twban b{display:block;font-size:30px;letter-spacing:.05em;color:#eef3ff;text-shadow:0 2px 12px #000,0 0 24px #9fb6d8aa}
+#twr .twban.on{opacity:1}#twr .twban b{display:block;padding:0 12px;font-size:clamp(20px,7.4vw,30px);letter-spacing:.05em;color:#eef3ff;text-shadow:0 2px 12px #000,0 0 24px #9fb6d8aa}
 #twr .twban small{font-size:13px;color:#c8cfdc;text-shadow:0 1px 6px #000}
 #twr .twbot{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:14px 10px max(10px,var(--sab,0px));background:linear-gradient(0deg,#0a0b0ef5,#0a0b0ed0 75%,transparent)}
 #twr .twsk{display:flex;gap:10px;justify-content:center;margin-bottom:8px}
@@ -11380,7 +11382,9 @@ function twSim(fk,el,o={}){const f=FAM[fk];const R=twNewRun({uid:0,fam:fk,el});i
 .twpk b{font-size:11.5px;line-height:1.2}.twpk small{font-size:10.5px;color:#ffd54a}`;
  document.body.appendChild(st)}
 
-const TWV={c:null,x:null,w:0,h:0,dpr:1,ground:null,snow:[],gust:0,gNext:9,gT:0,img:null,raf:0,last:0,acc:0,hudT:0,saveT:0,sheet:null,cy:null,spr:{},sndT:{}};
+/* bosses with real art: drawn as a portrait token in the arena and shown on the boss bar (the Troll is the user's own picture) */
+const TWPOR={troll:'tw_troll'};
+const TWV={bimg:{},c:null,x:null,w:0,h:0,dpr:1,ground:null,snow:[],gust:0,gNext:9,gT:0,img:null,raf:0,last:0,acc:0,hudT:0,saveT:0,sheet:null,cy:null,spr:{},sndT:{}};
 const twEsc=s=>typeof esc==='function'?esc(s):String(s);
 function twName(R){try{return monName({fam:R.fk,el:R.el,aw:true})}catch(e){return FAM[R.fk]?FAM[R.fk].name:'Echo'}}
 function twClock(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
@@ -11427,7 +11431,7 @@ function twShow(R){twBuild();const d=document.getElementById('twr');TW=twWorld(R
   d.style.setProperty('--twc',TWEL[R.el]||'#ccc');
   const face=d.querySelector('#twFace');face.className='twface el-'+R.el;face.innerHTML=art(R.fk,R.el);
   d.querySelector('#twSk').innerHTML=`<div class="twslot" id="twS1"><em>${ELEM[R.el]&&!/svg/.test(ELEM[R.el].i)?ELEM[R.el].i:'✦'}</em>${twEsc(TW.s1.name||'Skill 1')}<div class="cdw"></div></div><div class="twslot lock"><em>🔒</em>Slot 2</div><div class="twslot lock"><em>🔒</em>Slot 3</div>`;
-  twLoadImg(R);d.hidden=false;document.body.classList.add('twon');twResize();twHud();twGo();try{MUSIC.sync()}catch(e){}}
+  twLoadImg(R);twBossImg(R.boss);twBossImg(R.mini);d.hidden=false;document.body.classList.add('twon');twResize();twHud();twGo();try{MUSIC.sync()}catch(e){}}
 function twGo(){twStop();TWV.last=0;TWV.acc=0;TWV.raf=requestAnimationFrame(twLoop)}
 function twStop(){if(TWV.raf)cancelAnimationFrame(TWV.raf);TWV.raf=0}
 function twSave(){if(!TW||TW.over)return;const R=TW.R;R.hpf=Math.max(.05,TW.hp/TW.st.hp);TWS().run=R;persist()}
@@ -11459,7 +11463,7 @@ function twHud(){const W=TW;if(!W)return;const R=W.R,f=R.floor,T=TWS();
   const up=twQ('twUp'),dn=twQ('twDn');up.disabled=f>=TWC.floors||!!W.over;dn.disabled=f<=1||!!W.over;
   if(f<TWC.floors){const r=twRead(W,f+1);up.className=r.ttd<12||r.hits>8?'danger':r.ttd<30||r.hits>4?'warn':'ok';
     up.title=`Up to floor ${f+1}: monsters Lv ${twMobLv(f+1)}, about ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits each${r.ttd<60?`, they could take you in ~${Math.round(r.ttd)}s`:''}`}else up.className='';
-  const b=W.boss;twQ('twBossBar').hidden=!b;if(b){twSet('twBossN',`${b.T.e} ${b.T.n}`);twQ('twBossI').style.width=(Math.max(0,b.hp)/b.maxHp*100).toFixed(1)+'%';twSet('twBossT',`${twN(Math.max(0,b.hp))} / ${twN(b.maxHp)}`)}
+  const b=W.boss;twQ('twBossBar').hidden=!b;if(b){twSet('twBossN',TWPOR[b.T.k]?`<img class="twbimg" src="portraits/${TWPOR[b.T.k]}.jpg" alt="">${twEsc(b.T.n)}`:`${b.T.e} ${twEsc(b.T.n)}`,'innerHTML');twQ('twBossI').style.width=(Math.max(0,b.hp)/b.maxHp*100).toFixed(1)+'%';twSet('twBossT',`${twN(Math.max(0,b.hp))} / ${twN(b.maxHp)}`)}
   const bb=twQ('twBossF'),bon=(f===5||f===10)&&!R.bossDone[f]&&!b&&!W.over;if(bb.hidden===bon){bb.hidden=!bon;if(TWV.sheet)twQ('twr').style.setProperty('--twbot',twQ('twBot').offsetHeight+'px')}if(bon)twSet('twBossF',`⚔ Fight ${twBossOf(R,f).n}`);
   const s1=twQ('twS1');if(s1)s1.querySelector('.cdw').style.setProperty('--p',Math.max(0,Math.min(1,W.atkT))*100+'%');
   const ban=twQ('twBan');if(W.banner){ban.className='twban on';ban.querySelector('b').textContent=W.banner.txt;ban.querySelector('small').textContent=W.banner.sub||''}else ban.className='twban';
@@ -11494,7 +11498,8 @@ function twResult(){const W=TW;if(!W||!W.over)return;const R=W.R,why=W.over.why,
   const h=R.haul,nm=twEsc(twName(R)),bo=twBossOf(R,10);
   const title=why==='win'?'🏔️ The Tower is yours':why==='dead'?`❄️ The storm took ${nm}`:'🚪 You left the Tower';
   const sub=why==='win'?`${nm} threw down ${twEsc(bo.n)} at the top of the Tower.`:why==='dead'?`On floor ${R.floor}. The climb starts over from the bottom.`:`From floor ${R.floor}.`;
-  const box=document.createElement('div');box.className='twres';box.innerHTML=`<div><h3>${title}</h3><p>${sub}</p>
+  const pic=why==='win'&&TWPOR[R.boss]?`<img class="twresimg" src="portraits/${TWPOR[R.boss]}.jpg" alt="">`:'';
+  const box=document.createElement('div');box.className='twres';box.innerHTML=`<div>${pic}<h3>${title}</h3><p>${sub}</p>
     <div class="hl"><span>🏔️ Floor ${R.best}</span><span>⏱️ ${twClock(R.t*1000)}</span><span>💀 ${R.kills}</span><span>${'★'.repeat(R.star)} Lv ${R.lv}</span></div>
     <p>You keep: <b>🪙 ${twN(h.gold)}</b> · <b>💎 ${h.gems}</b>${h.tinsel?` · <b>🎗️ ${h.tinsel} Tinsel</b>`:''}${h.cos?` · <b>🎁 a Christmas cosmetic</b> (it arrives with the cosmetics update)`:''}</p>
     <p class="muted small">The Tower rests for 10 minutes.</p><button class="btn gold" onclick="twClose()">Back</button></div>`;d.appendChild(box)}
@@ -11510,6 +11515,8 @@ function twGround(w,h){const dpr=TWV.dpr,g=document.createElement('canvas');g.wi
     x.beginPath();pts.forEach(([a,b],j)=>j?x.lineTo(a,b):x.moveTo(a,b));x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=2.2;x.stroke();x.strokeStyle='rgba(125,140,168,.16)';x.lineWidth=.9;x.stroke()}
   for(let i=0;i<46;i++){const px=rnd()*w,py=rnd()*h,rx=18+rnd()*80;x.fillStyle=`rgba(190,198,214,${.02+rnd()*.035})`;x.beginPath();x.ellipse(px,py,rx,rx*(.22+rnd()*.2),rnd()*.4-.2,0,6.28);x.fill()}
   return g}
+function twBossImg(k){if(!TWPOR[k]||TWV.bimg[k]!==undefined)return;TWV.bimg[k]=null;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');
+  x.beginPath();x.arc(96,96,96,0,6.29);x.clip();x.drawImage(im,0,0,192,192);TWV.bimg[k]=c};im.src='portraits/'+TWPOR[k]+'.jpg'}
 function twLoadImg(R){TWV.img=null;const p=porFile(R.fk,R.el);if(!p)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
   if(!p.own){const hr={fire:-12,water:170,nature:62,light:8,shadow:228}[R.el]||0;try{x.filter=`sepia(.55) hue-rotate(${hr}deg) saturate(1.45) contrast(1.05)`}catch(e){}}
   x.beginPath();x.arc(64,64,64,0,6.29);x.clip();const s=Math.min(im.width,im.height);x.drawImage(im,(im.width-s)/2,(im.height-s)/2*.6,s,s,0,0,128,128);TWV.img=c};im.src='portraits/'+p.f+'.jpg'}
@@ -11529,13 +11536,15 @@ function twDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dp
     else if(p.k==='coal'){x.fillStyle='#1b1b1f';x.beginPath();x.arc(px,py,4.6*sc,0,6.29);x.fill();x.fillStyle='#ff7a2a';x.fillRect(px-1*sc,py-1*sc,1.8*sc,1.8*sc)}
     else{const e={gem:'💎',stone:'🔮',heart:'❤️',tinsel:'🎗️'}[p.k]||'✦',s=twSpr(e,14*sc,'');x.drawImage(s,px-s.sz/2,py-s.sz/2,s.sz,s.sz)}}
   /* units, back to front */
-  const list=W.mobs.map(m=>({m,y:m.y})).concat([{e:1,y:W.ey}]).sort((a,b)=>a.y-b.y);
+  let bpos=null;const list=W.mobs.map(m=>({m,y:m.y})).concat([{e:1,y:W.ey}]).sort((a,b)=>a.y-b.y);
   for(const it of list){if(it.e){twDrawEcho(x,X(W.ex),Y(W.ey),sc,W);continue}const m=it.m;let mx=X(m.x),my=Y(m.y);
     const dx=W.ex-m.x,dy=W.ey-m.y,d=Math.hypot(dx,dy)||1;if(m.lunge>0){const l=Math.sin(m.lunge/.16*Math.PI)*8*sc;mx+=dx/d*l;my+=dy/d*l}
     const px=m.r*2.3*sc,bob=Math.sin(m.ph*9)*1.6*sc,sq=m.hitT>0?.86:1;
     x.fillStyle='rgba(0,0,0,.42)';x.beginPath();x.ellipse(mx,my+m.r*.85*sc,m.r*.95*sc,m.r*.32*sc,0,0,6.29);x.fill();
     if(m.elite||m.boss){const g=x.createRadialGradient(mx,my,0,mx,my,px*.8);g.addColorStop(0,m.boss?'rgba(170,60,255,.35)':'rgba(255,40,40,.3)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(mx-px,my-px,px*2,px*2)}
-    const s=twSpr(m.T.e,px,m.hitT>0?'h':m.elite?'e':m.boss?'b':'n');x.save();x.translate(mx,my+bob);x.rotate((dx<0?-1:1)*.06*Math.sin(m.ph*4.5));x.scale(1/sq*(m.hitT>0?1.04:1),sq);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz);x.restore();
+    const bi=m.boss&&TWV.bimg[m.T.k];if(bi){const rr=m.r*1.4*sc;bpos={mx,my:my+bob*.5,rr,bi,sq};x.save();x.translate(mx,my+bob*.5);x.scale(1/sq,sq);x.drawImage(bi,-rr,-rr,rr*2,rr*2);x.lineWidth=3.5*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,rr,0,6.29);x.stroke();
+      if(m.hitT>0){x.fillStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(0,0,rr,0,6.29);x.fill()}x.restore()}
+    else{const s=twSpr(m.T.e,px,m.hitT>0?'h':m.elite?'e':m.boss?'b':'n');x.save();x.translate(mx,my+bob);x.rotate((dx<0?-1:1)*.06*Math.sin(m.ph*4.5));x.scale(1/sq*(m.hitT>0?1.04:1),sq);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz);x.restore()}
     if(!m.boss&&m.hp<m.maxHp){const bw=m.r*1.9*sc,by=my+m.r*1.05*sc;x.fillStyle='rgba(0,0,0,.7)';x.fillRect(mx-bw/2-1,by-1,bw+2,5);x.fillStyle=m.elite?'#ff5a5a':'#e04848';x.fillRect(mx-bw/2,by,bw*Math.max(0,m.hp/m.maxHp),3)}}
   /* shots */
   x.save();x.globalCompositeOperation='lighter';const col=TWEL[W.R.el]||'#fff';
@@ -11559,6 +11568,7 @@ function twDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dp
   snow(TWV.snow[0]);
   const ex=X(W.ex),ey=Y(W.ey),r0=(128-(f-1)*5)*sc,fg=x.createRadialGradient(ex,ey,r0*.3,ex,ey,r0*2.3);fg.addColorStop(0,'rgba(46,49,58,0)');fg.addColorStop(.38,'rgba(48,51,60,.5)');fg.addColorStop(.7,'rgba(46,49,58,.86)');fg.addColorStop(1,'rgba(42,45,53,.97)');
   x.fillStyle=fg;x.fillRect(0,0,w,h);x.fillStyle=`rgba(96,100,112,${.09+f*.009})`;x.fillRect(0,0,w,h);
+  if(bpos){const {mx,my,rr,bi,sq}=bpos;x.save();x.globalAlpha=.6;x.translate(mx,my);x.scale(1/sq,sq);x.drawImage(bi,-rr,-rr,rr*2,rr*2);x.globalAlpha=.8;x.lineWidth=3*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,rr,0,6.29);x.stroke();x.restore()}
   snow(TWV.snow[1]);snow(TWV.snow[2],1);
   if(TWV.gust>0){x.fillStyle=`rgba(150,156,170,${.5*TWV.gust})`;x.fillRect(0,0,w,h)}
   /* numbers ride above the storm so they stay readable */
@@ -11596,7 +11606,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='3f99a6e3af',OFF_N=160;
+const OFF_VER='2730a19225',OFF_N=161;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;

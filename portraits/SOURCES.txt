@@ -31,3 +31,4 @@ px_skywhale.jpg  <-  https://pixabay.com/illustrations/illuminating-illuminated-
 Character portraits: Gritty RPG Journey portrait library (see that folder's README for sources).
 
 Abyss monsters (ab_*.jpg) and bosses (bs_*.jpg): painted locally with ComfyUI (animagine-xl-4.0) for this game; see art/generate_abyss.py and art/generate_bosses.py.
+The Christmas Troll (tw_troll.jpg): the user's own picture (2026-12-03), cropped from art/tower/troll_yours.jpg.
