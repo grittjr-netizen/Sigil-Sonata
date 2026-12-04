@@ -11466,7 +11466,7 @@ function twHurt(W,a,src){const D=W.st.def,mit=D/(D+4*a),d=a*(1-mit)*twRand(.9,1.
    for whichever of the two is nearer. If it falls it stays down until the next step (the Way revives it). Casting borrows
    the hero's slot in the world for a moment (position, stats, HP, skills), so every skill type works unchanged. */
 const twCompLv=R=>Math.min(TWC.scrollMax,1+Math.floor((R.lv-1)/8));
-const twCompR=(W,C)=>({...W.R,fk:C.fk,el:C.el,uid:C.uid});
+const twCompR=(W,C)=>{const m=typeof getMon==='function'&&C.uid?getMon(C.uid):null;return {...W.R,fk:C.fk,el:C.el,uid:C.uid,isComp:1,star:Math.min(6,Math.max(W.R.star,m&&m.grade||0))}};
 function twCompMk(W){const c=W.R.comp;const C={fk:c.fk,el:c.el,uid:c.uid,x:W.ex-46,y:W.ey+12,cds:[.5,1.3,2.1],face:1,lungeT:0,lungeA:0,squash:0,hurtT:0,empT:0,guardT:0,dead:false};
   twCompRecalc(W,C);C.hp=C.st.hp*(c.hpf==null?1:c.hpf);if(C.hp<=0){C.hp=0;C.dead=true}return C}
 function twCompRecalc(W,C){const old=C.st;C.st=twStats(twCompR(W,C),W.fm);if(old&&C.hp!=null)C.hp=Math.min(C.st.hp,C.hp/old.hp*C.st.hp)}
@@ -12165,7 +12165,7 @@ const xcMul=(o,b)=>({...o,hp:o.hp*(1+b.hp/100),def:o.def*(1+b.def/100),atk:o.atk
   const sf=statsFor;statsFor=function(){const o=sf.apply(this,arguments);return {...o,hp:Math.round(o.hp*(1+b.hp/100)),def:Math.round(o.def*(1+b.def/100)),atk:Math.round(o.atk*(1+b.atk/100)),spd:Math.round(o.spd*(1+b.spd/100))}};
   try{return base.apply(this,arguments)}finally{statsFor=sf}}}
 /* the Tower and the Way: the climbing echo brings its Christmas cosmetics (the plan: "only the new Christmas cosmetics come along") */
-{const base=twStats;twStats=function(R,fm){const o=base.apply(this,arguments);const m=R&&R.uid?getMon(R.uid):null;const b=xcBonus(m);if(!xcAny(b))return o;
+{const base=twStats;twStats=function(R,fm){const o=base.apply(this,arguments);if(R&&R.isComp)return o;/* the companion's cosmetics count through its whole build (99b) */const m=R&&R.uid?getMon(R.uid):null;const b=xcBonus(m);if(!xcAny(b))return o;
   const r=xcMul(o,b);r.spd=Math.max(30,Math.min(400,r.spd));return r}}
 
 /* ---- the look: hats drawn over the card's top edge (class xvh: .vh is the game's view header, 2026-12-04 fix); the frame and the snow use the normal cosmetic layers ---- */
@@ -12255,7 +12255,7 @@ const wayStepLv=f=>twMobLv(f)+3;
 const WAYMULT={kill:{hp:12,atk:2.6},nameless:{hp:7,atk:2.1},last:{hp:20,atk:3},troll:{hp:38,atk:3.8}};
 /* A built Zach out-damages a step's monsters a thousandfold, so fixed boss HP fell in a fraction of a second (2026-12-04, the
    user: "it ends quick"). An encounter's HP is at least WAYSEC seconds of his single-target damage (wayPotDps: every slotted
-   skill's hit, hits, crits, burn, cooldown and SPD; ×1.4 with a companion standing). Sims: fights last ~12–18 s, the troll ~30 s. */
+   skill's hit, hits, crits, burn, cooldown and SPD; the companion's damage is left out so bringing one shortens fights). Sims: fights last ~12–18 s, the troll ~30 s. */
 const WAYSEC={kill:8,nameless:6,last:10,troll:16};
 /* pace (2026-12-04, the user): the story's walk takes no longer than 3 minutes, later walks no longer than 5.
    xp multiplies Way XP; sec is each encounter's length in seconds of Zach's damage (WAYSEC's meaning). */
@@ -12264,7 +12264,7 @@ const wayPace=R=>R.story?WAYPACE.story:WAYPACE.after;
 function wayPotDps(W){const R=W.R;let s=0;R.sk.forEach((id,i)=>{if(!id)return;const D=twSkDef(R,id);if(!D.mult)return;const P=twPacket(W,i,D);
   const hits=D.type==='bolt'?(D.hits||1)+(P.multi?2:0)+W.st.proj:D.type==='rain'?(D.k||6)+(P.multi?3:0):1;
   const per=P.dmg*hits*(P.multi&&D.type!=='bolt'&&D.type!=='rain'?1.15:1)*(1+P.crit/100*P.cdm/100)*(P.burn?1.6:1);
-  const cd=D.cd*(1-W.st.cdr)*(twHas(R,id,'haste')?.75:1)/(W.st.spd/100);s+=per/Math.max(.2,cd)});return s*(W.comp&&!W.comp.dead?1.4:1)}
+  const cd=D.cd*(1-W.st.cdr)*(twHas(R,id,'haste')?.75:1)/(W.st.spd/100);s+=per/Math.max(.2,cd)});return s}   /* a companion's damage is NOT counted: it makes fights shorter (2026-12-04) */
 function wayBossHp(W,sec){const b=W.boss;if(!b)return;const want=wayPotDps(W)*sec;if(want>b.maxHp){b.maxHp=b.hp=want}}
 Object.assign(TWMOB,{
  wshade:{n:'Lingering Shade',e:'👤',hp:1,atk:1,spd:58,r:16},wwisp:{n:'Grave Candle',e:'🕯️',hp:.7,atk:1.2,spd:80,r:14,ranged:1},
@@ -12315,6 +12315,14 @@ function wayEncName(e){return e?wayEN(e):''}
 {const base=twSpawn;twSpawn=function(W,o){const m=base.apply(this,arguments);if(isWay(W)&&m.rar===2&&!m.boss)m.name=`${pick(WAYRN[0])} ${pick(WAYRN[1])}`;return m}}
 /* no Tinsel or Tower glyphs on the Way, except from the Christmas Troll */
 {const base=twDrop;twDrop=function(W,m,k,v){if(isWay(W)&&(k==='tinsel'||k==='glyph')&&W.R.phase!=='troll')return;return base.apply(this,arguments)}}
+/* a companion brings its own build (2026-12-04, the user: "make it matter"): its stars (if above Zach's), and its gear, glyphs,
+   cosmetics and bonds from the main game, as the ratio of its real stats (monStats) to its bare family stats, per stat.
+   And walking with one finds 25% more loot. */
+{const base=twStats;twStats=function(R,fm){const o=base.apply(this,arguments);if(!R||!R.isComp)return o;const m=R.uid?getMon(R.uid):null;if(!m)return o;
+  let g,b;try{g=monStats(m).total;b=statsFor(m.fam,m.el,m.grade,m.level,m.aw)}catch(e){return o}
+  const k=s=>Math.max(1,Math.min(6,(g[s]||1)/Math.max(1,b[s]||1)));return {...o,hp:o.hp*k('hp'),atk:o.atk*k('atk'),def:o.def*k('def'),spd:Math.max(30,Math.min(400,o.spd*Math.min(2,k('spd')))),
+    cr:Math.min(100,Math.max(o.cr,g.cr||0)),cd:Math.max(o.cd,g.cd||0)}}}
+{const base=twGreedAll;twGreedAll=function(W){return base.apply(this,arguments)+(isWay(W)&&W.comp?.25:0)}}
 /* the Way levels faster than the Tower, by its pace (WAYPACE) */
 {const base=twXp;twXp=function(W,x){return base(W,isWay(W)?x*wayPace(W.R).xp:x)}}
 {const base=twStep;twStep=function(W,dt){if(W.pause)return;base(W,dt);if(isWay(W)&&!W.over)wayTick(W)}}
@@ -12394,7 +12402,9 @@ function wayChoose(t){const W=TW;if(!isWay(W)||W.R.phase!=='choice')return;const
 /* ---- the end of a walk ---- */
 function wayGoFont(W,fell){if(W.over&&W.over.why!=='font')return;W.over={why:'font',t:W.t};W.shown=1;const R=W.R;if(W.sim)return;
   setTimeout(()=>{twClose();const C=WAYC(),lines=[],first=!S.wayWins&&!C.wins;C.run=null;C.walks=(C.walks||0)+1;C.wins=(C.wins||0)+1;S.wayWins=(S.wayWins||0)+1;
-    if(first)givePrize({gems:300,sig:['arcane',3],socket:2,key:'medium',gold:80000},lines);else givePrize({gold:30000,gems:20},lines);
+    const cb=R.comp?1.5:1;   /* a companion: +50% on the Font's gold and gems, and the echo itself gains a few levels (three of its current level’s XP) */
+    if(first)givePrize({gems:Math.round(300*cb),sig:['arcane',3],socket:2,key:'medium',gold:Math.round(80000*cb)},lines);else givePrize({gold:Math.round(30000*cb),gems:Math.round(20*cb)},lines);
+    if(R.comp){const m=getMon(R.comp.uid);if(m){const up=gainXp(m,xpNeed(m.level)*3);lines.push(up?`🤝 ${monName(m)} walked with Zach: +${up} level${up>1?'s':''} (now Lv ${m.level}) · Font prize +50%`:`🤝 ${monName(m)} walked with Zach · Font prize +50%`)}}
     if(!S.wayFirst){S.wayFirst=1;givePrize({van:'f_spire'},lines)}
     const h=R.haul;lines.unshift(`On the way up: 🪙 ${twN(h.gold)} · 💎 ${h.gems}${h.tinsel?` · 🎗️ ${h.tinsel} Tinsel`:''}`);(h.cosN||[]).forEach(t=>lines.push('🎁 '+t));
     (h.glyphs||[]).forEach(k=>TWG[k]&&lines.push(`✦ ${TWG[k].i} ${TWG[k].name} glyph`));
@@ -12453,7 +12463,7 @@ wayView=function(){const C=WAYC(),r=C.run,res=resHTML();
   const dead=wayDead(),open=dead.filter(e=>!WSET()[wayKey(e)]),setl=dead.length-open.length,fights=open.filter(e=>e.t==='kill').length,heard=open.length-fights,plan=wayPlan10();
   const sd=wayStoryDone();let comp='';
   if(sd){const L=twPickList().filter(m=>m.fam!=='zach'),n=ui.wayCN||24,sel=ui.wayComp&&getMon(ui.wayComp)?ui.wayComp:null;
-    comp=`<h4 style="margin:12px 0 4px">Who walks beside Zach?</h4><p class="muted small">The story is done, so one echo may walk with him. It shares his level, stars, upgrades and charms, and fights with its own skills. Tap again to walk alone.</p>
+    comp=`<h4 style="margin:12px 0 4px">Who walks beside Zach?</h4><p class="muted small">The story is done, so one echo may walk with him. It brings its own gear, glyphs and stars, shares his level, upgrades and charms, and fights with its own skills. With it: shorter fights, 25% more loot, +50% at the Font, and a few levels for the echo. Tap again to walk alone.</p>
      <div class="twpick">${L.slice(0,n).map(m=>`<button class="twpk el-${m.el} ${sel===m.uid?'sel':''}" onclick="wayPickComp(${m.uid})">${art(m.fam,m.el)}<b>${esc(twName({fk:m.fam,el:m.el}))}</b><small>${'★'.repeat(Math.min(6,FAM[m.fam].nat||1))}</small></button>`).join('')}</div>${moreBtn(Math.min(n,L.length),L.length,'wayCN',24)}`}
   const last=C.last&&C.last.why==='font'?`<p>🏆 Zach reached the Font${C.wins>1?` (${C.wins} times)`:''}.</p>`:C.last&&C.last.why==='dead'?`<p>The cloud closed over Zach on step ${C.last.step}. Whoever you settled stays settled.</p>`:'';
   const story=C.wins&&!wayVerseDone()?`<div class="row" style="justify-content:center;margin:0 0 8px"><button class="btn gold" onclick="closeAll();setTab('story')">📜 Go to the Font: The First Verse</button></div>`:'';
@@ -12462,7 +12472,7 @@ wayView=function(){const C=WAYC(),r=C.run,res=resHTML();
    ${pips(plan)}<p class="muted small" style="text-align:center;margin:2px 0 8px">${(()=>{const k=plan.filter(e=>e.t!=='nameless').length;return k?`Your next walk: ${k} you know${open.length>WAYC_N?`, and ${open.length-WAYC_N} more waiting further back`:''}${k<WAYC_N?'; strangers on the other steps':''}.`:'Nobody you know is waiting on the Way. Only strangers, one on each step.'})()}</p>
    <ul class="small duelrules"><li><b>Zach walks the Way himself</b>, starting at level 1, and builds as he climbs: coal upgrades, stars, skills and modifiers from gift boxes, and charms.</li>
     <li>Each of the ${WAYC_N} steps holds one encounter, which shows once Zach reaches that step's level. <b>Those you killed</b> fight him and are settled for good; settled ones come back for a rematch when nobody new is waiting. <b>Those who died because of your choices</b> want to be heard: a scene and one choice. Then he takes the next step on his own.</li>
-    <li>${sd?'Since the story is finished, one echo may walk beside him.':'Finish the story and one other echo may walk beside him.'}</li>
+    <li>${sd?'Since the story is finished, one echo may walk beside him: it brings its own gear, glyphs and stars, its damage shortens every fight, the walk finds 25% more loot, the Font pays 50% more gold and gems, and the echo gains a few levels.':'Finish the story and one other echo may walk beside him.'}</li>
     <li>No rest needed between walks. Gold and gems you pick up are yours even if Zach falls. Reaching the Font pays ${S.wayWins||C.wins?'🪙30,000 and 💎20':'💎300, 3 🔷 Arcane Sigils, 2 ⛏️ Socket Chisels, a 🗝️ Medium Key and 🪙80,000 the first time, then 🪙30,000 and 💎20'}.${S.wayFirst?'':` Your first arrival also gives the ✨ ${VAN.f_spire.name}.`}</li></ul>
    ${comp}
    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" onclick="wayBegin()">${C.walks?'Walk again':'Begin the walk'}</button></div>`};
@@ -12665,7 +12675,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='870c208da5',OFF_N=162;
+const OFF_VER='f809e0ff5d',OFF_N=162;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
