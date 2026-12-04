@@ -11719,6 +11719,11 @@ function twSim(fk,el,o={}){const R=twNewRun({uid:0,fam:fk,el});if(o.boss)R.boss=
 
 /* bosses with real art: drawn as a portrait token in the arena and shown on the boss bar (the Troll is the user's own picture) */
 const TWPOR={troll:'tw_troll'};
+/* full-figure sprites (2026-12-04, the user: "make the troll bigger, at least 3 times, take away the circle, get a full outline"):
+   drawn free-standing about three times the round token's size. tw_troll_full.webp was cut from the user's own picture
+   (art/tower/troll_yours.jpg) with macOS Vision subject lifting. Its body radius grows to match, so nobody stands inside him. */
+const TWSPR={troll:{f:'tw_troll_full.webp',h:300,r:70}};
+{const base=twSpawn;twSpawn=function(W,o){const m=base.apply(this,arguments);if(m.boss&&TWSPR[m.T.k])m.r=TWSPR[m.T.k].r;return m}}
 const TWV={bimg:{},c:null,x:null,w:0,h:0,dpr:1,ground:null,gth:null,snow:[],gust:0,gNext:9,gT:0,img:null,raf:0,last:0,acc:0,hudT:0,saveT:0,sheet:null,sel:0,sig:'',cy:null,spr:{},sndT:{}};
 const twEsc=s=>typeof esc==='function'?esc(s):String(s);
 function twName(R){try{return monName({fam:R.fk,el:R.el,aw:true})}catch(e){return FAM[R.fk]?FAM[R.fk].name:'Echo'}}
@@ -11910,7 +11915,8 @@ function twGround(w,h){const dpr=TWV.dpr,g=document.createElement('canvas');g.wi
     x.beginPath();pts.forEach(([a,b],j)=>j?x.lineTo(a,b):x.moveTo(a,b));x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=2.2;x.stroke();x.strokeStyle='rgba(125,140,168,.16)';x.lineWidth=.9;x.stroke()}
   for(let i=0;i<46;i++){const px=rnd()*w,py=rnd()*h,rx=18+rnd()*80;x.fillStyle=`rgba(190,198,214,${.02+rnd()*.035})`;x.beginPath();x.ellipse(px,py,rx,rx*(.22+rnd()*.2),rnd()*.4-.2,0,6.28);x.fill()}
   return g}
-function twBossImg(k){if(!TWPOR[k]||TWV.bimg[k]!==undefined)return;TWV.bimg[k]=null;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');
+function twBossImg(k){if(TWSPR[k]&&!(TWV.bspr||(TWV.bspr={}))[k]){const im=new Image();im.onload=()=>{TWV.bspr[k]=im};im.src='portraits/'+TWSPR[k].f;TWV.bspr[k]=0}
+  if(!TWPOR[k]||TWV.bimg[k]!==undefined)return;TWV.bimg[k]=null;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');
   x.beginPath();x.arc(96,96,96,0,6.29);x.clip();x.drawImage(im,0,0,192,192);TWV.bimg[k]=c};im.src='portraits/'+TWPOR[k]+'.jpg'}
 function twLoadImg(R){TWV.img=null;const p=porFile(R.fk,R.el);if(!p)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
   if(!p.own){const hr={fire:-12,water:170,nature:62,light:8,shadow:228}[R.el]||0;try{x.filter=`sepia(.55) hue-rotate(${hr}deg) saturate(1.45) contrast(1.05)`}catch(e){}}
@@ -11943,9 +11949,13 @@ function twDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dp
     const px=m.r*2.3*sc,bob=m.frz>0||m.stun>0?0:Math.sin(m.ph*9)*1.6*sc,sq=m.hitT>0?.86:1,rr=m.rar||0;
     x.fillStyle='rgba(0,0,0,.42)';x.beginPath();x.ellipse(mx,my+m.r*.85*sc,m.r*.95*sc,m.r*.32*sc,0,0,6.29);x.fill();
     if(rr||m.boss){const g=x.createRadialGradient(mx,my,0,mx,my,px*.85);g.addColorStop(0,m.boss?'rgba(170,60,255,.35)':TWRC[rr]+'66');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(mx-px,my-px,px*2,px*2)}
-    const bi=m.boss&&TWV.bimg[m.T.k];if(bi){const br=m.r*1.4*sc;bpos={mx,my:my+bob*.5,rr:br,bi,sq};x.save();x.translate(mx,my+bob*.5);x.scale(1/sq,sq);x.drawImage(bi,-br,-br,br*2,br*2);x.lineWidth=3.5*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,br,0,6.29);x.stroke();
+    const SP=m.boss&&TWSPR[m.T.k],bs=SP&&TWV.bspr&&TWV.bspr[m.T.k];
+    if(bs){const H=SP.h*sc,Wd=H*bs.width/bs.height,foot=my+m.r*.55*sc;bpos={spr:bs,mx,foot,H,Wd,sq,hit:m.hitT>0};
+      x.fillStyle='rgba(0,0,0,.28)';x.beginPath();x.ellipse(mx,foot,Wd*.32,Wd*.07,0,0,6.29);x.fill();
+      x.save();x.translate(mx,foot+bob*.5);x.scale(1/sq,sq);x.drawImage(bs,-Wd/2,-H,Wd,H);if(m.hitT>0){x.globalCompositeOperation='lighter';x.globalAlpha=.28;x.drawImage(bs,-Wd/2,-H,Wd,H)}x.restore()}
+    else{const bi=m.boss&&TWV.bimg[m.T.k];if(bi){const br=m.r*1.4*sc;bpos={mx,my:my+bob*.5,rr:br,bi,sq};x.save();x.translate(mx,my+bob*.5);x.scale(1/sq,sq);x.drawImage(bi,-br,-br,br*2,br*2);x.lineWidth=3.5*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,br,0,6.29);x.stroke();
       if(m.hitT>0){x.fillStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(0,0,br,0,6.29);x.fill()}x.restore()}
-    else{const v=m.hitT>0?'h':m.frz>0?'f':m.chill>0?'c':m.boss?'b':['n','m','r','u'][rr];const s=twSpr(m.T.e,px,v);x.save();x.translate(mx,my+bob);x.rotate(m.frz>0?0:(dx<0?-1:1)*.06*Math.sin(m.ph*4.5));x.scale(1/sq*(m.hitT>0?1.04:1),sq);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz);x.restore()}
+    else{const v=m.hitT>0?'h':m.frz>0?'f':m.chill>0?'c':m.boss?'b':['n','m','r','u'][rr];const s=twSpr(m.T.e,px,v);x.save();x.translate(mx,my+bob);x.rotate(m.frz>0?0:(dx<0?-1:1)*.06*Math.sin(m.ph*4.5));x.scale(1/sq*(m.hitT>0?1.04:1),sq);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz);x.restore()}}
     if(m.shield>0){x.strokeStyle='rgba(150,210,255,.8)';x.lineWidth=2;x.beginPath();x.arc(mx,my,m.r*1.25*sc,0,6.29);x.stroke()}
     if(m.burn){x.fillStyle='#ff8a2a';for(let j=0;j<3;j++){const a=t*7+j*2.1;x.globalAlpha=.6+.4*Math.sin(a*1.7);x.beginPath();x.arc(mx+Math.cos(a)*m.r*.6*sc,my-m.r*.4*sc-((t*30+j*9)%14)*sc,2*sc,0,6.29);x.fill()}x.globalAlpha=1}
     if(!m.boss&&m.hp<m.maxHp){const bw=m.r*1.9*sc,by=my+m.r*1.05*sc;x.fillStyle='rgba(0,0,0,.7)';x.fillRect(mx-bw/2-1,by-1,bw+2,5);x.fillStyle=rr?TWRC[rr]:'#e04848';x.fillRect(mx-bw/2,by,bw*Math.max(0,m.hp/m.maxHp),3)}
@@ -11961,7 +11971,8 @@ function twDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dp
   const [fr,fgc,fb]=th.fog,ex=X(W.ex),ey=Y(W.ey),r0=(128-(f-1)*5)*sc*W.fm.fog*(1+W.st.sight),fg=x.createRadialGradient(ex,ey,r0*.3,ex,ey,r0*2.3);
   fg.addColorStop(0,`rgba(${fr},${fgc},${fb},0)`);fg.addColorStop(.38,`rgba(${fr+2},${fgc+2},${fb+2},.5)`);fg.addColorStop(.7,`rgba(${fr},${fgc},${fb},.86)`);fg.addColorStop(1,`rgba(${fr-4},${fgc-4},${fb-5},.97)`);
   if(way)twWayFog(x,w,h,ex,ey,r0,th,cx,cy,sc,topH);else{x.fillStyle=fg;x.fillRect(0,0,w,h);x.fillStyle=`rgba(96,100,112,${.09+f*.009})`;x.fillRect(0,0,w,h)}
-  if(bpos){const {mx,my,rr,bi,sq}=bpos;x.save();x.globalAlpha=.6;x.translate(mx,my);x.scale(1/sq,sq);x.drawImage(bi,-rr,-rr,rr*2,rr*2);x.globalAlpha=.8;x.lineWidth=3*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,rr,0,6.29);x.stroke();x.restore()}
+  if(bpos&&bpos.spr){const {spr,mx,foot,H,Wd,sq,hit}=bpos;x.save();x.globalAlpha=1;x.translate(mx,foot);x.scale(1/sq,sq);x.drawImage(spr,-Wd/2,-H,Wd,H);if(hit){x.globalCompositeOperation='lighter';x.globalAlpha=.28;x.drawImage(spr,-Wd/2,-H,Wd,H)}x.restore()}
+  else if(bpos){const {mx,my,rr,bi,sq}=bpos;x.save();x.globalAlpha=.6;x.translate(mx,my);x.scale(1/sq,sq);x.drawImage(bi,-rr,-rr,rr*2,rr*2);x.globalAlpha=.8;x.lineWidth=3*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,rr,0,6.29);x.stroke();x.restore()}
   /* shots, in the echo's weapon style or the Tower skill's own look */
   for(const s of W.shots){if(s.delay>0||s.mel)continue;const px=X(s.x),py=Y(s.y),vx=X(s.x)-X(s.px),vy=Y(s.y)-Y(s.py),a=Math.atan2(vy,vx);
     if(s.ice){x.save();x.translate(px,py);x.fillStyle='#d8f3ff';x.beginPath();x.moveTo(0,10*sc);x.lineTo(-3*sc,-14*sc);x.lineTo(3*sc,-14*sc);x.closePath();x.fill();x.restore()}
@@ -12551,7 +12562,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='c91a621bcf',OFF_N=161;
+const OFF_VER='ec8f146a4c',OFF_N=162;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
