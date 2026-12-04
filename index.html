@@ -12656,13 +12656,16 @@ initCloud();
 #offst.dl{color:#ffd76a;border-color:#a8873a;border-radius:14px;min-width:220px;padding:8px 14px 9px}
 #offst .offb{display:block;height:6px;margin-top:6px;border-radius:3px;background:#3a2e1c;overflow:hidden}
 #offst .offb i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#c9963a,#ffd76a);transition:width .3s}
+#offup{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 50px);z-index:70;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:6px 6px 6px 12px;border-radius:999px;background:#1b1610f2;border:1px solid #a8873a;color:#ffd76a;font:600 13px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px #000a}
+#offup[hidden]{display:none}#offup span,#offup button{white-space:nowrap}#offup button{border:0;border-radius:999px;font:700 12.5px system-ui,sans-serif;padding:6px 11px;cursor:pointer}
+#offup .go{background:linear-gradient(180deg,#ffd76a,#c9963a);color:#1b1610}#offup .x{background:#ffffff14;color:#d8cfa8;padding:6px 9px}
 #offtop{position:fixed;left:0;top:0;height:3px;z-index:60;background:linear-gradient(90deg,#c9963a,#ffd76a);box-shadow:0 0 6px #ffd76a88;transition:width .3s;pointer-events:none}</style>
-<div id="offtop" hidden></div>
+<div id="offtop" hidden></div><div id="offup" hidden><span>✨ New version ready</span><button class="go" onclick="offUpdate()">Update now</button><button class="x" onclick="offDismiss()" aria-label="Hide">✕</button></div>
 <script>
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='dbe639a1df',OFF_N=162;
+const OFF_VER='870c208da5',OFF_N=162;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
@@ -12675,8 +12678,22 @@ function offDraw(){const top=document.getElementById('offtop'),pct=OFFP?Math.min
   el.className='dl';el.hidden=false;return true}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
   if(d.type==='sw-progress'){OFFP={...d,t:Date.now()};offDraw()}else if(d.type==='sw-done'){OFFP=null;offDraw();offStatus()}});
-async function offStatus(){if(offDraw())return;const el=document.getElementById('offst');if(!el)return;
-  if(!document.querySelector('.htitle')||!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;return}
+/* in game, a downloaded update shows as a small note under the top bar (the user, 2026-12-04: "it should also show in game"):
+   Update now saves and reloads into the new version (the new service worker is already in charge); ✕ hides it until the next one */
+let OFFUP=null;
+function offUpdate(){try{if(typeof twSave==='function'&&typeof TW!=='undefined'&&TW)twSave()}catch(e){}try{if(typeof persist==='function'&&typeof S!=='undefined'&&S)persist()}catch(e){}
+  setTimeout(()=>location.reload(),300)}
+function offDismiss(){try{sessionStorage.setItem('offup-hide',OFFUP||'1')}catch(e){}const u=document.getElementById('offup');if(u)u.hidden=true}
+function offUp(on,key){const u=document.getElementById('offup');if(!u)return;let hid='';try{hid=sessionStorage.getItem('offup-hide')||''}catch(e){}
+  OFFUP=key||null;u.hidden=!(on&&key&&hid!==key)}
+async function offStatus(){if(offDraw()){offUp(false);return}const el=document.getElementById('offst');if(!el)return;
+  if(!('caches' in window)||!('serviceWorker' in navigator)){el.hidden=true;offUp(false);return}
+  if(!document.querySelector('.htitle')){el.hidden=true;
+    try{const ks=(await caches.keys()).filter(k=>k.startsWith('sigilbound-')),mine='sigilbound-'+OFF_VER;let other=null;
+      for(const k of ks)if(k!==mine){const c=await caches.open(k);if(await c.match('__manifest')||(await c.keys()).length>=OFF_N){other=k;break}}
+      offUp(!!other,other)}catch(e){offUp(false)}
+    return}
+  offUp(false);
   let t='',c='';
   try{const ks=(await caches.keys()).filter(k=>k.startsWith('sigilbound-')),mine='sigilbound-'+OFF_VER;
     const cnt=async k=>(await (await caches.open(k)).keys()).length;
