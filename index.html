@@ -5796,7 +5796,7 @@ STORY.push({id:'a2',n:'Act II: The War That Would Not Die',short:'Act II',age:'T
     [SK.RAZIEL,"And every time it stands, both sides charge it, and each other."],
     [Y,"Chi says it doesn’t fall. It stops. When no one is attacking anyone."],
     [SK.ASHKA,"A gambler’s riddle. …Fine. Hold its attention, Outsider, and we’ll see whether the Legion and the war-houses can keep their spears down that long."],
-    [N,"The Undying Colossus waits in the Trials. Reach Mythic I against it to earn the Fragment of Peace."]],
+    [N,"The Undying Colossus waits in the Trials. Reach Master against it (640K damage in one run) to earn the Fragment of Peace."]],
    reward:{gems:100}},
   {id:'frag',t:'The Fragment of Peace',frag:'undying',bg:'px_samuraisun',
    pre:[[N,"For the length of one long breath, nobody on the Front attacks anybody. The Legion’s spears stay down. Ashka’s war-house stands still."],
@@ -5952,7 +5952,7 @@ STORY.push({id:'a3',n:'Act III: The Jade Reaches',short:'Act III',age:'The Age o
       [SK.JIN,"Mercy. How very like a statue."]]}]},
     [N,"Then the mountain shakes. Down in the valley, where Krell’s engines dug too deep, the abyss opens its mouth, and the things that live in Dissonance come pouring up the slopes in waves."],
     ['Brother Bear',"Every sect, every clan, every crawler crew. If we fight separately, we drown. Hold the line together, Outsider."],
-    [N,"The Endless Horde waits in the Trials. Reach Master (26 waves) to earn the Fragment of Friendship."]],
+    [N,"The Endless Horde waits in the Trials. Reach Platinum (15 waves) to earn the Fragment of Friendship."]],
    reward:{gems:150,sig:['arcane',3]}},
   {id:'amnesty',t:'The Amnesty',opt:1,bg:'px_foundry',
    pre:[[N,"The abyss is open. From the Summit’s terraces you can see it: a black wound in the snow, and things climbing out of it like ants from a kicked nest."],
@@ -6152,10 +6152,10 @@ STORY.push({id:'a4',n:'Act IV: The Breach',short:'Act IV',age:'The Breach',bg:'p
     [SK.CHI,"Kate! The statue called me bitch!"],
     [SK.KATE,"It suits you."],
     [SK.KATE,"He means it. He’s had it in his locker for thirty years and won’t tell me where it came from."],
-    [SK.CHI,"The dice here aren’t normal. Win thirty in a row against my regulars, and the house laughs. I’ve heard it. Once. Best sound I ever heard."],
+    [SK.CHI,"The dice here aren’t normal. Win fifteen in a row against my regulars, and the house laughs. I’ve heard it. Once. Best sound I ever heard."],
     [Y,"And then?"],
     [SK.CHI,"Then it gives you whatever it’s holding. I never got that far. I always bet one more time than I should."],
-    [N,"Chi’s Dice Hall is waiting: thirty wins in a row in the endless duels earns the Fragment of Laughter."]],
+    [N,"Chi’s Dice Hall is waiting: fifteen wins in a row in the endless duels earns the Fragment of Laughter."]],
    reward:{gems:120}},
   {id:'lowground',t:'The Low Ground',opt:1,bg:'px_gale',
    pre:[[SK.IMRE,"Seventy-two hours. Maybe less. The sensors under the Preserve are screaming. Everything below the old shrine hill goes into the abyss."],
@@ -6304,7 +6304,7 @@ STORY.push({id:'a5',n:'Act V: The Age of Stars',short:'Act V',age:'The Age of St
     [SK.VESHKA,"Little Outsider. I have been at the bottom of this hole for seventeen thousand years, humming the Dissonance back into tune. It is very tiring."],
     [SK.VESHKA,"At the bottom is the first wound the valley ever had. The Fragment of Family fell into it before the clans had names."],
     [SK.VESHKA,"Thirty floors down. Every floor is a fixed note: no faster, no slower. Come down when you are strong enough, and not before."],
-    [N,"The Abyss is open. Clear floor 30 to earn the Fragment of Family."]],
+    [N,"The Abyss is open. Clear floor 20 to earn the Fragment of Family."]],
    reward:{gems:150}},
   {id:'frag',t:'The Fragment of Family',frag:'abyss',bg:'st_table',
    pre:[[N,"Floor thirty. The bottom of the oldest wound in the valley."],
@@ -10918,8 +10918,8 @@ CODES.IMABITCH={label:'Zach joins you',zach:true};
 /* ---- his word on the battlefield (moved off the Victory page at the user's request, 2026-12-03) ----
    The moment the last enemy falls, a speech bubble pops up over Zach's card, and the Victory page (or, in a Story
    fight, the return to the Story tab) waits a little longer (1.4 s or 1.3 s → 2.8 s) so the line can be read. Not in sims, runs or auto-repeats, and not if Zach is down. */
-const ZSAY_LINES=[['That was easy.',40],['Bitchen.',20],['Big Penis!',20],['Your moves are weak!',20]];
-function zachLine(){let r=R()*100;for(const [t,w] of ZSAY_LINES){if((r-=w)<0)return t}return ZSAY_LINES[0][0]}
+const ZSAY_LINES=[['That was easy.',1],['Bitchen.',1],['Big Penis!',1],['Your moves are weak!',1],['I pity the fool!',1],['I love Guy\'s Christmas balls!',1],['You\'re out of the loop!',1]];
+function zachLine(){let r=R()*ZSAY_LINES.reduce((a,l)=>a+l[1],0);for(const [t,w] of ZSAY_LINES){if((r-=w)<0)return t}return ZSAY_LINES[0][0]}
 function zachSay(u,line){document.querySelectorAll('.zbubf').forEach(e=>e.remove());const el=document.getElementById('u-'+u.bid);if(!el)return false;
   const r=el.getBoundingClientRect(),b=document.createElement('div');b.className='zbub zbubf';b.textContent=`“${line}”`;document.body.appendChild(b);
   const w=b.offsetWidth,cx=Math.min(innerWidth-8-w/2,Math.max(8+w/2,r.left+r.width/2));b.style.left=cx+'px';b.style.top=Math.max(b.offsetHeight+8,r.top-6)+'px';
@@ -12020,6 +12020,29 @@ const twGv=(u,k)=>u&&u.ench&&u.ench['tw_'+k]?Math.min(TWG[k].max,u.ench['tw_'+k]
     const kc=twGv(a,'krampus');if(kc&&!B.countering&&R()*100<kc){const L=(t.side==='a'?B.allies:B.enemies).filter(n=>!n.dead&&n!==t);
       if(L.length){const n=pick(L),x=Math.max(1,Math.round(d*.5));n.hp-=x;floatT(n,'⛓️ '+dmgN(x),'crit');anim(n,'hit');bstat(a,'dmg',x);if(B.trial&&n.side==='e')trialDmg(n,x);if(n.hp<=0)kill(n)}}}
   return d}}
+/* ---- 98_easier_fragments.js ---- */
+/* ============ Easier Fragments of Song (2026-12-03, the user's request: enjoy the story with less grinding) ============
+   The Mirror (Fragment 1) is unchanged. Fragments 2–5 need less:
+     Peace (Undying Colossus): Mythic I (2.56M damage) → Master (640K damage in one run)
+     Friendship (Endless Horde): Master (26 waves)     → Platinum (15 waves in one run)
+     Laughter (Dice Hall):       30-win endless streak → 15-win streak
+     Family (The Abyss):         clear floor 30        → clear floor 20
+   fragRecord is replaced (the base fragSync calls it by name). Saves that already meet a new target are credited
+   when the profile opens, and those fragments are announced. */
+const FRG2={undying:tierNeed('boss',6),horde:tierNeed('waves',4),dice:15,abyss:20};
+fragRecord=function(k){
+  if(k==='mirror')return (S.clears[stageKey('arena',RIVALS.length)]||0)>0;
+  if(k==='undying')return TS().boss.best>=FRG2.undying;
+  if(k==='horde')return TS().waves.best>=FRG2.horde;
+  if(k==='dice')return DS().best>=FRG2.dice;
+  if(k==='abyss')return !!(S.abyss&&S.abyss.best>=FRG2.abyss)};
+FRAGS.undying.how=`Reach ${tierName(6)} in the Undying Colossus (${dmgN(FRG2.undying)} damage in one run).`;
+FRAGS.horde.how=`Reach ${tierName(4)} in the Endless Horde (${FRG2.horde} waves in one run).`;
+FRAGS.dice.how=`Reach a ${FRG2.dice}-win streak in Dice Hall endless duels.`;
+FRAGS.abyss.how=`Clear floor ${FRG2.abyss} of The Abyss.`;
+/* fragments a save earns under the new targets show their window once the profile opens */
+{const base=openProfile;openProfile=function(id){const t0=Date.now();const r=base(id);
+  if(S&&S.frag){const got=FRAG_ORDER.filter(k=>S.frag[k]&&S.frag[k]>=t0);if(got.length){FRAGQ.push(...got);setTimeout(fragPump,800)}}return r}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -12041,7 +12064,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='d6579d54fd',OFF_N=161;
+const OFF_VER='470b623d32',OFF_N=161;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
