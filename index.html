@@ -10807,7 +10807,7 @@ html body .wsum{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;marg
    Not Today  immune to Defense Break. A killing blow leaves him at 1 HP with Endure for 1 turn (cooldown 10 of his turns).
               Endure (a buff): HP can't go below 1 while it lasts.
    After a win he says a line in a bubble over his card on the battlefield, as the last enemy falls (ZSAY_LINES). */
-const FONT_I=`<svg class="fonti" viewBox="0 0 24 24" width="1em" height="1em" aria-label="Font"><defs><radialGradient id="fontq" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ecebf3"/><stop offset="1" stop-color="#9f9bb8"/></radialGradient></defs><path d="M3.6 21.5V11.6a8.4 8.4 0 0 1 16.8 0v9.9" fill="none" stroke="#e6d9c2" stroke-width="2.8" stroke-linecap="round"/><path d="M7 21.5v-9a5 5 0 0 1 10 0v9" fill="none" stroke="#8d7f6a" stroke-width="1"/><circle cx="12" cy="15" r="5.2" fill="url(#fontq)"/></svg>`;
+const FONT_I=`<svg class="fonti" viewBox="0 0 24 24" width="1em" height="1em" aria-label="Font"><defs><radialGradient id="fontq" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ecebf3"/><stop offset="1" stop-color="#9f9bb8"/></radialGradient><linearGradient id="fontqa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ecebf3"/><stop offset="1" stop-color="#9f9bb8"/></linearGradient></defs><path d="M3.6 21.5V11.6a8.4 8.4 0 0 1 16.8 0v9.9" fill="none" stroke="url(#fontqa)" stroke-width="2.8" stroke-linecap="round"/><circle cx="12" cy="15" r="5.2" fill="url(#fontq)"/></svg>`;
 ELEM.font={n:'Font',i:FONT_I};
 FXC.font=['#ffffff','#ece9f6','#c9c3e0'];ELC.font='#efeaff';PROJ.font=['star_08',0];
 FAM.zach={key:'zach',name:'Zach',emoji:'🖐️',nat:5,arch:'defense',s1e:'defDown',sn:['Bitch!','Stomp!','Too Slow','Not Today'],kit:null};
@@ -12270,12 +12270,13 @@ const WAYTH={
  5:{n:'The Star Road',i:'✨',mobs:['wwisp','wghost','wmoth','wmask'],tint:'#a8b8e8',fog:[150,160,196]}};
 const WAYRN=[['Weeping','Hollow','Grieving','Restless','Pale','Silent','Forgotten','Bitter','Lost','Cold'],['Mourner','Echo','Revenant','Shade','Wanderer','Lament','Pilgrim','Remnant','Whisper','Ghost']];
 const isWay=W=>!!(W&&W.R&&W.R.mode==='way');
-/* the arch over the Font's pearl (the user, 2026-12-04), shaped like the Font element's icon (FONT_I) and in the pearl's own white quartz */
-const WAY_ARCH=`<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs><linearGradient id="warchg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ecebf3"/><stop offset="1" stop-color="#9f9bb8"/></linearGradient></defs>
- <path d="M8 100V46A42 42 0 0 1 92 46V100H77V47A27 27 0 0 0 23 47V100Z" fill="url(#warchg)" stroke="#5f5b78" stroke-width="1.4" stroke-linejoin="round"/>
- <g stroke="#8a86a6" stroke-width="1" opacity=".7"><path d="M23 52L8 50"/><path d="M26 37L13 30"/><path d="M34 27L26 15"/><path d="M45 21L43 6"/><path d="M55 21L57 6"/><path d="M66 27L74 15"/><path d="M74 37L87 30"/><path d="M77 52L92 50"/><path d="M8 68H23"/><path d="M77 68H92"/><path d="M8 85H23"/><path d="M77 85H92"/></g>
- <path d="M44 4.5H56L54.5 21.5H45.5Z" fill="#ffffff" stroke="#5f5b78" stroke-width="1.2"/>
- <path d="M27 99V47.5A23 23 0 0 1 73 47.5V99" fill="none" stroke="#ffffff55" stroke-width="1.2"/></svg>`;
+/* the arch over the Font's pearl (the user, 2026-12-04): one solid curve of the pearl's white quartz, the same shape as the Font
+   element's icon (FONT_I), fading into the cloud at its feet */
+const WAY_ARCH=`<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs>
+ <linearGradient id="warchg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ecebf3"/><stop offset="1" stop-color="#b9b5cf"/></linearGradient>
+ <linearGradient id="warchf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <mask id="warchm"><rect width="100" height="100" fill="url(#warchf)"/></mask></defs>
+ <path d="M16 100V50A34 34 0 0 1 84 50V100" fill="none" stroke="url(#warchg)" stroke-width="13" stroke-linecap="round" mask="url(#warchm)" opacity=".92"/></svg>`;
 const wayStoryDone=()=>{try{const a=STORY[STORY.length-1],c=a.chapters[a.chapters.length-1];return chDone(a,c)}catch(e){return false}};
 
 /* the ten encounters: the unsettled dead first, oldest age first, then strangers of each age */
@@ -12465,7 +12466,7 @@ function waySim(o={}){const R=wayNewRun(o.comp?{uid:0,fam:o.comp.split('|')[0],e
 #twr .wayask>div{max-width:340px}
 html body .pcloud{position:relative;width:min(34vw,150px);aspect-ratio:1;border-radius:26px;overflow:hidden;background:linear-gradient(180deg,#0b1230 0%,#243460 42%,#6f7fae 78%,#a9b3d3 100%);box-shadow:0 0 0 3px color-mix(in srgb,var(--p2) 55%,#000),0 0 26px 2px #1e6fff77,inset 0 0 18px #0b123088}
 html body .portal.way.on .pcloud{box-shadow:0 0 0 3px var(--p2),0 0 40px 8px #1e6fffaa,inset 0 0 18px #0b123088}
-html body .pcloud .parch{position:absolute;left:23%;width:54%;top:7%;height:62%;pointer-events:none;filter:drop-shadow(0 2px 4px #0b123099)}html body .pcloud .parch svg{display:block;width:100%;height:100%}
+html body .pcloud .parch{position:absolute;left:23%;width:54%;top:7%;height:62%;pointer-events:none;filter:drop-shadow(0 0 5px #dfe6ff77)}html body .pcloud .parch svg{display:block;width:100%;height:100%}
 html body .pcloud .pf{position:absolute;left:50%;top:30%;width:26%;aspect-ratio:1;margin-left:-13%;border-radius:50%;background:radial-gradient(circle,#fff 0,#f7f3ff 30%,#c9d6ff88 58%,transparent 72%);box-shadow:0 0 30px 10px #dfe6ff44;animation:wglow 4s ease-in-out infinite alternate}
 html body .pcloud .pc{position:absolute;left:-60%;right:-60%;pointer-events:none;
  background:radial-gradient(ellipse 18% 42% at 12% 50%,#f4f6ffdd,transparent 70%),radial-gradient(ellipse 22% 52% at 34% 60%,#e6ebfacc,transparent 70%),radial-gradient(ellipse 16% 40% at 55% 42%,#f7f8ffdd,transparent 70%),radial-gradient(ellipse 24% 54% at 78% 58%,#dfe5f6cc,transparent 70%),radial-gradient(ellipse 14% 38% at 95% 46%,#f4f6ffdd,transparent 70%)}
@@ -12473,7 +12474,7 @@ html body .pcloud .c1{top:24%;height:30%;opacity:.55;animation:pcdrift 22s linea
 html body .pcloud .c2{top:46%;height:34%;opacity:.75;animation:pcdrift 15s linear infinite alternate-reverse}
 html body .pcloud .c3{bottom:-10%;height:42%;opacity:.92;animation:pcdrift 11s linear infinite alternate}
 @keyframes pcdrift{from{transform:translateX(-16%)}to{transform:translateX(16%)}}
-html body .wsky .warch{position:absolute;left:50%;top:4px;width:84px;height:74px;margin-left:-42px;z-index:1;pointer-events:none;filter:drop-shadow(0 2px 5px #0b1230aa)}html body .wsky .warch svg{display:block;width:100%;height:100%}
+html body .wsky .warch{position:absolute;left:50%;top:4px;width:84px;height:74px;margin-left:-42px;z-index:1;pointer-events:none;filter:drop-shadow(0 0 6px #dfe6ff77)}html body .wsky .warch svg{display:block;width:100%;height:100%}
 html body .wsky.calm .wfont{top:30px}
 html body .pmini.way{position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(180deg,#0b1230,#3a4a7c 55%,#a9b3d3);box-shadow:0 0 12px #1e6fff88}
 html body .pmini.way::before,html body .pmini.way::after{content:"";position:absolute;left:-40%;right:-40%;border-radius:50%;
@@ -12588,7 +12589,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='39534f559a',OFF_N=162;
+const OFF_VER='15ac2235aa',OFF_N=162;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
