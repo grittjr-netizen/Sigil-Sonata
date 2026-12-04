@@ -11189,9 +11189,9 @@ function twNewRun(m){const f=FAM[m.fam];return {v:1,uid:m.uid,fk:m.fam,el:m.el,n
   mini:pick(Object.keys(TWMINI)),boss:Math.random()<.25?'troll':pick(['undermaw','mother','king']),bossDone:{},haul:{gold:0,gems:0,tinsel:0}}}
 
 function twWorld(R,sim){const W={R,sim:!!sim,mobs:[],shots:[],eshots:[],drops:[],nums:[],fx:[],t:0,spawnT:0,atkT:.4,spawned:0,ex:0,ey:0,face:1,
-  boss:null,banner:{t:2.4,txt:`Floor ${R.floor}`,sub:twFloorSub(R.floor)},squash:0,hurtT:0,over:null};
+  boss:null,banner:{t:2.4,txt:`Floor ${R.floor}`,sub:twFloorSub(R,R.floor)},squash:0,hurtT:0,over:null};
   W.s1=twSkill1(R);twRecalc(W);W.hp=W.st.hp*(R.hpf==null?1:R.hpf);twBurst(W,4);return W}
-function twFloorSub(f){return f===5?'A mini-boss waits here':f===10?'The top of the Tower':`Monsters Lv ${twMobLv(f)}`}
+function twFloorSub(R,f){return (f===5||f===10)&&!R.bossDone[f]?`${twBossOf(R,f).n} waits here · tap ⚔ to fight it`:f===10?'The top of the Tower':`Monsters Lv ${twMobLv(f)}`}
 function twRecalc(W){const old=W.st;W.st=twStats(W.R);if(old&&W.hp!=null)W.hp=Math.min(W.st.hp,W.hp/old.hp*W.st.hp)}
 function twBurst(W,n){for(let i=0;i<n;i++)twSpawn(W,{d:250+Math.random()*80})}
 
@@ -11289,7 +11289,7 @@ function twBuy(W,k,max){const R=W.R;let n=0;while(R.coal>=twUpCost(R,k)&&n<(max?
 function twFloor(W,d){const R=W.R,nf=R.floor+d;if(W.over||nf<1||nf>TWC.floors)return false;
   W.drops.forEach(p=>twGet(W,p));W.drops=[];W.mobs=[];W.shots=[];W.eshots=[];W.boss=null;
   R.floor=nf;R.best=Math.max(R.best,nf);W.spawnT=.6;W.ex=W.ey=0;twBurst(W,4);
-  if(!W.sim)W.banner={t:2.4,txt:`Floor ${nf}`,sub:twFloorSub(nf)};return true}
+  if(!W.sim)W.banner={t:(nf===5||nf===10)&&!R.bossDone[nf]?4:2.4,txt:`Floor ${nf}`,sub:twFloorSub(R,nf)};return true}
 function twEnd(W,why){if(W.over)return;W.over={why,t:W.t};const R=W.R;if(W.sim)return;twEv(W,'end');const T=TWS();
   T.runs=(T.runs||0)+1;if(why==='win')T.wins=(T.wins||0)+1;T.best=Math.max(T.best||0,why==='win'?11:R.best);
   T.cdUntil=Date.now()+TWC.cd;T.run=null;T.last={why,fk:R.fk,el:R.el,floor:R.floor,best:R.best,t:Math.round(R.t),kills:R.kills,haul:R.haul,lv:R.lv,star:R.star};persist()}
@@ -11320,7 +11320,7 @@ function twSim(fk,el,o={}){const f=FAM[fk];const R=twNewRun({uid:0,fam:fk,el});i
    over the lower part while the fight keeps going above it. The loop runs only while the Tower is open and the page is
    visible; the run saves every 15 s and on close, so closing the app pauses it. Battle tab: an Event card at the top. */
 {const st=document.createElement('style');st.id='twcss';st.textContent=`
-#twr{position:fixed;inset:0;z-index:50;background:#121419;color:#e8e6ef;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#twr{position:fixed;inset:0;z-index:45;background:#121419;color:#e8e6ef;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #twr[hidden]{display:none}
 #twc{position:absolute;inset:0;width:100%;height:100%;display:block}
 #twr .twtop{position:absolute;left:0;right:0;top:0;z-index:2;padding:max(8px,env(safe-area-inset-top,0px)) 10px 14px;background:linear-gradient(180deg,#0a0b0ef2,#0a0b0ecc 70%,transparent)}
@@ -11359,8 +11359,9 @@ function twSim(fk,el,o={}){const f=FAM[fk];const R=twNewRun({uid:0,fam:fk,el});i
 #twr .twtabs{display:flex;gap:6px}
 #twr .twtabs button{flex:1;min-width:0;padding:10px 0;border-radius:11px;border:1px solid #ffffff22;background:#1d2029;color:#e8e6ef;font-size:13px;font-weight:600}
 #twr .twtabs button.on{border-color:#ffd54a;color:#ffd54a}
-#twr .twtabs button.bossb{border-color:#d04aff;color:#f0c4ff;animation:twpulse 1.2s ease-in-out infinite}
-@keyframes twpulse{50%{box-shadow:0 0 14px #d04aff99}}
+#twr .twbossf{display:block;width:100%;margin:0 0 10px;padding:12px 8px;border-radius:14px;border:1.5px solid #d04aff;background:linear-gradient(180deg,#3a1458,#220b36);color:#f6dcff;font-size:16px;font-weight:800;letter-spacing:.02em;animation:twpulse 1.2s ease-in-out infinite}
+#twr .twbossf[hidden]{display:none}
+@keyframes twpulse{50%{box-shadow:0 0 18px #d04affbb}}
 #twr .twsheet{position:absolute;left:0;right:0;z-index:3;bottom:var(--twbot,130px);max-height:min(48%,420px);overflow:auto;padding:12px 14px 12px;background:#0f1117f2;border-top:1px solid #ffffff22;border-radius:16px 16px 0 0;box-shadow:0 -8px 24px #000a}
 #twr .twsheet h4{margin:0 0 6px;font-size:15px;display:flex;align-items:baseline;gap:8px}
 #twr .twsheet p{margin:6px 0;font-size:12.5px;color:#c9c5d6}
@@ -11415,8 +11416,8 @@ function twBuild(){if(document.getElementById('twr'))return;const d=document.cre
    <div class="twboss" id="twBossBar" hidden><b id="twBossN"></b><div class="twbar bhp"><i id="twBossI"></i><span id="twBossT"></span></div></div></div>
   <div class="twban" id="twBan"><b></b><small></small></div>
   <div class="twsheet" id="twSheet" hidden></div>
-  <div class="twbot" id="twBot"><div class="twsk" id="twSk"></div>
-   <div class="twtabs"><button id="twTabUp" onclick="twSheet('up')">⬆ Upgrade</button><button id="twTabSk" onclick="twSheet('sk')">✨ Skills</button><button id="twTabBoss" class="bossb" onclick="twBossBtn()" hidden>⚔ Boss</button><button id="twTabOut" onclick="twSheet('out')">🚪 Leave</button></div></div>`;
+  <div class="twbot" id="twBot"><button class="twbossf" id="twBossF" onclick="twBossBtn()" hidden></button><div class="twsk" id="twSk"></div>
+   <div class="twtabs"><button id="twTabUp" onclick="twSheet('up')">⬆ Upgrade</button><button id="twTabSk" onclick="twSheet('sk')">✨ Skills</button><button id="twTabOut" onclick="twSheet('out')">🚪 Leave</button></div></div>`;
   document.body.appendChild(d);TWV.c=d.querySelector('#twc');TWV.x=TWV.c.getContext('2d');
   window.addEventListener('resize',()=>{if(TW)twResize()});
   document.addEventListener('visibilitychange',()=>{if(!TW)return;if(document.hidden){twSave();twStop()}else if(!document.getElementById('twr').hidden)twGo()});
@@ -11459,7 +11460,7 @@ function twHud(){const W=TW;if(!W)return;const R=W.R,f=R.floor,T=TWS();
   if(f<TWC.floors){const r=twRead(W,f+1);up.className=r.ttd<12||r.hits>8?'danger':r.ttd<30||r.hits>4?'warn':'ok';
     up.title=`Up to floor ${f+1}: monsters Lv ${twMobLv(f+1)}, about ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits each${r.ttd<60?`, they could take you in ~${Math.round(r.ttd)}s`:''}`}else up.className='';
   const b=W.boss;twQ('twBossBar').hidden=!b;if(b){twSet('twBossN',`${b.T.e} ${b.T.n}`);twQ('twBossI').style.width=(Math.max(0,b.hp)/b.maxHp*100).toFixed(1)+'%';twSet('twBossT',`${twN(Math.max(0,b.hp))} / ${twN(b.maxHp)}`)}
-  const bb=twQ('twTabBoss');bb.hidden=!((f===5||f===10)&&!R.bossDone[f]&&!b&&!W.over);
+  const bb=twQ('twBossF'),bon=(f===5||f===10)&&!R.bossDone[f]&&!b&&!W.over;if(bb.hidden===bon){bb.hidden=!bon;if(TWV.sheet)twQ('twr').style.setProperty('--twbot',twQ('twBot').offsetHeight+'px')}if(bon)twSet('twBossF',`⚔ Fight ${twBossOf(R,f).n}`);
   const s1=twQ('twS1');if(s1)s1.querySelector('.cdw').style.setProperty('--p',Math.max(0,Math.min(1,W.atkT))*100+'%');
   const ban=twQ('twBan');if(W.banner){ban.className='twban on';ban.querySelector('b').textContent=W.banner.txt;ban.querySelector('small').textContent=W.banner.sub||''}else ban.className='twban';
   ['up','sk','out'].forEach(k=>{const t=twQ('twTab'+k[0].toUpperCase()+k.slice(1));if(t)t.classList.toggle('on',TWV.sheet===k)});
@@ -11485,7 +11486,8 @@ function twUpRefresh(){const W=TW,R=W.R;twSet('twUpCoal',`🪨 ${twN(R.coal)} co
   twSet('twUpStar',R.star<6?`🔮 Evolution: ${R.stones}/${twStarCost(R.star)} stones to ${'★'.repeat(R.star+1)}. Stars come on their own when you have the stones.`:`${'★'.repeat(6)} Fully evolved.`);
   const f=R.floor;if(f<TWC.floors){const r=twRead(W,f+1);twSet('twUpNext',`Next floor (${f+1}): monsters Lv ${twMobLv(f+1)}, about ${r.hits<10?r.hits.toFixed(1):Math.round(r.hits)} hits each. ${r.ttd<12?'☠️ Deadly for you right now.':r.ttd<30?'⚠️ Risky.':'✓ You can take it.'}`)}else twSet('twUpNext','The top floor.')}
 function twBuyBtn(k,max){if(!TW||TW.over)return;const n=twBuy(TW,k,max);if(n)try{sound('up4')}catch(e){}twHud()}
-function twFloorBtn(d){if(!TW)return;if(twFloor(TW,d))try{sound(d>0?'buff':'debuff')}catch(e){}twHud()}
+function twFloorBtn(d){if(!TW)return;const R=TW.R,f=R.floor,left=d>0&&(f===5||f===10)&&!R.bossDone[f]&&!TW.boss;
+  if(twFloor(TW,d)){try{sound(d>0?'buff':'debuff')}catch(e){}if(left)toast(`You left ${twBossOf(R,f).n} behind on floor ${f}. Come back down to fight it.`)}twHud()}
 function twBossBtn(){if(TW&&twBossGo(TW))twHud()}
 function twEndRun(){if(TW&&!TW.over)twEnd(TW,'quit')}
 function twResult(){const W=TW;if(!W||!W.over)return;const R=W.R,why=W.over.why,d=twQ('twr');const sh=twQ('twSheet');sh.hidden=true;TWV.sheet=null;
@@ -11594,7 +11596,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='6eaf7125c7',OFF_N=160;
+const OFF_VER='3f99a6e3af',OFF_N=160;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
