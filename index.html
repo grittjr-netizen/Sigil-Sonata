@@ -11153,7 +11153,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
      modifiers (TWMOD) that add danger and reward. The chosen version stays for the run (R.maps[f]); W.fm is it, folded.
    · Monsters come normal, magic (blue, 1 affix), rare (gold, 2–3 affixes, a made-up name) or unique (a named wanderer,
      at most one a floor). Affixes: TWAFX. Rarer monsters drop more of everything.
-   · Skills: three slots (R.sk), all open. The echo's own skills (e0–e2) and the Tower's (TWSK) drop from 🎁 gift boxes,
+   · Skills: four slots (R.sk), all open (four and up to five sockets: the user's wish, 2026-12-03). The echo's own skills (e0–e2) and the Tower's (TWSK) drop from 🎁 gift boxes,
      with skill modifiers (TWSMOD, socketed per skill) and 📜 scrolls (skill levels). Every slotted skill fires on its own.
    · Charms (run-only): normal / magic / rare / unique (TWUNQC), random affixes (TWCAFX), up to 4 worn (c.eq).
    · Rewards: every chance and amount scales with the quantity bonus (floor modifiers + charms + Greed).
@@ -11164,7 +11164,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
    twStep is pure simulation: twSim plays whole runs headless for balance (W.sim skips numbers, effects and the save). */
 const TWC={tick:1/30,f1:.5,floors:10,mobLv:12,hp0:900,hpG:8.5,atk0:14,atkG:9,lvG:1.08,xp0:12,xpG:1.13,kpl:26,over:5,
   coal0:3,coalG:4,upC0:{atk:8,hp:8,def:10,spd:24},upG:1.18,upP:{atk:.1,hp:.1,def:.1,spd:.05},
-  stoneCh:.025,spawnT:.55,maxMobs:12,regen:.008,heartCh:.03,heartV:.2,cd:10*60e3,reach:240,
+  stoneCh:.025,spawnT:.55,maxMobs:12,regen:.008,heartCh:.03,heartV:.2,cd:5*60e3,reach:240,
   magicCh:.13,rareCh:.035,uniqCh:.35,giftCh:.012,charmCh:.006,maxCharms:30,eqCharms:4,scrollMax:15,
   rar:{hp:[1,2.2,5,12],atk:[1,1.3,1.8,2.2],rw:[1,2.5,7,15],xp:[1,2,4,8]},
   boss:{5:{hp:14,atk:3},10:{hp:30,atk:3.5}}};
@@ -11226,7 +11226,7 @@ const TWSK={
  star:{n:'Falling Star',i:'🌠',type:'big',mult:9,cd:6,d:'One huge hit on the toughest monster in reach'},
  gift:{n:'Exploding Gift',i:'🎁',type:'lob',mult:3.2,cd:3.2,r:90,d:'A gift that bursts among the monsters'},
  veil:{n:'Blizzard Veil',i:'🌨️',type:'heal',heal:.18,cd:9,d:'Heals 18% and takes 30% less damage for 3 s'}};
-/* skill modifiers (socketed into one skill: 2 sockets, 3 from skill Lv 5, 4 from Lv 9) */
+/* skill modifiers (socketed into one skill: 2 sockets, 3 from skill Lv 3, 4 from Lv 6, 5 from Lv 9) */
 const TWSMOD={
  power:{n:'Power',i:'💪',d:'+35% damage'},
  multi:{n:'Multishot',i:'🎯',d:'+2 projectiles or strikes (75% each)'},
@@ -11292,8 +11292,9 @@ function twNewRun(m){const f=FAM[m.fam];return twFix({v:2,uid:m.uid,fk:m.fam,el:
   coal:0,stones:0,up:{atk:0,hp:0,def:0,spd:0},hpf:1,t:0,kills:0,
   mini:pick(Object.keys(TWMINI)),boss:Math.random()<.25?'troll':pick(['undermaw','mother','king']),bossDone:{},haul:{gold:0,gems:0,tinsel:0}})}
 /* fills in what a Phase 1 run (v1) didn't have */
-function twFix(R){if(!R.sk){R.sk=['e0',null,null];R.skills={e0:{lv:1,mods:[]}};R.smods={};R.scrolls=0;R.charms=[];R.cid=1}
+function twFix(R){if(!R.sk){R.sk=['e0',null,null,null];R.skills={e0:{lv:1,mods:[]}};R.smods={};R.scrolls=0;R.charms=[];R.cid=1}
   if(!R.maps){R.maps={};for(let f=1;f<=Math.max(R.floor,R.best||1);f++)R.maps[f]={th:'drifts',mods:[]}}
+  while(R.sk.length<4)R.sk.push(null);R.haul.glyphs=R.haul.glyphs||[];
   R.found=R.found||{charms:0,gifts:0,uniq:0};R.v=2;return R}
 function twCharmSum(R){const s={};(R.charms||[]).forEach(c=>{if(c.eq)c.afx.forEach(([k,v])=>s[k]=(s[k]||0)+v)});return s}
 /* the game's own stats at the run's ★ and level (capped at 60 there), times the Tower's level, upgrades, charms and floor */
@@ -11315,10 +11316,10 @@ function twSkDef(R,id){if(TWSK[id])return TWSK[id];const k=R.fk+'|'+R.el+'|'+id;
   else if(heal)Object.assign(D,{type:'heal',heal:.15,d:'Heals 15% and takes 30% less damage for 3 s'});
   else Object.assign(D,{type:'buff',d:'Empowers the echo: +30% damage for 4 s'});
   return twSkC[k]=D}
-const twSockets=lv=>lv>=9?4:lv>=5?3:2;
+const twSockets=lv=>lv>=9?5:lv>=6?4:lv>=3?3:2;
 const twSkLvMul=lv=>Math.pow(1.25,lv-1);
 
-function twWorld(R,sim){twFix(R);const W={R,sim:!!sim,mobs:[],shots:[],eshots:[],drops:[],nums:[],fx:[],feed:[],t:0,spawnT:0,cds:[.2,.9,1.6],ex:0,ey:0,face:1,
+function twWorld(R,sim){twFix(R);const W={R,sim:!!sim,mobs:[],shots:[],eshots:[],drops:[],nums:[],fx:[],feed:[],t:0,spawnT:0,cds:[.2,.9,1.6,2.3],ex:0,ey:0,face:1,
   boss:null,squash:0,hurtT:0,chillT:0,guardT:0,empT:0,dash:null,over:null,uniqAt:null};
   twSetFloor(W);twRecalc(W);W.hp=W.st.hp*(R.hpf==null?1:R.hpf);twBurst(W,4);W.banner={t:2.4,txt:`Floor ${R.floor}`,sub:twFloorSub(R,R.floor)};return W}
 function twSetFloor(W){const R=W.R,sp=twSpecOf(R,R.floor);W.spec=sp;W.fm=twFm(sp);W.th=TWTH[sp.th]||TWTH.drifts;W.uniqAt=R.floor>=2&&!(R.uniqDone||{})[R.floor]&&Math.random()<TWC.uniqCh?W.t+twRand(8,30):null}
@@ -11359,7 +11360,7 @@ function twStep(W,dt){if(W.over)return;const R=W.R,fm=W.fm;W.t+=dt;R.t+=dt;
   W.lungeT=Math.max(0,(W.lungeT||0)-dt);W.squash=Math.max(0,W.squash-dt);W.hurtT=Math.max(0,W.hurtT-dt);W.chillT=Math.max(0,W.chillT-dt);W.guardT=Math.max(0,W.guardT-dt);W.empT=Math.max(0,W.empT-dt);
   /* every slotted skill fires on its own, faster with SPD */
   const sf=W.st.spd/100*(W.chillT>0?.75:1);
-  for(let i=0;i<3;i++){const id=R.sk[i];if(!id)continue;W.cds[i]-=dt*sf;if(W.cds[i]<=0){const D=twSkDef(R,id);if(twCast(W,i,D))W.cds[i]=D.cd*(1-W.st.cdr)*(twHas(R,id,'haste')?.75:1);else W.cds[i]=0}}
+  for(let i=0;i<R.sk.length;i++){const id=R.sk[i];if(!id)continue;W.cds[i]-=dt*sf;if(W.cds[i]<=0){const D=twSkDef(R,id);if(twCast(W,i,D))W.cds[i]=D.cd*(1-W.st.cdr)*(twHas(R,id,'haste')?.75:1);else W.cds[i]=0}}
   /* shots */
   for(let i=W.shots.length-1;i>=0;i--){const s=W.shots[i];if(s.delay>0){s.delay-=dt;continue}
     if(!W.mobs.includes(s.t)){if(s.lob){W.shots.splice(i,1);twBurstAt(W,s.x,s.y,s.r,s.P,1);continue}W.shots.splice(i,1);continue}
@@ -11474,16 +11475,20 @@ function twKill(W,m,greed){const R=W.R,f=R.floor,dm=twDim(R),rr=m.rar||0,e=TWC.r
   for(let j=twChance(W,.003*e*dm*q);j>0;j--)twDrop(W,m,'tinsel',1);
   for(let j=(rr>=2?1:0)+twChance(W,TWC.giftCh*[1,4,1,3][rr]*dm*q*fm.gift);j>0;j--)twDrop(W,m,'gift',1);
   for(let j=(rr===3?1:0)+twChance(W,TWC.charmCh*[1,6,40,0][rr]*dm*q);j>0;j--)twDrop(W,m,'charm',twMkCharm(W,rr));
-  if(rr===3)for(let j=0;j<2;j++)twDrop(W,m,'gift',1)}
+  if(rr===3)for(let j=0;j<2;j++)twDrop(W,m,'gift',1);
+  for(let j=twChance(W,[0,0,.004,.1][rr]*dm*q);j>0;j--)twDrop(W,m,'glyph',twGlyphKey())}
 function twBossDown(W,m,q){const R=W.R,f=R.floor;R.bossDone[f]=1;W.boss=null;const troll=f===10&&R.boss==='troll';
   for(let i=0;i<10;i++)twDrop(W,m,'gold',Math.round(12*f*f*12*q));
   twDrop(W,m,'gem',Math.round((f===10?40:15)*q));for(let i=0;i<(f===10?6:3);i++)twDrop(W,m,'stone',1);
   const tin=Math.round((f===5?rint(3,6):troll?rint(20,40):rint(8,15))*q);for(let i=0;i<tin;i++)twDrop(W,m,'tinsel',1);
   for(let i=0;i<4;i++)twDrop(W,m,'gift',1);for(let i=0;i<2;i++)twDrop(W,m,'charm',twMkCharm(W,4));
+  for(let j=twChance(W,(f===10?(troll?2:1):.5)*q);j>0;j--)twDrop(W,m,'glyph',twGlyphKey());
   twXp(W,twXpKill(f)*25);twDrop(W,m,'coal',twCoalAt(f)*40*q*W.st.coal);
   if(troll&&Math.random()<.5){R.haul.cos=(R.haul.cos||0)+1;if(!W.sim)TWS().cosOwed=(TWS().cosOwed||0)+1}
   if(!W.sim){W.banner={t:3,txt:`${twBossOf(R,f).n} falls`,sub:f===10?'The Tower is yours':'Its treasure scatters'};W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.9,col:'#ffd54a',r0:20,r1:220})}
   if(f===10)W.winAt=W.t+2.2}
+/* a Tower-exclusive glyph (97_tower_glyphs.js): kept for good, straight into the glyph bag */
+const twGlyphKey=()=>pick(Object.keys(TWG));
 function twBossOf(R,f){return f===5?TWMINI[R.mini]:TWBOSS[R.boss]}
 function twBossGo(W){const R=W.R,f=R.floor;if(W.over||W.boss||!(f===5||f===10)||R.bossDone[f])return false;const b=twBossOf(R,f);
   W.boss=twSpawn(W,{boss:{k:f===5?R.mini:R.boss,n:b.n,e:b.e,hp:1,atk:1,spd:40},d:270});
@@ -11522,6 +11527,7 @@ function twGet(W,p){const R=W.R,v=p.v;
   else if(p.k==='heart')W.hp=Math.min(W.st.hp,W.hp+W.st.hp*TWC.heartV);
   else if(p.k==='gift')twGift(W);
   else if(p.k==='charm')twAddCharm(W,v);
+  else if(p.k==='glyph'){R.haul.glyphs.push(v);if(!W.sim){const G=TWG[v],r=addRuneOrGold('tw_'+v,TWG_TIER);twNote(W,`✦ Glyph: ${G.i} ${G.name}${r.rune?'':' (bag full: gold instead)'}`,'#3fe0c5');twEv(W,'loot')}}
   else{R.haul[p.k==='gem'?'gems':p.k]+=v;if(!W.sim){const T=TWS();if(p.k==='gold')S.gold+=v;else if(p.k==='gem')S.gems+=v;else if(p.k==='tinsel')T.tinsel=(T.tinsel||0)+v}}}
 function twStars(W){const R=W.R;let up=false;while(R.star<6&&R.stones>=twStarCost(R.star)){R.stones-=twStarCost(R.star);R.star++;up=true}
   if(up){twRecalc(W);twEv(W,'star');if(!W.sim){W.banner={t:2.2,txt:'★'.repeat(R.star),sub:'Evolved'};W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.9,col:'#ffd54a',r0:10,r1:120})}}}
@@ -11543,7 +11549,7 @@ const TWAUTOM=['power','multi','chain','crit','aoe','haste','burn','pierce','lee
 function twAuto(W,what){const R=W.R;
   if(!what||what==='sk'){Object.keys(R.skills).forEach(id=>{const s=R.skills[id];s.mods.forEach(k=>R.smods[k]=(R.smods[k]||0)+1);s.mods=[]});
     const ids=Object.keys(R.skills).sort((a,b)=>twSkDps(W,b)-twSkDps(W,a));const heal=ids.find(id=>twSkDef(R,id).type==='heal');
-    let pick3=ids.slice(0,3);if(heal&&!pick3.includes(heal)&&ids.length>3&&twSkDef(R,pick3[2]).mult)pick3[2]=heal;R.sk=[0,1,2].map(i=>pick3[i]||null);
+    let top=ids.slice(0,4);if(heal&&!top.includes(heal)&&ids.length>4&&twSkDef(R,top[3]).mult)top[3]=heal;R.sk=[0,1,2,3].map(i=>top[i]||null);
     for(let g=0;g<200;g++){const L=R.sk.filter(Boolean).filter(id=>R.skills[id].lv<TWC.scrollMax).sort((a,b)=>R.skills[a].lv-R.skills[b].lv);if(!L.length||!twSkUp(W,L[0]))break}
     R.sk.filter(Boolean).forEach(id=>{const D=twSkDef(R,id),L=D.mult?TWAUTOM:['haste'];for(const k of L)if(R.skills[id].mods.length<twSockets(R.skills[id].lv)&&(R.smods[k]||0)>0&&!(k==='dash'&&D.type==='dash')&&!(k==='pierce'&&D.type!=='bolt'))twSock(W,id,k)})}
   if(!what||what==='ch'){R.charms.forEach(c=>c.eq=false);R.charms.slice().sort((a,b)=>twCharmScore(b)-twCharmScore(a)).slice(0,TWC.eqCharms).forEach(c=>c.eq=true);twRecalc(W)}}
@@ -11626,8 +11632,8 @@ function twSim(fk,el,o={}){const R=twNewRun({uid:0,fam:fk,el});if(o.boss)R.boss=
 #twr .twban.on{opacity:1}#twr .twban b{display:block;padding:0 12px;font-size:clamp(20px,7.4vw,30px);letter-spacing:.05em;color:#eef3ff;text-shadow:0 2px 12px #000,0 0 24px #9fb6d8aa}
 #twr .twban small{display:block;padding:0 16px;font-size:13px;color:#c8cfdc;text-shadow:0 1px 6px #000}
 #twr .twbot{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:14px 10px max(10px,var(--sab,0px));background:linear-gradient(0deg,#0a0b0ef5,#0a0b0ed0 75%,transparent)}
-#twr .twsk{display:flex;gap:10px;justify-content:center;margin-bottom:8px}
-#twr .twslot{position:relative;width:64px;height:62px;border-radius:14px;border:1.5px solid #ffffff2e;background:#1a1d25;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:9.5px;line-height:1.1;text-align:center;overflow:hidden;color:#ddd;padding:2px;font-family:inherit}
+#twr .twsk{display:flex;gap:8px;justify-content:center;margin-bottom:8px}
+#twr .twslot{position:relative;width:62px;height:60px;border-radius:14px;border:1.5px solid #ffffff2e;background:#1a1d25;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:9.5px;line-height:1.1;text-align:center;overflow:hidden;color:#ddd;padding:2px;font-family:inherit}
 #twr .twslot .cdw{position:absolute;inset:0;background:conic-gradient(#000000b0 var(--p,0%),transparent 0);pointer-events:none}
 #twr .twslot em{font-style:normal;font-size:21px;line-height:1.1}
 #twr .twslot i{position:absolute;top:2px;right:4px;font-style:normal;font-size:9px;color:#ffd54a}
@@ -11721,9 +11727,11 @@ function twBuild(){if(document.getElementById('twr'))return;const d=document.cre
    <div class="twboss" id="twBossBar" hidden><b id="twBossN"></b><div class="twbar bhp"><i id="twBossI"></i><span id="twBossT"></span></div></div></div>
   <div class="twban" id="twBan"><b></b><small></small></div>
   <div class="twsheet" id="twSheet" hidden></div>
-  <div class="twbot" id="twBot"><button class="twbossf" id="twBossF" onclick="twBossBtn()" hidden></button><div class="twsk" id="twSk">${[0,1,2].map(i=>`<button class="twslot" id="twS${i}" onclick="twSlotTap(${i})"></button>`).join('')}</div>
+  <div class="twbot" id="twBot"><button class="twbossf" id="twBossF" onclick="twBossBtn()" hidden></button><div class="twsk" id="twSk">${[0,1,2,3].map(i=>`<button class="twslot" id="twS${i}" onclick="twSlotTap(${i})"></button>`).join('')}</div>
    <div class="twtabs"><button id="twTabUp" onclick="twSheet('up')">⬆ Upgrade</button><button id="twTabSk" onclick="twSheet('sk')">✨ Skills<span class="dot" id="twDotSk" hidden></span></button><button id="twTabCh" onclick="twSheet('ch')">🔮 Charms<span class="dot" id="twDotCh" hidden></span></button><button id="twTabOut" onclick="twSheet('out')">🚪 Leave</button></div></div>`;
   document.body.appendChild(d);TWV.c=d.querySelector('#twc');TWV.x=TWV.c.getContext('2d');
+  /* tapping the arena above an open sheet closes it (the user's wish, 2026-12-03) */
+  TWV.c.addEventListener('pointerdown',()=>{if(TWV.sheet)twSheet(TWV.sheet)});d.querySelector('.twtop').addEventListener('pointerdown',e=>{if(TWV.sheet&&!e.target.closest('button'))twSheet(TWV.sheet)});
   window.addEventListener('resize',()=>{if(TW)twResize()});
   document.addEventListener('visibilitychange',()=>{if(!TW)return;if(document.hidden){twSave();twStop()}else if(!document.getElementById('twr').hidden)twGo()});
   window.addEventListener('pagehide',()=>{if(TW)twSave()})}
@@ -11768,7 +11776,7 @@ function twHud(){const W=TW;if(!W)return;const R=W.R,f=R.floor;
   const b=W.boss;twQ('twBossBar').hidden=!b;if(b){twSet('twBossN',TWPOR[b.T.k]?`<img class="twbimg" src="portraits/${TWPOR[b.T.k]}.jpg" alt="">${twEsc(b.T.n)}`:`${b.T.e} ${twEsc(b.T.n)}`,'innerHTML');twQ('twBossI').style.width=(Math.max(0,b.hp)/b.maxHp*100).toFixed(1)+'%';twSet('twBossT',`${twN(Math.max(0,b.hp))} / ${twN(b.maxHp)}`)}
   const bb=twQ('twBossF'),bon=(f===5||f===10)&&!R.bossDone[f]&&!b&&!W.over;if(bb.hidden===bon){bb.hidden=!bon;if(TWV.sheet)twQ('twr').style.setProperty('--twbot',twQ('twBot').offsetHeight+'px')}if(bon)twSet('twBossF',`⚔ Fight ${twBossOf(R,f).n}`);
   /* the three skill slots */
-  for(let i=0;i<3;i++){const el=twQ('twS'+i),id=R.sk[i];if(!el)continue;
+  for(let i=0;i<4;i++){const el=twQ('twS'+i),id=R.sk[i];if(!el)continue;
     if(!id){el.className='twslot empty';twSet('twS'+i,`<em>➕</em>Empty`,'innerHTML');continue}
     const D=twSkDef(R,id),lv=(R.skills[id]||{}).lv||1,k=`${id}|${lv}`;if(el.dataset.k!==k){el.dataset.k=k;el.className='twslot';el.innerHTML=`<em>${D.i}</em>${twEsc(D.n)}<i>${lv}</i><div class="cdw"></div>`}
     const full=D.cd*(1-W.st.cdr)*(twHas(R,id,'haste')?.75:1);el.querySelector('.cdw').style.setProperty('--p',Math.max(0,Math.min(1,W.cds[i]/full))*100+'%')}
@@ -11791,7 +11799,7 @@ function twSheetBody(k){const sh=twQ('twSheet'),W=TW,R=W.R;TWV.sig=k+JSON.string
   else if(k==='ch')sh.innerHTML=twCharmsHTML();
   else if(k==='climb')sh.innerHTML=twClimbHTML();
   else if(k==='out')sh.innerHTML=`<h4>🚪 Leave the Tower</h4><p>Close the Tower and the run waits here, paused, until you come back.</p><button class="btn gold" onclick="twClose()">Close · keep the run</button>
-    <p style="margin-top:14px">Or end the run here. You keep the 🪙 gold, 💎 gems and 🎗️ Tinsel you've picked up, the climb starts over next time, and the Tower rests for 10 minutes.</p><button class="btn" onclick="twEndRun()">End the run</button>`;
+    <p style="margin-top:14px">Or end the run here. You keep the 🪙 gold, 💎 gems and 🎗️ Tinsel you've picked up, the climb starts over next time, and the Tower rests for 5 minutes.</p><button class="btn" onclick="twEndRun()">End the run</button>`;
   sh.scrollTop=top;if(k==='up')twUpRefresh()}
 function twUpRefresh(){const W=TW,R=W.R;twSet('twUpCoal',`🪨 ${twN(R.coal)} coal`);
   ['atk','hp','def','spd'].forEach(u=>{const c=twUpCost(R,u),r=R.up[u]||0,p=TWC.upP[u];twSet('twUpR_'+u,`rank ${r}`);
@@ -11810,8 +11818,8 @@ function twSkillsHTML(){const W=TW,R=W.R,sel=TWV.sel,inv=Object.keys(R.skills).f
       <div class="row2">${S2.mods.map(k=>`<button class="twsock" onclick="event.stopPropagation();twUnsockBtn('${id}','${k}')" title="Tap to take it out">${TWSMOD[k].i} ${TWSMOD[k].n} ✕</button>`).join('')}${'<span class="twsock empty">empty socket</span>'.repeat(Math.max(0,socks-S2.mods.length))}</div>
       <div class="row2"><button class="btn sm gold" ${max||R.scrolls<cost?'disabled':''} onclick="event.stopPropagation();twSkUpBtn('${id}')">${max?'Max level':`📜 ${cost} → Lv ${S2.lv+1}`}</button>${R.sk.filter(Boolean).length>1?`<button class="btn sm" onclick="event.stopPropagation();twSlotBtn(${i},null)">Take out</button>`:''}</div></div>`};
   return `<h4>✨ Skills <span class="muted small">📜 ${R.scrolls} scroll${R.scrolls===1?'':'s'}</span><button class="btn sm" onclick="twAutoBtn('sk')">✨ Auto</button></h4>
-   <div class="twsks">${[0,1,2].map(card).join('')}</div>
-   <p class="muted small">Tap a slot to select it, then tap a skill or a modifier below. Sockets: 2, then 3 from Lv 5 and 4 from Lv 9. Auto picks the strongest set.</p>
+   <div class="twsks">${[0,1,2,3].map(card).join('')}</div>
+   <p class="muted small">Tap a slot to select it, then tap a skill or a modifier below. Sockets: 2, then 3 from Lv 3, 4 from Lv 6 and 5 from Lv 9. Auto picks the strongest set.</p>
    <h5>YOUR OTHER SKILLS</h5>${inv.length?`<div class="twinv">${inv.map(id=>{const D=twSkDef(R,id);return `<button class="twchip" onclick="twSlotBtn(TWV.sel,'${id}')">${D.i} <b>${twEsc(D.n)}</b> · Lv ${R.skills[id].lv}<small>${twEsc(twSkLine(R,id))}</small></button>`}).join('')}</div>`:'<p class="muted small">None yet. Skills drop from 🎁 gift boxes.</p>'}
    <h5>MODIFIERS</h5>${mods.length?`<div class="twinv">${mods.map(k=>{const M=TWSMOD[k],ok=selId&&R.skills[selId].mods.length<twSockets(R.skills[selId].lv)&&!R.skills[selId].mods.includes(k);return `<button class="twchip" ${ok?'':'disabled'} onclick="twSockBtn('${k}')">${M.i} <b>${M.n}</b> ×${R.smods[k]}<small>${M.d}</small></button>`}).join('')}</div>`:'<p class="muted small">None yet. Modifiers drop from 🎁 gift boxes.</p>'}`}
 function twAfxTxt([k,v]){const A=TWCAFX[k];if(k==='sight')return `+${v}% sight`;if(!A)return `${k} ${v}`;if(A.flat)return `+${v} ${A.n}${v>1?'s':''}`;return `${v>0?'+':''}${v}% ${A.n}`}
@@ -11855,7 +11863,8 @@ function twResult(){const W=TW;if(!W||!W.over)return;const R=W.R,why=W.over.why,
     <div class="hl"><span>🏔️ Floor ${R.best}</span><span>⏱️ ${twClock(R.t*1000)}</span><span>💀 ${R.kills}</span><span>${'★'.repeat(R.star)} Lv ${R.lv}</span></div>
     <p class="muted small">🎁 ${F.gifts||0} gifts · 🔮 ${F.charms||0} charms · ⭐ ${F.uniq||0} unique monsters</p>
     <p>You keep: <b>🪙 ${twN(h.gold)}</b> · <b>💎 ${h.gems}</b>${h.tinsel?` · <b>🎗️ ${h.tinsel} Tinsel</b>`:''}${h.cos?` · <b>🎁 a Christmas cosmetic</b> (it arrives with the cosmetics update)`:''}</p>
-    <p class="muted small">The Tower rests for 10 minutes.</p><button class="btn gold" onclick="twClose()">Back</button></div>`;d.appendChild(box)}
+    ${(h.glyphs||[]).length?`<p>✦ Exclusive glyphs, already in your glyph bag: <b>${h.glyphs.map(k=>TWG[k]?TWG[k].i+' '+TWG[k].name:'').join(', ')}</b></p>`:''}
+    <p class="muted small">The Tower rests for 5 minutes.</p><button class="btn gold" onclick="twClose()">Back</button></div>`;d.appendChild(box)}
 
 /* ---------- drawing ---------- */
 function twResize(){const c=TWV.c;TWV.dpr=Math.min(2,window.devicePixelRatio||1);TWV.w=c.clientWidth;TWV.h=c.clientHeight;c.width=Math.round(TWV.w*TWV.dpr);c.height=Math.round(TWV.h*TWV.dpr);
@@ -11888,6 +11897,8 @@ function twDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dp
   for(const p of W.drops){const px=X(p.x),py=Y(p.y);
     if(p.k==='gold'){x.fillStyle='#e8b93a';x.beginPath();x.arc(px,py,4.2*sc,0,6.29);x.fill();x.fillStyle='#fff4b8';x.beginPath();x.arc(px-1.2*sc,py-1.3*sc,1.5*sc,0,6.29);x.fill()}
     else if(p.k==='coal'){x.fillStyle='#1b1b1f';x.beginPath();x.arc(px,py,4.6*sc,0,6.29);x.fill();x.fillStyle='#ff7a2a';x.fillRect(px-1*sc,py-1*sc,1.8*sc,1.8*sc)}
+    else if(p.k==='glyph'){const g=x.createLinearGradient(px,py-130*sc,px,py);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'#3fe0c5');x.globalAlpha=.6;x.fillStyle=g;x.fillRect(px-3.5*sc,py-130*sc,7*sc,130*sc);x.globalAlpha=1;
+      const s=twSpr(TWG[p.v]?TWG[p.v].i:'✦',16*sc,'');x.drawImage(s,px-s.sz/2,py-s.sz/2,s.sz,s.sz)}
     else if(p.k==='charm'){const c=p.v,cl=TWRC[c.r];if(c.r>=2){const g=x.createLinearGradient(px,py-110*sc,px,py);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,cl);x.globalAlpha=.55;x.fillStyle=g;x.fillRect(px-3*sc,py-110*sc,6*sc,110*sc);x.globalAlpha=1}
       x.save();x.translate(px,py);x.rotate(Math.PI/4);x.fillStyle=cl;x.fillRect(-4.5*sc,-4.5*sc,9*sc,9*sc);x.strokeStyle='#000a';x.lineWidth=1;x.strokeRect(-4.5*sc,-4.5*sc,9*sc,9*sc);x.restore()}
     else{const e={gem:'💎',stone:'🔮',heart:'❤️',tinsel:'🎗️',gift:'🎁'}[p.k]||'✦',s=twSpr(e,(p.k==='gift'?17:14)*sc,'');x.drawImage(s,px-s.sz/2,py-s.sz/2,s.sz,s.sz)}}
@@ -11974,6 +11985,41 @@ function twDrawEcho(x,ex,ey,sc,W){const r=25*sc,t=W.t,bob=Math.sin(t*3.2)*1.5*sc
   if(W.hurtT>0){x.fillStyle=`rgba(255,40,40,${W.hurtT/.18*.45})`;x.beginPath();x.arc(0,0,r,0,6.29);x.fill()}
   x.restore();
   const bw=r*1.9,by=ey+r+6*sc;x.fillStyle='rgba(0,0,0,.75)';x.fillRect(ex-bw/2-1,by-1,bw+2,6);x.fillStyle='#4be37a';x.fillRect(ex-bw/2,by,bw*Math.max(0,W.hp/W.st.hp),4)}
+/* ---- 97_tower_glyphs.js ---- */
+/* ============ Tower-exclusive glyphs (2026-12-03, the user's design) ============
+   Six glyphs found only in the Christmas Tower of Pain, for the main game's gear. Their power is fixed: no tiers to climb,
+   no combining. They're stored at tier 21 (TWG_TIER), which the combine code already refuses (it stops at XX) and which
+   shows as ✦. collectEnch already puts each one on the unit as u.ench.tw_<key> (its fixed value; two copies add up, each
+   capped below). Drops: 95_tower_core.js (twGlyphDrop). */
+const TWG_TIER=21;
+const TWG={
+ evergreen:{name:'Evergreen',i:'🎄',fixed:5,max:10,cat:'def',desc:v=>`Heals ${v}% of max HP at the start of each of its turns`},
+ silentnight:{name:'Silent Night',i:'🔔',fixed:1,max:1,cat:'def',desc:()=>`Once a battle, a blow that would fell this echo leaves it at 1 HP and Immune for a turn`},
+ snowbound:{name:'Snowbound',i:'⛄',fixed:25,max:50,cat:'def',desc:v=>`${v}% less damage from skills that hit the whole team`},
+ candle:{name:'Last Candle',i:'🕯️',fixed:35,max:70,cat:'off',desc:v=>`+${v}% damage while this echo is below half HP`},
+ frostbite:{name:'Frostbite',i:'🥶',fixed:25,max:50,cat:'eff',desc:v=>`${v}% chance on hit to Slow the target and push its turn bar back 20%`},
+ krampus:{name:"Krampus's Chain",i:'⛓️',fixed:30,max:60,cat:'eff',desc:v=>`${v}% chance on hit to lash another enemy for half the damage`}};
+for(const k in TWG){const G=TWG[k];GLYPHT['tw_'+k]={name:G.name,i:G.i,excl:true,tower:true,fixed:G.fixed,vals:[G.fixed,G.fixed,G.fixed,G.fixed,G.fixed],
+  desc:v=>G.desc(v)+' · Tower of Pain exclusive, fixed power'};if(G.cat==='off')GCAT_OFF.add('tw_'+k);else if(G.cat==='def')GCAT_DEF.add('tw_'+k)}
+{const base=glyphVal;glyphVal=function(r){const T=r&&GLYPHT[r.type];if(T&&T.fixed!=null)return T.fixed;return base.apply(this,arguments)}}
+{const base=roman;roman=function(n){return Math.floor(n)===TWG_TIER?'✦':base.apply(this,arguments)}}
+const twGv=(u,k)=>u&&u.ench&&u.ench['tw_'+k]?Math.min(TWG[k].max,u.ench['tw_'+k]):0;
+
+/* Evergreen: a heal at the start of each turn (the same moment Bulwark rolls) */
+{const base=bulwarkProc;bulwarkProc=function(u){base.apply(this,arguments);const v=twGv(u,'evergreen');if(v&&!u.dead&&u.hp<u.maxHp)heal(u,Math.round(u.maxHp*v/100),u)}}
+/* Silent Night: once a battle, survive the killing blow */
+{const base=kill;kill=function(u){if(u&&!u.dead&&!u.titan&&!u._twSN&&twGv(u,'silentnight')&&!(B&&B.duel)){u._twSN=1;u.hp=1;u.buffs.immune={turns:1};
+    floatT(u,'🔔 Silent Night','heal');statusFx(u,'immune');return}return base.apply(this,arguments)}}
+/* Last Candle, Snowbound, Frostbite and Krampus's Chain ride on each hit */
+{const base=hit;hit=function(a,t,s,m){if(!B||!a||!t)return base.apply(this,arguments);
+  const lc=twGv(a,'candle');if(lc&&a.hp<a.maxHp*.5)m*=1+lc/100;
+  const sb=twGv(t,'snowbound');if(sb&&s&&/^all/i.test(s.target||''))m*=1-sb/100;
+  const d=base.call(this,a,t,s,m);
+  if(d>0&&t.side!==a.side&&!a.dead){
+    const fb=twGv(a,'frostbite');if(fb&&!t.dead&&R()*100<fb){applyEff(a,t,{t:'slow',turns:2});t.atb=Math.max(0,(t.atb||0)-200);floatT(t,'🥶 Frostbite','fx')}
+    const kc=twGv(a,'krampus');if(kc&&!B.countering&&R()*100<kc){const L=(t.side==='a'?B.allies:B.enemies).filter(n=>!n.dead&&n!==t);
+      if(L.length){const n=pick(L),x=Math.max(1,Math.round(d*.5));n.hp-=x;floatT(n,'⛓️ '+dmgN(x),'crit');anim(n,'hit');bstat(a,'dmg',x);if(B.trial&&n.side==='e')trialDmg(n,x);if(n.hp<=0)kill(n)}}}
+  return d}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -11995,7 +12041,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='071dbd6d46',OFF_N=161;
+const OFF_VER='d6579d54fd',OFF_N=161;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
