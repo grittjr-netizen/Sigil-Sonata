@@ -13107,11 +13107,11 @@ MUS_AREAS.includes('hoard')||MUS_AREAS.push('hoard');
 const HCOS={hat:['santa','antlers'],frame:['frame'],aura:['snow']};
 function hoardMake(R,single){const P=[{t:'cos',v:'hat'},{t:'cos',v:'frame'},{t:'cos',v:'aura'},{t:'trap'},{t:'trap'},{t:'trap'},
     {t:'hammer',v:rint(1,5)},{t:'perfect',v:rint(1,5)},{t:'mult',v:rint(2,5)}];for(let i=0;i<6;i++)P.push({t:'tinsel',v:rint(10,15)});
-  for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}P.forEach(p=>{p.c=Math.floor(Math.random()*5);p.open=0});
+  for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}P.forEach(p=>{p.c=Math.floor(Math.random()*GIFT_LOOKS.length);p.open=0});
   const H={p:single?[P[Math.floor(Math.random()*P.length)]]:P,mods:{...R.hmods},single:!!single,got:{hammer:0,perfect:0,tinsel:0,cos:[]},mult:1,closed:0,msg:'',lit:-1};
   return H}
 function hoardPresent(p,i,H){const look=['red','green','gold','blue','white'][p.c];
-  if(!p.open)return `<button class="hpres ${look}${H.lit===i?' lit':''}" onclick="hoardPick(${i})" aria-label="A wrapped present"><i class="hs"></i><i class="ht"></i><i class="hf"></i><i class="bow"></i>${H.lit===i?'<b class="hwarn">⚠️</b>':''}</button>`;
+  if(!p.open)return `<button class="hpres ${look}${H.lit===i?' lit':''}" onclick="hoardPick(${i})" aria-label="A wrapped present">${giftSVG('hg'+i,GIFT_LOOKS[p.c%GIFT_LOOKS.length])}${H.lit===i?'<b class="hwarn">⚠️</b>':''}</button>`;
   const show={cos:()=>`🎁<small>${p.name||'Cosmetic'}</small>`,trap:()=>p.blocked?'🛡️<small>Trap blocked</small>':'💥<small>Trapped!</small>',hammer:()=>`🔨<small>${p.v} Mithril Hammer${p.v>1?'s':''}</small>`,
     perfect:()=>`💎<small>${p.v} Perfection Stone${p.v>1?'s':''}</small>`,mult:()=>`✖️<small>Loot ×${p.v}</small>`,tinsel:()=>`🎗️<small>${p.v} Tinsel</small>`}[p.t]();
   return `<div class="hpres open ${p.t}">${show}</div>`}
@@ -13173,10 +13173,15 @@ function hoardView(){const C=CH(),r=C.run,res=resHTML();
 /* after the story, the Way's portal becomes the Hoard's */
 {const base=portalsHTML;portalsHTML=function(){const h=base();if(!wayStoryDone())return h;const C=CH(),r=C.run;
   const st=C.hoard?'The hoard is waiting':r?`Level ${r.floor}/${HOARD.levels} · in the forest`:C.wins?`Troll beaten ×${C.wins}`:'The troll waits';
-  return h.replace(/<button class="portal way[\s\S]*?<\/button>/,`<button class="portal hoard" onclick="openHoard()"><span class="phoard" style="background-image:url(portraits/tw_troll.jpg)"></span><b>The Christmas Hoard</b><small>${st}</small></button>`)}}
+  return h.replace(/<button class="portal way[\s\S]*?<\/button>/,`<button class="portal hoard" onclick="openHoard()"><span class="phoard hasvf" style="background-image:url(portraits/tw_troll.jpg)">${vanBits({frame:'x_frame'}).html}</span><b>The Christmas Hoard</b><small>${st}</small></button>`)}}
 document.head.insertAdjacentHTML('beforeend',`<style>
-.portal.hoard .phoard{display:block;width:100%;aspect-ratio:1;border-radius:12px;background:#0b1020 center/cover no-repeat;box-shadow:inset 0 0 0 2px #d4283a66,0 0 18px #ff3b3b33}
+.portal.hoard .phoard{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:12px;background:#0b1020 center/cover no-repeat;box-shadow:inset 0 0 0 2px #d4283a66,0 0 18px #ff3b3b33}
 .phead.hoard{display:flex;gap:12px;align-items:center}.phead.hoard .hthumb{width:64px;height:64px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 2px #d4283a88}
+/* the portal's thumbnail wears the animated Christmas Frame (the user asked), sized up for the bigger picture */
+html body .portal.hoard .phoard .vf-x_frame::before,html body .portal.hoard .phoard .vf-x_frame .xfl,html body .portal.hoard .phoard .vf-x_frame .xfp{padding:7px}
+html body .portal.hoard .phoard .vf-x_frame .xfo{width:11px;height:11px}html body .portal.hoard .phoard .vf-x_frame .xfo::before{width:4px;height:3px;top:-3px}
+html body .portal.hoard .phoard .vf-x_frame i{width:13px;height:13px}html body .portal.hoard .phoard .vf-x_frame b{transform:translateX(-50%) scale(1.5);transform-origin:50% 0}
+html body .portal.hoard .phoard .vf-x_frame .xfg{width:26px;height:26px;bottom:1px}
 #hoardx{position:fixed;inset:0;z-index:60;background:#05070c url(bg/hoard.jpg) center/cover no-repeat;overflow:auto;color:#f3eee6}
 #hoardx .hxin{min-height:100%;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(4,6,12,.78),rgba(4,6,12,.25) 40%,rgba(4,6,12,.55))}
 #hoardx .hxhead{max-width:720px;margin:0 auto;text-align:center}#hoardx h3{margin:4px 0;font-size:24px;color:#ffd98a;text-shadow:0 2px 8px #000}
@@ -13185,22 +13190,12 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #hoardx .hxtally{font-size:13px;margin-top:6px;color:#e8e0cc;text-shadow:0 1px 3px #000}
 #hoardx .hxgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:640px;width:100%;margin:auto auto 0}
 #hoardx .hxgrid.one{grid-template-columns:minmax(0,160px);justify-content:center}
-/* the presents are boxes (the user: "make the presents three dimensional"): a front, a lit top and a shaded side, the ribbon
-   running over all three and a bow on the lid */
-#hoardx .hpres{position:relative;aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(0 6px 6px #000b);transition:transform .15s;--rb:#f6d77a}
+/* the presents are drawn by giftSVG (99i_presents.js): corner-view boxes with real paper, ribbons and pom-pom bows */
+#hoardx .hpres{position:relative;aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;transition:transform .15s}
+#hoardx .hpres svg.gift{pointer-events:none}
 @media (hover:hover){#hoardx .hpres:hover{transform:translateY(-3px) rotate(-2deg)}}#hoardx .hpres:active{transform:scale(.95)}
-#hoardx .hpres.red{--c1:#e43a4c;--c2:#a0162a;--c3:#5e0a16}#hoardx .hpres.green{--c1:#3fa862;--c2:#17602e;--c3:#0a3a1a}#hoardx .hpres.gold{--c1:#f0c04c;--c2:#a87a1c;--c3:#5e420c;--rb:#d4283a}
-#hoardx .hpres.blue{--c1:#4f7fe0;--c2:#1f3c8a;--c3:#10204e}#hoardx .hpres.white{--c1:#fbf8f2;--c2:#c9c2b6;--c3:#8a8478;--rb:#d4283a}
-#hoardx .hpres .hf,#hoardx .hpres .ht,#hoardx .hpres .hs{position:absolute;pointer-events:none;
-  --rib:linear-gradient(90deg,#0000 calc(50% - 4px),var(--rb) calc(50% - 4px) calc(50% + 4px),#0000 0),linear-gradient(0deg,#0000 calc(50% - 4px),var(--rb) calc(50% - 4px) calc(50% + 4px),#0000 0)}
-#hoardx .hpres .hf{left:0;bottom:0;width:76%;height:76%;border-radius:2px;background:var(--rib),linear-gradient(160deg,var(--c1),var(--c2));box-shadow:inset 0 0 0 1px #0003,inset -4px -5px 9px #0003}
-#hoardx .hpres .ht{left:0;bottom:76%;width:76%;height:24%;transform-origin:0 100%;transform:skewX(-45deg);background:var(--rib),linear-gradient(90deg,#fff3,#fff1),var(--c1);box-shadow:inset 0 0 0 1px #0002}
-#hoardx .hpres .hs{left:76%;bottom:0;width:24%;height:76%;transform-origin:0 100%;transform:skewY(-45deg);background:linear-gradient(0deg,#0000 calc(50% - 4px),var(--rb) calc(50% - 4px) calc(50% + 4px),#0000 0),linear-gradient(90deg,#0002,#0005),var(--c3);box-shadow:inset 0 0 0 1px #0003}
-#hoardx .hpres .hs::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0000 calc(50% - 4px),#0003 calc(50% - 4px) calc(50% + 4px),#0000 0)}
-#hoardx .hpres .bow{position:absolute;left:50%;top:calc(12% - 10px);width:34px;height:20px;transform:translateX(-50%);pointer-events:none;
-  background:radial-gradient(circle at 50% 55%,var(--rb) 0 3.5px,#0000 4px),radial-gradient(ellipse 34% 42% at 27% 50%,#0000 0 38%,var(--rb) 40% 98%,#0000 100%),radial-gradient(ellipse 34% 42% at 73% 50%,#0000 0 38%,var(--rb) 40% 98%,#0000 100%);filter:drop-shadow(0 1px 1px #0008)}
 #hoardx .hpres::before{display:none}#hoardx .hpres .hwarn{pointer-events:none}
-#hoardx .hpres.lit{outline:3px solid #ff6a3c;box-shadow:0 0 22px #ff6a3c}#hoardx .hwarn{position:absolute;right:4px;bottom:2px;font-size:18px}
+#hoardx .hpres.lit{outline:3px solid #ff6a3c;outline-offset:2px;border-radius:10px;box-shadow:0 0 22px #ff6a3c}#hoardx .hwarn{position:absolute;right:4px;bottom:2px;font-size:18px}
 #hoardx .hpres.open{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:10px;filter:none;box-shadow:0 6px 14px #000a;background:rgba(12,16,26,.82);border:1px solid #ffd98a55;cursor:default;font-size:26px;text-align:center;padding:4px;animation:hxpop .35s ease-out}
 #hoardx .hpres.open::before{display:none}#hoardx .hpres.open small{font-size:10.5px;line-height:1.15;color:#f3eee6}#hoardx .hpres.open.trap{background:rgba(60,8,12,.85);border-color:#ff5a5a88}
 #hoardx .hxfoot{display:flex;justify-content:center;padding-top:6px}
@@ -13382,10 +13377,12 @@ function xwSVG(){const p=xwPaths(),side=`<g class="xwflap">${p}<g class="xwshine
 
 /* ---- the frame: garland, prism light, baubles and presents ---- */
 const XF_ORN=[['t',22,'#ffd23f'],['t',78,'#c9d6e8'],['l',34,'#d4283a'],['l',66,'#ffd23f'],['r',34,'#ffd23f'],['r',66,'#d4283a'],['b',50,'#c9d6e8']];
-const XF_GIFT=[[14,'#d4283a','#ffd23f'],[30,'#1f8a46','#ffe9a8'],[70,'#ffd23f','#d4283a'],[86,'#3a6ac8','#fff2ea']];
+const XF_GIFT=[[14,0],[31,1],[69,5],[86,2]];   /* [position along the bottom, a look from GIFT_LOOKS (99i)] */
+function xfgDefs(){if(document.getElementById('xfgdefs'))return;const d=document.createElement('div');
+  d.innerHTML=`<svg id="xfgdefs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">${XF_GIFT.map(([p,k],i)=>giftSVG('xfg'+i,GIFT_LOOKS[k],{simple:1}).replace(/^<svg[^>]*>/,`<symbol id="xfgS${i}" viewBox="0 0 100 100">`).replace(/<\/svg>$/,'</symbol>')).join('')}</svg>`;document.body.appendChild(d.firstChild)}
 {const base=vanBits;vanBits=function(v){const r=base.apply(this,arguments);if(!v||v.frame!=='x_frame')return r;
   const orn=XF_ORN.map(([s,p,c],i)=>`<u class="xfo xfo-${s}" style="--p:${p}%;--c:${c};animation-delay:${(i*.43).toFixed(2)}s"></u>`).join('');
-  const gift=XF_GIFT.map(([p,c,rb])=>`<s class="xfg" style="--p:${p}%;--c:${c};--rb:${rb}"><span class="xgt"></span><span class="xgs"></span></s>`).join('');
+  xfgDefs();const gift=XF_GIFT.map(([p],i)=>`<s class="xfg" style="--p:${p}%"><svg viewBox="0 0 100 100"><use href="#xfgS${i}"/></svg></s>`).join('');
   return {cls:r.cls,html:r.html.replace(/(<span class="vf vf-x_frame"[^>]*>)/,`$1<em class="xfl"></em><em class="xfp"></em>`).replace(/<b><\/b><\/span>/,`<b></b>${orn}${gift}</span>`)}}}
 
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -13398,7 +13395,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .vw.xw .xwv{fill:none;stroke:#ffd23f;stroke-width:.7;stroke-opacity:.75}
 .vw.xw .xwshine path{fill:url(#xwsh);stroke:none;mix-blend-mode:screen}.vw.xw .xwshine .xwv{display:none}
 .vw.xw .xwflap{transform-box:view-box;transform-origin:97px 96px;animation:xwFlap 2.8s ease-in-out infinite}
-@keyframes xwFlap{0%,100%{transform:rotate(0deg) scaleY(1)}50%{transform:rotate(-7deg) scaleY(.94)}}
+@keyframes xwFlap{0%,100%{transform:rotate(3deg) scaleY(1)}50%{transform:rotate(-13deg) scaleY(.9)}}
 .vw.xw .xwh{animation:xwGlow 2.8s ease-in-out infinite}@keyframes xwGlow{0%,100%{opacity:.75}50%{opacity:1}}
 .vw.xw .xws{transform-box:fill-box;transform-origin:center;animation:xwTw 2.2s ease-in-out infinite;opacity:0}
 @keyframes xwTw{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1.25)}}
@@ -13415,16 +13412,107 @@ html body .vf-x_frame .xfo::before{content:"";position:absolute;left:50%;top:-2p
 html body .vf-x_frame .xfo-t{top:1px;left:var(--p);transform:translateX(-50%)}html body .vf-x_frame .xfo-b{bottom:1px;left:var(--p);transform:translateX(-50%)}
 html body .vf-x_frame .xfo-l{left:0;top:var(--p);transform:translateY(-50%)}html body .vf-x_frame .xfo-r{right:0;top:var(--p);transform:translateY(-50%)}
 @keyframes xfGlint{0%,100%{filter:brightness(1)}50%{filter:brightness(1.6) drop-shadow(0 0 3px #fff)}}
-/* the frame's presents are little boxes too: a front, a lit lid and a shaded side, ribbon over all three */
-html body .vf-x_frame .xfg{position:absolute;bottom:2px;left:var(--p);width:9px;height:8px;transform:translateX(-62%);text-decoration:none;border-radius:1px;
-  background:linear-gradient(90deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),linear-gradient(0deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),var(--c);box-shadow:0 1px 2px #000a}
-html body .vf-x_frame .xfg .xgt{position:absolute;left:0;bottom:100%;width:100%;height:3px;transform-origin:0 100%;transform:skewX(-45deg);
-  background:linear-gradient(90deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),linear-gradient(#fff6,#fff3),var(--c)}
-html body .vf-x_frame .xfg .xgs{position:absolute;left:100%;bottom:0;width:3px;height:100%;transform-origin:0 100%;transform:skewY(-45deg);
-  background:linear-gradient(0deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),linear-gradient(#0006,#0006),var(--c)}
-html body .vf-x_frame .xfg::before{content:"";position:absolute;left:62%;top:-7px;width:9px;height:4px;transform:translateX(-50%);background:radial-gradient(circle at 25% 60%,var(--rb) 45%,#0000 50%),radial-gradient(circle at 75% 60%,var(--rb) 45%,#0000 50%)}
+/* the frame's presents: little corner-view gift boxes with pom-pom bows (giftSVG, 99i) */
+html body .vf-x_frame .xfg{position:absolute;bottom:0;left:var(--p);width:15px;height:15px;transform:translateX(-50%);text-decoration:none;filter:drop-shadow(0 1px 1px #000a)}
+html body .vf-x_frame .xfg svg{display:block;width:100%;height:100%;overflow:visible}
 html body .u .vf-x_frame .xfo,html body .mgrid .vf-x_frame .xfo{width:6px;height:6px}
 @media (prefers-reduced-motion:reduce){.vw.xw .xwflap,.vw.xw .xws,.vw.xw .xwh,html body .vf-x_frame .xfp,html body .vf-x_frame .xfo{animation:none}.vw.xw .xws{opacity:.8}}
+</style>`);
+/* ---- 99i_presents.js ---- */
+/* ============ Proper presents (2026-12-05) ============
+   The user: "they should look like proper presents, not a quick paint job", with two pictures of what they meant: cube
+   gift boxes seen from a corner, wrapped in dotted, striped and plaid paper with satin ribbons up each side, a big puffy
+   pom-pom bow of many pointed loops on top; and light-up glitter boxes glowing from inside with twinkling lights.
+   giftSVG draws one: two side faces and the top in corner view, the paper laid on each face in its own perspective, the
+   ribbons crossing on the top, the pom-pom bow (an outer ring of darker loops, an inner ring of lighter ones, a shine on
+   each), and for the glitter looks an inner glow with twinkling lights. Used by the troll's hoard (99f: each present its
+   own look) and the Christmas Frame's little presents (99h, simplified, as shared symbols). */
+const GIFT_LOOKS=[
+ {p:['#c8182c','#ffffff'],pat:'flakes',r:['#ffe680','#b8860b'],bow:'satin'},                 /* red, white snowflakes, gold satin bow */
+ {p:['#f7f3ea','#1f7a3e','#d4283a'],pat:'trees',r:['#e0283c','#8a0c18'],bow:'satin',tag:1},  /* white, little trees, red satin bow, a tag */
+ {p:['#b88a5a','#2e7a3e','#c8182c'],pat:'holly',r:['#d9c29a','#8a6a3a'],bow:'sprig'},         /* kraft paper, holly, twine and a pine sprig */
+ {p:['#1f7a3e','#ffffff','#d4283a'],pat:'canes',r:['#e0283c','#8a0c18'],bow:'satin'},        /* green, candy canes, red satin bow */
+ {p:['#d4a84a','#fff6dc'],pat:'flakes',r:['#ffe680','#b8860b'],bow:'satin',tag:1},           /* gold, white snowflakes, gold bow, a tag */
+ {p:['#2e6a3e','#c98a4a','#ffffff'],pat:'ginger',r:['#e0283c','#8a0c18'],bow:'pom'},          /* green, gingerbread men, red pom-pom */
+ {p:['#1f8a46','#f4f1e8'],pat:'dots',r:['#ff4a5a','#a0101e'],bow:'pom'},                      /* green, white dots, red pom-pom */
+ {p:['#d9a73a','#c8182c','#f4f1e8'],pat:'stripes',r:['#ff4a5a','#a0101e'],bow:'pom'},         /* gold, red stripes */
+ {p:['#f4f1e8','#d4283a','#1f8a46'],pat:'plaid',r:['#3fbf6a','#0f5a2c'],bow:'pom'},           /* white, red and green plaid */
+ {p:['#14284e','#ffd23f'],pat:'stars',r:['#eef2f8','#9aa4b8'],bow:'satin'},                  /* midnight blue, gold stars, silver bow */
+ {p:['#d4283a','#ff8a8a'],pat:'glitter',r:['#3fbf6a','#0f5a2c'],bow:'pom',lit:1},             /* light-up: red glitter, green pom-pom */
+ {p:['#2a5fd0','#9ec4ff'],pat:'glitter',r:['#f4f6fa','#a8b2c4'],bow:'pom',lit:1},             /* light-up: blue glitter, white pom-pom */
+ {p:['#1f9a4a','#9affc0'],pat:'glitter',r:['#ffe680','#c99a1a'],bow:'satin',lit:1}];          /* light-up: green glitter, gold bow (the white one was dropped: the user) */
+const GIFT_T={trees:18,holly:18,canes:16,ginger:18,flakes:16,stars:14};
+function giftTile(L){const [a,b,c]=L.p,c3=c||b,T=GIFT_T[L.pat]||12;let o=`<rect width="${T}" height="${T}" fill="${a}"/>`;
+  if(L.pat==='dots')return o+`<circle cx="3" cy="3" r="1.3" fill="${b}"/><circle cx="9" cy="9" r="1.3" fill="${b}"/>`;
+  if(L.pat==='stripes')return o+`<rect x="2" width="3.4" height="12" fill="${b}"/><rect x="7.4" width="1" height="12" fill="${c3}"/><rect x="9.6" width=".6" height="12" fill="${b}"/>`;
+  if(L.pat==='plaid')return o+`<path d="M-3 9L9-3M3 15L15 3" stroke="${b}" stroke-width="2.6"/><path d="M-3 3L9 15M3-3L15 9" stroke="${c3}" stroke-width="2.6" opacity=".85"/><path d="M0 12L12 0" stroke="${b}" stroke-width=".6"/>`;
+  if(L.pat==='glitter')return o+`<circle cx="2" cy="3" r=".6" fill="${b}"/><circle cx="7" cy="1.5" r=".45" fill="#fff"/><circle cx="9.5" cy="6" r=".6" fill="${b}"/><circle cx="4" cy="8.5" r=".5" fill="#fff" opacity=".8"/><circle cx="10" cy="10.5" r=".45" fill="${b}"/><circle cx="1" cy="10" r=".35" fill="#fff"/><circle cx="6" cy="5.5" r=".35" fill="${b}"/>`;
+  const tree=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})"><rect x="-.6" y="3.2" width="1.2" height="1.6" fill="#7a4a22"/><path d="M0-4.6L2.6-.6H1.4L3.4 3.4H-3.4L-1.4-.6H-2.6Z" fill="${b}"/><path d="M-1.6 1.6H1.4" stroke="${c3}" stroke-width=".4"/><circle cx="-1" cy="2.4" r=".45" fill="${c3}"/><circle cx="1.3" cy=".4" r=".45" fill="#ffd23f"/><path d="M0-5.8L.4-4.9L1.3-4.8L.6-4.2L.8-3.3L0-3.8L-.8-3.3L-.6-4.2L-1.3-4.8L-.4-4.9Z" fill="#ffd23f"/></g>`;
+  const flake=(x,y,k,cl)=>`<g transform="translate(${x} ${y}) scale(${k})" stroke="${cl}" stroke-width=".55" stroke-linecap="round" fill="none"><path d="M0-3.6V3.6M-3.1-1.8L3.1 1.8M-3.1 1.8L3.1-1.8"/><path d="M-.9-2.7L0-1.9L.9-2.7M-.9 2.7L0 1.9L.9 2.7M-2.8-.5L-1.6-.9L-1.9-2M2.8.5L1.6.9L1.9 2M-2.8.5L-1.6.9L-1.9 2M2.8-.5L1.6-.9L1.9-2"/></g>`;
+  if(L.pat==='trees')return o+tree(5,6,1)+tree(14,15,.8)+`<circle cx="14" cy="4" r=".5" fill="${c3}"/><circle cx="4" cy="15" r=".5" fill="${b}"/>`;
+  if(L.pat==='flakes')return o+flake(4.5,4.5,1,b)+flake(12,12,.7,b)+`<circle cx="12" cy="3" r=".45" fill="${b}"/><circle cx="3" cy="12.5" r=".45" fill="${b}"/>`;
+  if(L.pat==='stars')return o+`<path d="M4 1.2l.8 1.9 2 .1-1.6 1.3.6 2L4 5.4 2.2 6.5l.6-2L1.2 3.2l2-.1z" fill="${b}"/><path d="M10.5 8.2l.5 1.2 1.3.1-1 .8.4 1.3-1.2-.7-1.2.7.4-1.3-1-.8 1.3-.1z" fill="${b}"/><circle cx="11" cy="3" r=".4" fill="#fff"/><circle cx="3.5" cy="11" r=".4" fill="#fff"/>`;
+  if(L.pat==='canes')return o+`<g fill="none" stroke-linecap="round"><path d="M4 13V6.2a2.4 2.4 0 0 1 4.8 0" stroke="${b}" stroke-width="1.6"/><path d="M4 13V6.2a2.4 2.4 0 0 1 4.8 0" stroke="${c3}" stroke-width="1.6" stroke-dasharray="1 1.1"/></g><circle cx="12.5" cy="12" r=".7" fill="${b}"/><circle cx="13" cy="4" r=".5" fill="${c3}"/>`;
+  if(L.pat==='holly')return o+`<g transform="translate(6 6) rotate(-20)"><path d="M0 0C1.5-1.8 3.8-1.6 5-.6C3.9-.2 3.8.8 2.6.9C1.8 1.2.9.6 0 0Z" fill="${b}"/><path d="M0 0C-1.5-1.8-3.8-1.6-5-.6C-3.9-.2-3.8.8-2.6.9C-1.8 1.2-.9.6 0 0Z" fill="${b}"/></g><circle cx="5.4" cy="7" r=".9" fill="${c3}"/><circle cx="6.9" cy="7.4" r=".9" fill="${c3}"/><circle cx="6.1" cy="8.3" r=".9" fill="${c3}"/>
+    <g transform="translate(14 14) rotate(30) scale(.7)"><path d="M0 0C1.5-1.8 3.8-1.6 5-.6C3.9-.2 3.8.8 2.6.9C1.8 1.2.9.6 0 0Z" fill="${b}"/><path d="M0 0C-1.5-1.8-3.8-1.6-5-.6C-3.9-.2-3.8.8-2.6.9C-1.8 1.2-.9.6 0 0Z" fill="${b}"/></g><circle cx="14" cy="14.6" r=".7" fill="${c3}"/>`;
+  if(L.pat==='ginger')return o+`<g transform="translate(5 6)" fill="${b}"><circle cx="0" cy="-2.6" r="1.5"/><path d="M-1-1.4H1L3-.6L2.7.3L1 0L1.4 2.8L.4 3L0 1.4L-.4 3L-1.4 2.8L-1 0L-2.7.3L-3-.6Z"/><path d="M-1.4.6H1.4" stroke="${c3}" stroke-width=".3"/><circle cx="-.5" cy="-2.8" r=".25" fill="${c3}"/><circle cx=".5" cy="-2.8" r=".25" fill="${c3}"/></g>`+
+    `<g fill="none" stroke-linecap="round" transform="translate(9 9)"><path d="M3 7V2.2a1.8 1.8 0 0 1 3.6 0" stroke="#fff" stroke-width="1.2"/><path d="M3 7V2.2a1.8 1.8 0 0 1 3.6 0" stroke="#d4283a" stroke-width="1.2" stroke-dasharray=".8 .8"/></g><circle cx="15" cy="4" r=".5" fill="#fff"/>`;
+  return o}
+/* the drawing: id keeps its patterns and gradients apart from other presents; s.simple drops the paper and lights (tiny presents) */
+function giftSVG(id,L,s){s=s||{};const f=n=>Math.round(n*10)/10,P=(x,y)=>`${f(x)} ${f(y)}`;
+  const h=s.tall?50:42,Bx=50,By=95,Lx=-36,Ly=-12,Rx=36,Ry=-12,Tx=Bx,Ty=By-h,[r0,r1]=L.r,rw=L.bow==='sprig'?2.2:7;
+  const lf=`M${P(Bx,By)}L${P(Bx+Lx,By+Ly)}L${P(Bx+Lx,By+Ly-h)}L${P(Tx,Ty)}Z`,rf=`M${P(Bx,By)}L${P(Bx+Rx,By+Ry)}L${P(Bx+Rx,By+Ry-h)}L${P(Tx,Ty)}Z`,
+    tp=`M${P(Tx,Ty)}L${P(Tx+Lx,Ty+Ly)}L${P(Tx+Lx+Rx,Ty+Ly+Ry)}L${P(Tx+Rx,Ty+Ry)}Z`;
+  /* a ribbon up the middle of a face (u: that face's edge vector), and the two bands across the top */
+  const band=(ux,uy)=>{const n=Math.hypot(ux,uy),ax=ux/n*rw/2,ay=uy/n*rw/2,mx=Bx+ux/2,my=By+uy/2;return `M${P(mx-ax,my-ay)}L${P(mx+ax,my+ay)}L${P(mx+ax,my+ay-h)}L${P(mx-ax,my-ay-h)}Z`};
+  const tband=(ux,uy,vx,vy)=>{const n=Math.hypot(ux,uy),ax=ux/n*rw/2,ay=uy/n*rw/2,mx=Tx+ux/2,my=Ty+uy/2;return `M${P(mx-ax,my-ay)}L${P(mx+ax,my+ay)}L${P(mx+ax+vx,my+ay+vy)}L${P(mx-ax+vx,my-ay+vy)}Z`};
+  const Cx=Tx+(Lx+Rx)/2,Cy=Ty+(Ly+Ry)/2;
+  /* the pom-pom bow: pointed loops around the knot, the back ones darker and shorter-looking, the front ones lighter */
+  const petal=(a,L0,w,cls)=>{const ca=Math.cos(a),sa=Math.sin(a)*.62-.38,n=Math.hypot(ca,sa),ux=ca/n,uy=sa/n,px=-uy,py=ux,tx=Cx+ux*L0,ty=Cy-4+uy*L0,mx=Cx+ux*L0*.55,my=Cy-4+uy*L0*.55;
+    return `<path class="${cls}" d="M${P(Cx,Cy-4)}Q${P(mx+px*w,my+py*w)} ${P(tx,ty)}Q${P(mx-px*w,my-py*w)} ${P(Cx,Cy-4)}Z"/><path class="gsh" d="M${P(Cx+ux*3,Cy-4+uy*3)}Q${P(mx+px*w*.35,my+py*w*.35)} ${P(tx-ux*3,ty-uy*3)}"/>`};
+  const bk=L.bow||'pom';let bow='';
+  if(bk==='pom'){for(let i=0;i<11;i++){const a=-Math.PI/2+(i/11)*Math.PI*2+.15;bow+=petal(a,21+(i%2)*3,6.5,'gb2')}
+  for(let i=0;i<8;i++){const a=-Math.PI/2+(i/8)*Math.PI*2+.4;bow+=petal(a,15+(i%2)*2,5.5,'gb1')}
+  for(let i=0;i<5;i++){const a=-Math.PI/2+(i/5)*Math.PI*2;bow+=petal(a,9,4.5,'gb1')}}
+  else if(bk==='satin'){const X=Cx,Y=Cy-3;
+    const loop=d=>`<path d="M${P(X,Y)}C${P(X+d*8,Y-16)} ${P(X+d*30,Y-18)} ${P(X+d*29,Y-6)}C${P(X+d*28,Y+2)} ${P(X+d*14,Y+3)} ${P(X,Y)}Z"/><path class="gin" d="M${P(X+d*4,Y-2)}C${P(X+d*10,Y-11)} ${P(X+d*22,Y-12)} ${P(X+d*23,Y-6)}C${P(X+d*19,Y-3)} ${P(X+d*10,Y-2)} ${P(X+d*4,Y-2)}Z"/><path class="gsh" d="M${P(X+d*6,Y-8)}C${P(X+d*12,Y-14)} ${P(X+d*20,Y-15)} ${P(X+d*25,Y-11)}"/>`;
+    const tail=(d,len)=>`<path d="M${P(X-d*1.5,Y+1)}C${P(X+d*6,Y+8)} ${P(X+d*9,Y+len*.6)} ${P(X+d*12,Y+len)}L${P(X+d*8.5,Y+len-3)}L${P(X+d*6,Y+len+2)}C${P(X+d*4,Y+len*.6)} ${P(X+d*1,Y+8)} ${P(X-d*1.5,Y+4)}Z"/><path class="gsh" d="M${P(X+d*2,Y+5)}C${P(X+d*5,Y+10)} ${P(X+d*7,Y+len*.6)} ${P(X+d*9,Y+len-2)}"/>`;
+    bow=tail(-1,26)+tail(1,22)+loop(-1)+loop(1)+`<rect x="${f(X-4.2)}" y="${f(Y-4.5)}" width="8.4" height="8" rx="2.4"/><path class="gsh" d="M${P(X-2.5,Y-2.8)}H${P(X+1.5,Y-2.8).split(' ')[0]}"/>`}
+  else{const X=Cx,Y=Cy-2;let n='';for(let i=0;i<16;i++){const a=Math.PI*(.95+i/15*1.1),r=9+((i*7)%5);n+=`<path d="M${P(X,Y)}L${P(X+Math.cos(a)*r,Y+Math.sin(a)*r*.7)}" stroke="${i%2?'#1f6a34':'#2e8a46'}" stroke-width="1.4" stroke-linecap="round"/>`}
+    for(let i=0;i<12;i++){const a=Math.PI*(-.1+i/11*1.1),r=8+((i*5)%4);n+=`<path d="M${P(X,Y)}L${P(X+Math.cos(a)*r,Y+Math.sin(a)*r*.6-2)}" stroke="${i%2?'#2a7a40':'#3a9a52'}" stroke-width="1.2" stroke-linecap="round"/>`}
+    bow=`<g class="gsprig" stroke="none">${n}<circle cx="${f(X-2)}" cy="${f(Y-1)}" r="2.3" fill="#d4182c" stroke="#7a0a14" stroke-width=".5"/><circle cx="${f(X+2.2)}" cy="${f(Y-.4)}" r="2.3" fill="#e0283c" stroke="#7a0a14" stroke-width=".5"/><circle cx="${f(X)}" cy="${f(Y+2)}" r="2.3" fill="#c8182c" stroke="#7a0a14" stroke-width=".5"/><circle cx="${f(X-2.6)}" cy="${f(Y-1.8)}" r=".7" fill="#fff" opacity=".8"/><circle cx="${f(X+1.6)}" cy="${f(Y-1.2)}" r=".7" fill="#fff" opacity=".8"/></g>`}
+  const tag=L.tag&&!s.simple?`<g class="gtag"><path d="M${P(Cx,Cy-2)}C${P(Cx-6,Cy+6)} ${P(Cx-14,Cy+10)} ${P(Cx-18,Cy+16)}" stroke="#e8dcc0" stroke-width=".6" fill="none"/>
+    <g transform="translate(${f(Cx-26)} ${f(Cy+14)}) rotate(-14)"><path d="M3 0H16V11H3L0 5.5Z" fill="#e8d4a8" stroke="#8a6a3a" stroke-width=".5"/><circle cx="4" cy="5.5" r="1" fill="#8a6a3a"/><path d="M7 4H14M7 7H12" stroke="#c8182c" stroke-width=".7" stroke-linecap="round"/></g></g>`:'';
+  const lit=L.lit&&!s.simple,M=(a,b,c,d)=>`matrix(${a} ${b} ${c} ${d} 0 0)`,q=Math.atan2(12,36)*180/Math.PI;
+  const T=GIFT_T[L.pat]||12,pat=s.simple?'':`<pattern id="${id}pl" width="${T}" height="${T}" patternUnits="userSpaceOnUse" patternTransform="skewY(${f(q)})">${giftTile(L)}</pattern>
+   <pattern id="${id}pr" width="${T}" height="${T}" patternUnits="userSpaceOnUse" patternTransform="skewY(${f(-q)})">${giftTile(L)}</pattern>
+   <pattern id="${id}pt" width="${T}" height="${T}" patternUnits="userSpaceOnUse" patternTransform="${M(.949,-.316,.949,.316)}">${giftTile(L)}</pattern>`;
+  const fill=k=>s.simple?L.p[0]:`url(#${id}p${k})`;
+  let lights='';if(lit){const pts=[[28,64],[40,80],[22,82],[34,52],[62,80],[74,66],[66,52],[80,78],[46,70],[56,62]];
+    lights=`<g class="glights">${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="1.6" style="animation-delay:${(i*.29%1.8).toFixed(2)}s"/>`).join('')}</g>`}
+  return `<svg class="gift" viewBox="0 0 100 100" aria-hidden="true"><defs>${pat}
+   <linearGradient id="${id}rv" x1="0" x2="1"><stop offset="0" stop-color="${r1}"/><stop offset=".4" stop-color="${r0}"/><stop offset=".55" stop-color="#fff" stop-opacity=".85"/><stop offset=".7" stop-color="${r0}"/><stop offset="1" stop-color="${r1}"/></linearGradient>
+   <radialGradient id="${id}bw" cx=".45" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="${r0}"/><stop offset="1" stop-color="${r1}"/></radialGradient>
+   ${lit?`<radialGradient id="${id}gl" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#fff6d0" stop-opacity=".75"/><stop offset=".6" stop-color="${L.p[1]}" stop-opacity=".25"/><stop offset="1" stop-color="${L.p[0]}" stop-opacity="0"/></radialGradient>`:''}</defs>
+   ${lit?`<ellipse cx="50" cy="88" rx="50" ry="13" fill="${L.p[1]}" opacity=".35"/>`:''}<ellipse cx="50" cy="93" rx="42" ry="7" fill="#000" opacity=".35"/>
+   <g stroke="#000" stroke-opacity=".3" stroke-width=".6" stroke-linejoin="round"><path d="${lf}" fill="${fill('l')}"/><path d="${rf}" fill="${fill('r')}"/><path d="${tp}" fill="${fill('t')}"/></g>
+   ${lit?`<path d="${lf}" fill="url(#${id}gl)"/><path d="${rf}" fill="url(#${id}gl)"/>`:''}
+   <path d="${lf}" fill="#fff" fill-opacity=".06"/><path d="${rf}" fill="#000" fill-opacity=".24"/><path d="${tp}" fill="#fff" fill-opacity=".14"/>
+   ${lights}
+   <path d="${band(Lx,Ly)}" fill="url(#${id}rv)"/><path d="${band(Rx,Ry)}" fill="url(#${id}rv)"/><path d="${band(Rx,Ry)}" fill="#000" fill-opacity=".2"/>
+   <path d="${tband(Lx,Ly,Rx,Ry)}" fill="${r0}"/><path d="${tband(Rx,Ry,Lx,Ly)}" fill="${r0}"/><path d="${tband(Rx,Ry,Lx,Ly)}" fill="#fff" fill-opacity=".18"/>
+   <path d="M${P(Tx+Lx+1,Ty+Ly)}L${P(Tx,Ty+1)}L${P(Tx+Rx-1,Ty+Ry)}" stroke="#fff" stroke-opacity=".45" stroke-width=".9" fill="none"/>
+   <g class="gbow" fill="url(#${id}bw)" stroke="${r1}" stroke-width=".55" stroke-linejoin="round">${bow}</g>
+   ${bk==='pom'?`<circle cx="${f(Cx)}" cy="${f(Cy-4)}" r="3.4" fill="url(#${id}bw)" stroke="${r1}" stroke-width=".6"/>`:''}${tag}
+  </svg>`}
+document.head.insertAdjacentHTML('beforeend',`<style>
+svg.gift{display:block;width:100%;height:100%;overflow:visible}
+svg.gift .gb2{filter:brightness(.78)}
+svg.gift .gsh{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:.8;stroke-linecap:round}
+svg.gift .gin{fill:#000;fill-opacity:.28;stroke:none}
+svg.gift .glights circle{fill:#fff8d8;filter:drop-shadow(0 0 2px #ffe680);animation:giftTw 1.8s ease-in-out infinite}
+@keyframes giftTw{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){svg.gift .glights circle{animation:none;opacity:.8}}
 </style>`);
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
@@ -13450,7 +13538,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='282c96465b',OFF_N=177;
+const OFF_VER='3992be3e78',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
