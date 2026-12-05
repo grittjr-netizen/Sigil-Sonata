@@ -13788,7 +13788,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='8580d23ce6',OFF_N=177;
+const OFF_VER='10f0445ca3',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
@@ -13835,7 +13835,11 @@ addEventListener('load',()=>setTimeout(offStatus,700));setInterval(offStatus,250
 </script>
 <script>
 /* offline: the service worker keeps a copy of the game on the phone; new versions download in the background and apply on the next launch */
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
+/* look for a new version whenever the app comes back to the front and every 20 minutes while open (2026-12-05: a home-screen
+   app is often resumed rather than reloaded, so it never checked and updates didn't show) */
+if('serviceWorker' in navigator){const offCheck=()=>navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')offCheck()});addEventListener('focus',offCheck);setInterval(offCheck,20*60*1000)}
 /* ask the browser to keep this game's storage (your save) instead of clearing it under storage pressure */
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 </script></body></html>
