@@ -13223,6 +13223,39 @@ html body .portal.hoard .phoard .vf-x_frame .xfg{width:26px;height:26px;bottom:1
 @media (prefers-reduced-motion:reduce){#hoardx .hpres,#hoardx .hpres.open{transition:none;animation:none}}
 @media (max-width:420px){#hoardx .hxgrid{gap:7px}#hoardx h3{font-size:20px}}
 </style>`);
+
+/* ---- falling to the troll: he comes back through the cave (the user, 2026-12-05: "the image of the troll appears small then
+   gets bigger and bigger near the entrance of the background cave") ----
+   His cut-out stands in the cave mouth of bg/hoard.jpg (at 900,250 of the 1376x768 picture, placed by the same cover/centre
+   fit the background uses) and grows as he walks back: small and far while you have two grabs, nearer with one, and filling
+   the doorway when he's back. Each stage keeps creeping closer while you hesitate. */
+const HX_CAVE={w:1376,h:768,x:900,y:250};
+function hxTrollPlace(){const d=document.getElementById('hoardx'),t=d&&d.querySelector('.hxtroll');if(!d)return;if(!t){d.style.backgroundPosition=d.style.backgroundSize='';return}
+  /* on a tall phone screen the picture is cropped at the sides: slide it so the cave mouth sits at 60% across */
+  const W=d.clientWidth,H=d.clientHeight,s=Math.max(W/HX_CAVE.w,H/HX_CAVE.h),iw=HX_CAVE.w*s,ih=HX_CAVE.h*s,ox=Math.max(W-iw,Math.min(0,W*.6-HX_CAVE.x*s)),oy=(H-ih)/2;
+  d.style.backgroundSize=`${iw}px ${ih}px`;d.style.backgroundPosition=`${ox}px ${oy}px`;
+  const top=oy+HX_CAVE.y*s;t.style.left=(ox+HX_CAVE.x*s)+'px';t.style.top=top+'px';t.style.height=Math.round(ih*.9)+'px';
+  /* how far down the screen he walks once he's back: his feet end near the bottom, in front of the presents */
+  t.style.setProperty('--dn',Math.max(0,H*.97-top)+'px')}
+{const base=hoardScreen;hoardScreen=function(){const r=base.apply(this,arguments);const H=CH().hoard,d=document.getElementById('hoardx');
+  if(H&&H.fell&&d){const st=H.trollBack?'back':H.grabs>=2?'far':'near';(d.querySelector('.hxin')||d).insertAdjacentHTML('afterbegin',`<div class="hxtroll ${st}" aria-hidden="true"><img src="portraits/tw_troll_full.webp" alt=""></div>`);hxTrollPlace()}
+  else hxTrollPlace()
+  return r}}
+window.addEventListener('resize',()=>{try{hxTrollPlace()}catch(e){}});
+document.head.insertAdjacentHTML('beforeend',`<style>
+#hoardx{position:fixed}#hoardx .hxin{position:relative}#hoardx .hxhead,#hoardx .hxgrid,#hoardx .hxfoot{position:relative;z-index:1}
+#hoardx .hxtroll{position:absolute;z-index:0;pointer-events:none;aspect-ratio:560/524;transform-origin:50% 100%;transform:translate(-50%,-100%) scale(.1)}
+#hoardx .hxtroll img{display:block;height:100%;width:auto;filter:brightness(1) contrast(1.1) drop-shadow(0 0 3px rgba(170,210,255,.9)) drop-shadow(0 0 14px rgba(120,170,255,.45));animation:hxSway 1.6s ease-in-out infinite}
+#hoardx .hxtroll.far{animation:hxFar 26s cubic-bezier(.3,.1,.6,1) forwards}
+#hoardx .hxtroll.near{animation:hxNear 16s cubic-bezier(.3,.1,.6,1) forwards}
+#hoardx .hxtroll.back{animation:hxBack .9s cubic-bezier(.3,.7,.3,1.1) forwards}
+#hoardx .hxtroll.back img{filter:brightness(1.05) contrast(1.1) drop-shadow(0 0 4px rgba(255,120,120,.8)) drop-shadow(0 0 24px #000)}
+@keyframes hxFar{from{transform:translate(-50%,-100%) scale(.1)}to{transform:translate(-50%,-100%) scale(.26)}}
+@keyframes hxNear{from{transform:translate(-50%,-100%) scale(.3)}to{transform:translate(-50%,calc(-100% + var(--dn,0px)*.25)) scale(.5)}}
+@keyframes hxBack{from{transform:translate(-50%,calc(-100% + var(--dn,0px)*.25)) scale(.5)}to{transform:translate(-50%,calc(-100% + var(--dn,0px))) scale(1)}}
+@keyframes hxSway{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-2%) rotate(1.5deg)}}
+@media (prefers-reduced-motion:reduce){#hoardx .hxtroll img{animation:none}}
+</style>`);
 /* ---- 99g_hoard_view.js ---- */
 /* ============ The Christmas Hoard: the over-the-shoulder view (2026-12-05, the user's design) ============
    "The POV should be closer to third person and not top down. Use shadow and monster size to emulate a 3 dimensional
@@ -13651,7 +13684,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='62cf74406c',OFF_N=177;
+const OFF_VER='2ad4c06454',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
