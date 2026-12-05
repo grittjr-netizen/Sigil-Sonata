@@ -11467,6 +11467,9 @@ const twQty=W=>1+W.fm.rw+W.st.qty+twGreedAll(W);
 function twGreedAll(W){return 0}
 
 /* ---------- monsters ---------- */
+/* weapon hits (Zach's hand and boot, every echo's blade, claws, bash...) are one fixed size (2026-12-05, the user: the hand
+   was sized from the target, so on the big Troll it covered him). 16 is about a normal monster's radius. */
+const TW_HIT_R=16;
 function twSpawn(W,o={}){const R=W.R,f=R.floor,a=Math.random()*Math.PI*2,d=o.d||320,B=o.boss,fm=W.fm;
   let T,rar=0,key;
   if(B)T=B;else if(o.uniq){const U=o.uniq;key=U.b;T={...TWMOB[U.b],k:U.b,un:U.n};rar=3}else{key=o.k||pick(W.th.mobs);T={...TWMOB[key],k:key}}
@@ -11505,7 +11508,7 @@ function twStep(W,dt){if(W.over)return;const R=W.R,fm=W.fm;W.t+=dt;R.t+=dt;
     if(d<=v+s.t.r*.5){W.shots.splice(i,1);
       if(s.lob)twBurstAt(W,s.t.x,s.t.y,s.r,s.P,1);
       else{const t=s.t,hs=s.hs||new Set();hs.add(t);const tx=t.x,ty=t.y;
-        if(s.wst&&s.wst!=='orb'&&!W.sim)W.fx.push({k:'w_'+s.wst,x:tx,y:ty,ang:Math.atan2(ty-W.ey,tx-W.ex)+(Math.random()-.5)*.6,age:0,dur:s.wst==='stomp'?.5:.32,r:t.r,col:TWEL[W.R.el]||'#fff'});
+        if(s.wst&&s.wst!=='orb'&&!W.sim)W.fx.push({k:'w_'+s.wst,x:tx,y:ty,ang:Math.atan2(ty-W.ey,tx-W.ex)+(Math.random()-.5)*.6,age:0,dur:s.wst==='stomp'?.5:.32,r:TW_HIT_R,col:TWEL[W.R.el]||'#fff'});
         twHit(W,t,s.P,s.mul,hs);
         if(s.pierce>0){const n=twNearest(W,tx,ty,hs,220);if(n)W.shots.push({...s,x:tx,y:ty,px:tx,py:ty,t:n.m,pierce:s.pierce-1,hs,delay:0})}}}
     else{s.x+=dx/d*v;s.y+=dy/d*v}}
@@ -12831,7 +12834,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='3825e13131',OFF_N=175;
+const OFF_VER='2eee8e6a1a',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
