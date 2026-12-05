@@ -12939,6 +12939,360 @@ function bsnapFixSets(b){if(!b)return;
   fix(b);[...(b.allies||[]),...(b.enemies||[])].forEach(fix);
   ['seenD','seenB'].forEach(k=>{if(b[k]&&!(b[k] instanceof Set))b[k]=new Set(Object.keys(b[k]).length?Object.keys(b[k]):[])})}
 {const base=battleResume;battleResume=function(j){const ok=base.apply(this,arguments);if(ok&&B)bsnapFixSets(B);return ok}}
+/* ---- 99f_hoard.js ---- */
+/* ============ The Christmas Hoard (2026-12-05; the user's design, art/CHRISTMAS_HOARD_PLAN.md) ============
+   After the story, the Way's portal becomes the Christmas Hoard: two echoes of your choice walk five levels of a dark winter
+   forest (the one behind the troll's picture) against the Abyss's monsters, a mini boss ends level 3, and the Christmas Troll
+   waits at the end of level 5. Beat him and his hoard opens: 15 wrapped presents, opened one at a time. Fall to him and one
+   present falls off his sack. Built on the Tower engine as a run with mode 'hoard' (like the Way, 99b_way_climb.js); the
+   over-the-shoulder view is 99g_hoard_view.js. Music: the user's "Bells in the Dark" (music/area-hoard.m4a).
+   State: S.choard {runs, wins, trollWins, run, hoard, last}; run is the Tower run R, hoard the presents waiting to be opened. */
+const CH=()=>S.choard||(S.choard={runs:0,wins:0,trollWins:0,run:null,hoard:null,last:null});
+const isHoard=W=>!!(W&&W.R&&W.R.mode==='hoard');
+const HOARD={levels:5,goal:f=>18+6*f,
+  hpSec:[.5,.8,1.3,2,3],          /* a normal monster's HP: this many seconds of the team's damage as it entered, by level */
+  atkP:[.018,.024,.032,.042,.055],/* a normal monster's hit: this share of the leading echo's HP (after its DEF), by level */
+  miniSec:30,miniAtk:.06,trollHp:1e14,trollAtk:.075,
+  quake:[12,16],quakeStun:2.5,quakeDmg:.08,devour:[17,23],devourCut:.3,devourHeal:.1,
+  glyphCh:{2:.06,3:.25},modCh:{2:.03,3:.12},cosCh:.4,miniTin:[10,20],trollTin:[20,40],walk:1.8};
+const HMODS={ward:{i:'🛡️',n:'Trap Ward',d:'blocks one trap'},dbl:{i:'✨',n:'Double Haul',d:'doubles the hoard’s loot'},lantern:{i:'🏮',n:'Lantern',d:'reveals one trapped present'}};
+/* the forest, level by level: the Abyss's monsters (full cut-out figures), deeper and darker */
+const HTH={
+ 1:{n:'The Forest’s Edge',i:'🌲',mobs:['ab_crawler','ab_gnawer','ab_wretch','ab_shrieker'],tint:'#2a3a52',fog:[22,30,44]},
+ 2:{n:'The Frozen Wood',i:'❄️',mobs:['ab_stalker','ab_hag','ab_crawler','ab_gnawer'],tint:'#24344c',fog:[20,27,40]},
+ 3:{n:'The Hollow Pines',i:'🌑',mobs:['ab_angler','ab_lurker','ab_wyrm','ab_wretch'],tint:'#202e46',fog:[18,24,38]},
+ 4:{n:'The Bone Thicket',i:'🦴',mobs:['ab_gravel','ab_stalker','ab_shrieker','ab_hag'],tint:'#1c283e',fog:[16,21,34]},
+ 5:{n:'The Troll’s Wood',i:'🎄',mobs:['ab_angler','ab_hag','ab_lurker','ab_gravel','ab_wyrm'],tint:'#182236',fog:[14,18,30]}};
+
+/* ---- a new run: the first echo leads (the engine's echo), the second walks beside it (the companion) ---- */
+function hoardNewRun(mA,mB){const R=twNewRun({uid:mA.uid,fam:mA.fam,el:mA.el});
+  Object.assign(R,{mode:'hoard',boss:'troll',mini:pick(Object.keys(TWMINI)),bossDone:{},phase:'climb',k0:0,hmods:{ward:0,dbl:0,lantern:0},dps0:null});
+  R.maps={};for(let f=1;f<=HOARD.levels;f++)R.maps[f]={th:'h'+f,mods:[]};
+  if(mB)R.comp={uid:mB.uid,fk:mB.fam,el:mB.el,hpf:1};return R}
+
+/* ---- main-game stats, grown by the run: the run's tower stats over its own Lv 1 stats, on top of the main game's ---- */
+{const base=twStats;twStats=function(R,fm){const o=base.apply(this,arguments);if(!R||R.mode!=='hoard'||!R.uid)return o;const m=getMon(R.uid);if(!m)return o;
+  let g;try{g=monStats(m).total}catch(e){return o}
+  const o1=base({...R,lv:1,up:{atk:0,hp:0,def:0,spd:0},charms:[]},fm),k=s=>(o[s]||1)/Math.max(1e-9,o1[s]||1);
+  return {...o,hp:(g.hp||o.hp)*k('hp'),atk:(g.atk||o.atk)*k('atk'),def:(g.def||o.def)*k('def'),spd:Math.max(30,(g.spd||o.spd)*k('spd')),
+    cr:Math.min(100,(g.cr||0)+Math.max(0,o.cr-o1.cr)),cd:(g.cd||50)+Math.max(0,o.cd-o1.cd)}}}
+
+/* ---- the forest ---- */
+{const base=twSetFloor;twSetFloor=function(W){base(W);if(isHoard(W)){W.th=HTH[W.R.floor]||HTH[1];W.uniqAt=W.R.floor>=2&&Math.random()<.5?W.t+twRand(10,30):null}}}
+{const base=twFloorSub;twFloorSub=function(R,f){if(R.mode!=='hoard')return base(R,f);const th=HTH[f]||HTH[1];
+  return f===5?`${th.n} · the Christmas Troll waits at the end`:f===3?`${th.n} · something guards the way at the end`:th.n}}
+/* monsters come from ahead and the sides (the view looks down the path), and scale to the team as it entered */
+const hoardAtkFor=(R,p)=>{const t=(R.hp0||1000)*p,D=R.def0||100;return (t+Math.sqrt(t*t+t*D))/2};
+{const base=twSpawn;twSpawn=function(W,o={}){const m=base.apply(this,arguments);if(!isHoard(W))return m;const R=W.R,f=R.floor;
+  if(o.x==null){const a=-Math.PI/2+twRand(-1.15,1.15),d=o.d||320;m.x=W.ex+Math.cos(a)*d;m.y=W.ey+Math.sin(a)*d}
+  if(m.boss||!R.dps0)return m;
+  const kh=R.dps0*HOARD.hpSec[f-1]/twMobHp(f),ka=hoardAtkFor(R,HOARD.atkP[f-1])/twMobAtk(f);
+  m.hp*=kh;m.maxHp*=kh;if(m.shield)m.shield*=kh;m.atk*=ka;return m}}
+/* the engine's own Tinsel and glyph drops stay off: here they come only from the bosses and the elites (below) */
+{const base=twDrop;twDrop=function(W,m,k,v){if(isHoard(W)&&(k==='tinsel'||k==='glyph')&&!W._hd)return;return base.apply(this,arguments)}}
+const hoardDrop=(W,m,k,v)=>{W._hd=1;try{twDrop(W,m,k,v)}finally{W._hd=0}};
+function hoardMod(W,why){const k=pick(Object.keys(HMODS)),H=HMODS[k];W.R.hmods[k]=(W.R.hmods[k]||0)+1;
+  if(!W.sim){twNote(W,`${H.i} ${H.n}${why?' · '+why:''}`,'#ffd54a');W.banner={t:2.6,txt:`${H.i} ${H.n}`,sub:`For the troll’s hoard: ${H.d}`};twEv(W,'loot')}}
+{const base=twKill;twKill=function(W,m,greed){const elite=isHoard(W)&&m&&!m.boss&&(m.rar||0)>=2&&W.mobs.includes(m);base.apply(this,arguments);
+  if(!elite)return;const rr=m.rar;
+  if(Math.random()<HOARD.glyphCh[rr])hoardDrop(W,m,'glyph',twGlyphKey());
+  if(Math.random()<HOARD.modCh[rr])hoardMod(W,'an elite dropped it')}}
+
+/* ---- the run's flow: a kill target each level, the walk deeper, the mini boss, the troll ---- */
+{const base=twStep;twStep=function(W,dt){if(!isHoard(W))return base.apply(this,arguments);if(W.pause||W.over)return;
+  W.stunT=Math.max(0,(W.stunT||0)-dt);if(W.comp)W.comp.stunT=Math.max(0,(W.comp.stunT||0)-dt);
+  base(W,dt);if(!W.over)hoardTick(W,dt)}}
+function hoardTick(W,dt){const R=W.R,f=R.floor;
+  if(R.phase==='walk'){W.spawnT=1;W.mobs.length=0;W.eshots.length=0;if(!W.walk)W.walk={t0:W.t,dur:HOARD.walk};if(W.t>=W.walk.t0+W.walk.dur)hoardNext(W);return}
+  if(W.stepAt&&W.t>=W.stepAt){W.stepAt=0;if(R.phase==='trolldown')return hoardWin(W);hoardWalk(W);return}
+  if(R.phase==='climb'&&R.kills-R.k0>=HOARD.goal(f)){if(f===3&&!R.bossDone[3])hoardMini(W);else if(f>=HOARD.levels)hoardTroll(W);else hoardWalk(W)}
+  if(R.phase==='troll'&&W.boss)hoardTrollMoves(W,dt)}
+function hoardWalk(W){const R=W.R;R.phase='walk';W.walk={t0:W.t,dur:HOARD.walk};W.mobs.length=0;W.shots.length=0;W.eshots.length=0;W.boss=null;
+  if(!W.sim){W.banner={t:HOARD.walk,txt:'Deeper',sub:'Into the dark of the wood'};twSave()}}
+function hoardNext(W){const R=W.R;W.walk=null;R.phase='climb';twFloor(W,1);R.k0=R.kills;W.hp=Math.min(W.st.hp,W.hp+W.st.hp*.25);
+  if(W.comp){const C=W.comp;if(C.dead){C.dead=false;C.hp=C.st.hp*.5}else C.hp=Math.min(C.st.hp,C.hp+C.st.hp*.25);C.x=W.ex-46;C.y=W.ey+12}
+  if(!W.sim){W.banner={t:3,txt:`Level ${R.floor}`,sub:twFloorSub(R,R.floor)};try{sound('buff')}catch(e){}twSave()}}
+function hoardMini(W){const R=W.R,T=TWMINI[R.mini]||TWMINI.krampus;R.phase='mini';
+  const m=twSpawn(W,{boss:{k:R.mini,n:T.n,e:T.e,hp:1,atk:1,spd:40},d:300});m.x=W.ex;m.y=W.ey-300;
+  m.maxHp=m.hp=(R.dps0||1e4)*HOARD.miniSec;m.atk=hoardAtkFor(R,HOARD.miniAtk);W.boss=m;twEv(W,'boss');
+  if(!W.sim){W.banner={t:2.8,txt:T.n,sub:'It guards the way deeper in'};twNote(W,`👹 ${T.n} blocks the path`,'#ff9a9a')}}
+function hoardTroll(W){const R=W.R;R.phase='troll';const m=twSpawn(W,{boss:{k:'troll',n:TWBOSS.troll.n,e:TWBOSS.troll.e,hp:1,atk:1,spd:36},d:320});
+  m.x=W.ex;m.y=W.ey-320;m.maxHp=m.hp=HOARD.trollHp;m.atk=hoardAtkFor(R,HOARD.trollAtk);W.boss=m;
+  W.qT=W.t+twRand(...HOARD.quake);W.dT=W.t+twRand(...HOARD.devour);twEv(W,'boss');
+  if(!W.sim){twBossImg('troll');W.banner={t:3,txt:TWBOSS.troll.n,sub:'His hoard is somewhere behind him'}}}
+/* the troll's moves: Earthquake (telegraphed, stuns both echoes) and Devour (a bite out of one echo; he heals) */
+function hoardTrollMoves(W,dt){const R=W.R,m=W.boss;if(!m||!W.mobs.includes(m))return;
+  if(!W.qWarn&&W.t>=W.qT-1.4){W.qWarn=1;if(!W.sim){W.banner={t:1.6,txt:'⚠️ The troll raises his fists',sub:'Earthquake!'};W.quakeT=0}}
+  if(W.t>=W.qT){W.qWarn=0;W.qT=W.t+twRand(...HOARD.quake);
+    const hit=(st,dead)=>!dead;W.stunT=HOARD.quakeStun;twHurtPct(W,null,HOARD.quakeDmg);
+    if(W.comp&&!W.comp.dead){W.comp.stunT=HOARD.quakeStun;twHurtPct(W,W.comp,HOARD.quakeDmg)}
+    if(!W.sim){W.quakeT=.9;W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.8,col:'#c9b08a',r0:30,r1:420});twNote(W,'💥 Earthquake: stunned!','#ffb36a');try{sound('explode')}catch(e){}}}
+  if(W.t>=W.dT){W.dT=W.t+twRand(...HOARD.devour);
+    const C=W.comp&&!W.comp.dead?W.comp:null,tC=C&&Math.random()<.5;
+    if(tC)twHurtPct(W,C,HOARD.devourCut,1);else twHurtPct(W,null,HOARD.devourCut,1);
+    const heal=m.maxHp*HOARD.devourHeal;m.hp=Math.min(m.maxHp,m.hp+heal);
+    if(!W.sim){const who=tC?twName({fk:C.fk,el:C.el}):twName(R);W.banner={t:2,txt:'🦷 Devour!',sub:`The troll takes a bite out of ${who} and heals`};
+      W.nums.push({x:m.x,y:m.y-m.r-30,txt:'+'+twN(heal),age:0,col:'#7be07b',big:1});twNote(W,`🦷 Devour: ${who}`,'#ff8a8a');try{sound('crit')}catch(e){}}}}
+/* a hit worth a share of an echo's max HP (no DEF): the troll's moves */
+function twHurtPct(W,C,p,big){if(C){const d=C.st.hp*p;C.hp-=d;C.hurtT=.18;if(!W.sim)W.nums.push({x:C.x,y:C.y-28,txt:'-'+twN(d),age:0,col:'#ff6a6a',big:!!big});if(C.hp<=0){C.hp=0;C.dead=true}return}
+  const d=W.st.hp*p;W.hp-=d;W.hurtT=.18;if(!W.sim)W.nums.push({x:W.ex,y:W.ey-30,txt:'-'+twN(d),age:0,col:'#ff6a6a',big:!!big});if(W.hp<=0)twEnd(W,'dead')}
+/* stunned echoes don't act */
+{const base=twCast;twCast=function(W,i,D){if(isHoard(W)&&!W._cc&&W.stunT>0)return false;return base.apply(this,arguments)}}
+{const base=twCompCast;twCompCast=function(W,C,i,id){if(isHoard(W)&&C.stunT>0)return false;W._cc=1;try{return base.apply(this,arguments)}finally{W._cc=0}}}
+
+/* ---- the bosses fall ---- */
+{const base=twBossDown;twBossDown=function(W,m,q){if(!isHoard(W))return base.apply(this,arguments);const R=W.R,f=R.floor,troll=R.phase==='troll';W.boss=null;R.bossDone[f]=1;
+  for(let i=0;i<8;i++)twDrop(W,m,'gold',Math.round(12*f*f*10*q));twDrop(W,m,'gem',Math.round((troll?40:15)*q));
+  for(let i=0;i<(troll?6:3);i++)twDrop(W,m,'stone',1);for(let i=0;i<3;i++)twDrop(W,m,'gift',1);twDrop(W,m,'charm',twMkCharm(W,4));
+  const tin=rint(...(troll?HOARD.trollTin:HOARD.miniTin));for(let i=0;i<tin;i++)hoardDrop(W,m,'tinsel',1);
+  hoardMod(W,troll?'the troll dropped it':'the mini boss dropped it');
+  if(troll){if(Math.random()<HOARD.cosCh){R.haul.cos=(R.haul.cos||0)+1;if(!W.sim){const L=[];xcosGive(null,L);R.haul.cosN=(R.haul.cosN||[]).concat(L);twNote(W,'🎁 '+L[0],'#ff8a8a')}}
+    R.phase='trolldown';R.trollWon=1;if(!W.sim){W.banner={t:3,txt:'The Christmas Troll falls',sub:'Behind him, a cave glitters with stolen presents'};W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.9,col:'#ffd54a',r0:20,r1:260})}
+    W.stepAt=W.t+2.6;return}
+  if(!W.sim){W.banner={t:2.4,txt:`${twBossOf(R,5).n} falls`,sub:'The way deeper opens'};W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.9,col:'#dfe6ff',r0:20,r1:200})}
+  R.phase='mini';W.stepAt=W.t+2}}
+
+/* ---- the end of a run ---- */
+function hoardWin(W){const R=W.R;W.over={why:'hoard',t:W.t};W.shown=1;if(W.sim)return;W.drops.forEach(p=>twGet(W,p));W.drops=[];
+  const C=CH();C.runs=(C.runs||0)+1;C.wins=(C.wins||0)+1;C.trollWins=(C.trollWins||0)+1;C.run=null;C.hoard=hoardMake(R,false);
+  C.last={why:'hoard',t:Math.round(R.t),kills:R.kills,haul:R.haul};persist();setTimeout(()=>{twClose();hoardScreen()},900)}
+{const base=twEnd;twEnd=function(W,why){if(!isHoard(W))return base.apply(this,arguments);if(W.over)return;const R=W.R;
+  W.over={why,t:W.t};if(W.sim)return;twEv(W,'end');W.drops.forEach(p=>twGet(W,p));W.drops=[];const C=CH();C.runs=(C.runs||0)+1;C.run=null;
+  if(why==='dead'&&R.phase==='troll'){W.shown=1;C.hoard=hoardMake(R,true);C.last={why:'fell',t:Math.round(R.t),kills:R.kills,haul:R.haul};persist();
+    setTimeout(()=>{twClose();hoardScreen()},1200);return}
+  C.last={why,level:R.floor,t:Math.round(R.t),kills:R.kills,haul:R.haul};persist()}}
+{const base=twResult;twResult=function(){const W=TW;if(!isHoard(W))return base.apply(this,arguments);if(!W.over||W.over.why==='hoard')return;const R=W.R,why=W.over.why,h=R.haul;
+  twQ('twSheet').hidden=true;TWV.sheet=null;const box=document.createElement('div');box.className='twres';
+  box.innerHTML=`<div><h3>${why==='dead'?'❄️ The forest closed in':'🚪 You turned back'}</h3><p>${why==='dead'?`On level ${R.floor}.`:`From level ${R.floor}.`} The troll keeps his hoard for now. Try again whenever you’re ready.</p>
+   <div class="hl"><span>🌲 Level ${R.floor}</span><span>⏱️ ${twClock(R.t*1000)}</span><span>💀 ${R.kills}</span><span>Lv ${R.lv}</span></div>
+   <p>You keep: <b>🪙 ${twN(h.gold)}</b> · <b>💎 ${h.gems}</b>${h.tinsel?` · <b>🎗️ ${h.tinsel} Tinsel</b>`:''}</p>
+   ${(h.glyphs||[]).length?`<p>✦ Glyphs, in your glyph bag: <b>${h.glyphs.map(k=>TWG[k]?TWG[k].i+' '+TWG[k].name:'').join(', ')}</b></p>`:''}
+   <button class="btn gold" onclick="twClose();openHoard()">Back</button></div>`;twQ('twr').appendChild(box)}}
+{const base=twSave;twSave=function(){if(!isHoard(TW))return base.apply(this,arguments);if(TW.over)return;const R=TW.R;R.hpf=Math.max(.05,TW.hp/TW.st.hp);
+  if(R.comp&&TW.comp)R.comp.hpf=TW.comp.dead?0:Math.max(.05,TW.comp.hp/TW.comp.st.hp);CH().run=R;persist()}}
+/* opening (or reopening) a run: the team's damage and HP set the monsters' strength once, for the whole run */
+{const base=twShow;twShow=function(R){if(R.mode==='hoard'){if(R.phase==='mini'||R.phase==='troll'||R.phase==='walk')R.phase='climb';if(R.phase==='trolldown')R.phase='climb'}
+  base.apply(this,arguments);const d=twQ('twr');d.classList.toggle('hoardon',R.mode==='hoard');if(R.mode!=='hoard')return;const W=TW;
+  if(R.dps0==null){R.dps0=Math.max(1,wayPotDps(W))*(W.comp?1.7:1);R.hp0=W.st.hp;R.def0=W.st.def;W.mobs.length=0;twBurst(W,4)}
+  for(const k in TWSPR)if(TWSPR[k].mob)twBossImg(k);twBossImg('troll');
+  if(!twQ('twComp')){const c=document.createElement('div');c.id='twComp';c.className='twcomp';d.querySelector('.twtop').appendChild(c)}
+  R.k0=Math.min(R.k0||0,R.kills);if(R.bossDone[3]&&R.floor===3&&R.kills-R.k0>=HOARD.goal(3))hoardWalk(W);
+  W.banner={t:3,txt:`Level ${R.floor}`,sub:twFloorSub(R,R.floor)}}}
+{const base=twHud;twHud=function(){base();const W=TW;if(!isHoard(W))return;const R=W.R,f=R.floor,g=HOARD.goal(f),k=Math.min(g,R.kills-R.k0);
+  twSet('twF',`Level ${f}/${HOARD.levels}`);
+  twSet('twMob',R.phase==='troll'?'the Christmas Troll':R.phase==='mini'?twBossOf(R,5).n:R.phase==='walk'?'deeper…':`💀 ${k}/${g}`);
+  twQ('twBossF').hidden=true;
+  const mods=Object.keys(HMODS).filter(x=>R.hmods[x]).map(x=>`${HMODS[x].i}×${R.hmods[x]}`).join(' ');
+  twSet('twModL',`${W.th.i} ${twEsc(W.th.n)}${mods?` · <b>${mods}</b>`:''}${W.stunT>0?' · <b>💫 stunned</b>':''}`,'innerHTML');
+  const c=twQ('twComp');if(c){if(W.comp){const C=W.comp;c.hidden=false;twSet('twComp',`<span>${twEsc(twName({fk:C.fk,el:C.el}))}</span><div class="twbar cp"><i style="width:${C.dead?0:(C.hp/C.st.hp*100).toFixed(1)}%"></i><span>${C.dead?'💤 down until the next level':`${twN(C.hp)} / ${twN(C.st.hp)}`}</span></div>`,'innerHTML')}else c.hidden=true}}}
+{const base=twSheetBody;twSheetBody=function(k){if(k!=='out'||!isHoard(TW))return base.apply(this,arguments);const sh=twQ('twSheet');
+  sh.innerHTML=`<h4>🚪 Leave the forest</h4><p>Close it and the run waits here, paused, until you come back.</p><button class="btn gold" onclick="twClose()">Close · keep the run</button>
+   <p style="margin-top:14px">Or end the run here. You keep the 🪙 gold, 💎 gems, Tinsel and glyphs you’ve picked up. The hoard stays shut.</p><button class="btn" onclick="twEndRun()">End the run</button>`}}
+MUS_AREAS.includes('hoard')||MUS_AREAS.push('hoard');
+{const base=musArea;musArea=function(b){const d=document.getElementById('twr'),hx=document.getElementById('hoardx');
+  if((isHoard(TW)&&d&&!d.hidden)||(hx&&!hx.hidden))return 'hoard';return base.apply(this,arguments)}}
+
+/* ---- the troll's hoard: 15 wrapped presents ---- */
+const HCOS={hat:['santa','antlers'],frame:['frame'],aura:['snow']};
+function hoardMake(R,single){const P=[{t:'cos',v:'hat'},{t:'cos',v:'frame'},{t:'cos',v:'aura'},{t:'trap'},{t:'trap'},{t:'trap'},
+    {t:'hammer',v:rint(1,5)},{t:'perfect',v:rint(1,5)},{t:'mult',v:rint(2,5)}];for(let i=0;i<6;i++)P.push({t:'tinsel',v:rint(10,15)});
+  for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}P.forEach(p=>{p.c=Math.floor(Math.random()*5);p.open=0});
+  const H={p:single?[P[Math.floor(Math.random()*P.length)]]:P,mods:{...R.hmods},single:!!single,got:{hammer:0,perfect:0,tinsel:0,cos:[]},mult:1,closed:0,msg:'',lit:-1};
+  return H}
+function hoardPresent(p,i,H){const look=['red','green','gold','blue','white'][p.c];
+  if(!p.open)return `<button class="hpres ${look}${H.lit===i?' lit':''}" onclick="hoardPick(${i})" aria-label="A wrapped present"><i class="rib"></i><i class="bow"></i>${H.lit===i?'<b class="hwarn">⚠️</b>':''}</button>`;
+  const show={cos:()=>`🎁<small>${p.name||'Cosmetic'}</small>`,trap:()=>p.blocked?'🛡️<small>Trap blocked</small>':'💥<small>Trapped!</small>',hammer:()=>`🔨<small>${p.v} Mithril Hammer${p.v>1?'s':''}</small>`,
+    perfect:()=>`💎<small>${p.v} Perfection Stone${p.v>1?'s':''}</small>`,mult:()=>`✖️<small>Loot ×${p.v}</small>`,tinsel:()=>`🎗️<small>${p.v} Tinsel</small>`}[p.t]();
+  return `<div class="hpres open ${p.t}">${show}</div>`}
+function hoardMultNow(H){return (H.mult||1)*Math.pow(2,H.dblUsed?H.mods.dbl:0)}
+function hoardScreen(){const H=CH().hoard;let d=document.getElementById('hoardx');if(!H){if(d)d.hidden=true;return}
+  if(!d){d=document.createElement('div');d.id='hoardx';document.body.appendChild(d)}d.hidden=false;document.body.classList.add('twon');
+  const done=H.closed||H.p.every(p=>p.open||(p.t==='trap'&&H.lit>=0&&false))||H.p.filter(p=>!p.open&&p.t!=='trap').length===0;
+  const m=Math.max(1,H.mult||1)*Math.pow(2,H.mods.dbl||0),g=H.got;
+  const tally=[g.hammer?`🔨 ${g.hammer}`:'',g.perfect?`💎 ${g.perfect}`:'',g.tinsel?`🎗️ ${g.tinsel}`:''].filter(Boolean).join(' · ');
+  const mods=Object.keys(HMODS).filter(k=>H.mods[k]).map(k=>`<span class="hmod" title="${HMODS[k].d}">${HMODS[k].i} ${HMODS[k].n} ×${H.mods[k]}</span>`).join('');
+  d.innerHTML=`<div class="hxin"><div class="hxhead"><h3>${H.single?'One present fell from his sack':'The Troll’s Hoard'}</h3>
+     <p>${H.single?'You fell to the troll, but one of his presents tumbled into the snow beside you. Open it.':'Fifteen stolen presents. Three are trapped: open one and the hoard slams shut. Take your pick, one at a time, and leave whenever you like.'}</p>
+     <div class="hxbar">${mods||`<span class="muted small">${H.used?'Your hoard modifiers are used up':'No hoard modifiers this time'}</span>`}${H.mods.lantern&&!H.closed&&H.lit<0&&!H.single?`<button class="btn sm" onclick="hoardLantern()">🏮 Light the lantern</button>`:''}</div>
+     <div class="hxtally">${tally?`Found: ${tally}`:'Nothing opened yet'}${g.cos.length?` · 🎁 ${g.cos.join(', ')}`:''} · loot ×${m}${H.mods.dbl?` (✨ Double Haul ×${Math.pow(2,H.mods.dbl)})`:''}</div>
+     ${H.msg?`<p class="hxmsg">${H.msg}</p>`:''}</div>
+   <div class="hxgrid${H.single?' one':''}">${H.p.map((p,i)=>hoardPresent(p,i,H)).join('')}</div>
+   <div class="hxfoot">${done?`<button class="btn gold" onclick="hoardFinish()">Collect your loot</button>`:`<button class="btn" onclick="hoardFinish()">Leave with what you’ve found</button>`}</div></div>`;
+  try{MUSIC.sync()}catch(e){}}
+function hoardPick(i){const C=CH(),H=C.hoard;if(!H||H.closed)return;const p=H.p[i];if(!p||p.open)return;p.open=1;H.msg='';
+  if(p.t==='trap'){if(H.mods.ward>0){H.mods.ward--;H.used=1;p.blocked=1;H.msg='🛡️ It was trapped, but your Trap Ward caught it.';try{sound('block')}catch(e){}}
+    else{H.closed=1;H.msg='💥 It was trapped! The hoard slams shut.';try{sound('explode')}catch(e){}}}
+  else if(p.t==='cos'){const k=pick(HCOS[p.v]),L=[];xcosGive(k,L);p.name=XCOS[k].name;H.got.cos.push(XCOS[k].name);H.msg=`🎁 ${L[0]}`;try{sound('lootLeg')}catch(e){}}
+  else if(p.t==='mult'){H.mult=p.v;H.msg=`✖️ Everything from the hoard counts ×${p.v} (except the cosmetics).`;try{sound('lootEpic')}catch(e){}}
+  else{H.got[p.t]+=p.v;try{sound('lootEpic')}catch(e){}}
+  if(H.single)H.closed=1;persist();hoardScreen()}
+function hoardLantern(){const H=CH().hoard;if(!H||!H.mods.lantern||H.lit>=0)return;const traps=H.p.map((p,i)=>(!p.open&&p.t==='trap')?i:-1).filter(i=>i>=0);
+  if(!traps.length)return;H.mods.lantern--;H.used=1;H.lit=pick(traps);H.msg='🏮 The lantern shows you one trapped present.';persist();hoardScreen()}
+function hoardFinish(){const C=CH(),H=C.hoard;if(!H)return;const m=Math.max(1,H.mult||1)*Math.pow(2,H.mods.dbl||0),g=H.got,it=items(),T=TWS();
+  const ham=g.hammer*m,per=g.perfect*m,tin=g.tinsel*m;it.hammer+=ham;it.perfect+=per;T.tinsel=(T.tinsel||0)+tin;
+  C.last={...(C.last||{}),hoard:{ham,per,tin,cos:g.cos,m,single:H.single,closed:H.closed}};C.hoard=null;persist();
+  const d=document.getElementById('hoardx');if(d)d.hidden=true;document.body.classList.remove('twon');
+  RUNRES={win:true,title:'The Troll’s Hoard',lines:[ham?`🔨 ${ham} Mithril Hammer${ham>1?'s':''}`:'',per?`💎 ${per} Perfection Stone${per>1?'s':''}`:'',tin?`🎗️ ${tin} Tinsel`:'',...g.cos.map(n=>`🎁 ${n} (wear it from an echo's Cosmetics)`),m>1?`✖️ Everything counted ×${m}`:''].filter(Boolean)};
+  if(!RUNRES.lines.length)RUNRES.lines=['Nothing this time. The troll will be back.'];try{MUSIC.sync()}catch(e){}openHoard()}
+
+/* ---- the portal and its window ---- */
+function hoardPick2(uid){const s=ui.hoardSel||(ui.hoardSel=[]),i=s.indexOf(uid);if(i>=0)s.splice(i,1);else{if(s.length>=2)s.shift();s.push(uid)}drawModal()}
+function hoardBegin(){const C=CH();if(C.hoard){closeAll();return hoardScreen()}if(C.run){closeAll();return twShow(C.run)}if(TW)return;
+  const sel=(ui.hoardSel||[]).map(getMon).filter(Boolean);if(!sel.length)return toast('Choose one or two echoes to enter the forest.');
+  closeAll();C.run=hoardNewRun(sel[0],sel[1]||null);persist();twShow(C.run)}
+function hoardEnd(btn){if(btn&&!btn.dataset.armed){btn.dataset.armed=1;btn.textContent='Tap again to end this run';return}const C=CH();if(!C.run)return;C.run=null;C.runs=(C.runs||0)+1;C.last={why:'quit'};persist();drawModal()}
+function openHoard(){if(CH().hoard)return hoardScreen();openModal(hoardView)}
+function hoardList(){const seen=new Set();return S.mons.filter(m=>FAM[m.fam]&&m.fam!=='hatchling'&&!(FAM[m.fam].fodder)).map(m=>{let p=0;try{const s=monStats(m).total;p=s.atk*2+s.hp*.2+s.def}catch(e){}return {m,p}})
+  .sort((a,b)=>b.p-a.p).map(x=>x.m)}
+function hoardView(){const C=CH(),r=C.run,res=resHTML();
+  const head=`<div class="phead hoard"><img class="hthumb" src="portraits/tw_troll.jpg" alt=""><div><h3 style="margin:0">The Christmas Hoard</h3><div class="muted small">Five levels of a dark winter forest · the Christmas Troll at the end</div></div></div>`;
+  if(C.hoard)return `${head}${res}<p>The troll’s hoard is waiting for you.</p><div class="row" style="justify-content:flex-end"><button class="btn gold" onclick="closeAll();hoardScreen()">Open the hoard</button></div>`;
+  if(r){return `${head}${res}<p style="text-align:center"><b>${esc(twName(r))}</b>${r.comp?` and <b>${esc(twName({fk:r.comp.fk,el:r.comp.el}))}</b>`:''} ${r.comp?'are':'is'} on <b>level ${r.floor} of ${HOARD.levels}</b> · Lv ${r.lv}</p>
+     <div class="row" style="justify-content:flex-end;gap:6px"><button class="btn sm danger" onclick="hoardEnd(this)">End run</button><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" onclick="hoardBegin()">Resume</button></div>`}
+  const L=hoardList(),n=ui.hoardN||24,sel=(ui.hoardSel||[]).filter(u=>getMon(u));ui.hoardSel=sel;
+  const last=C.last&&C.last.hoard?`<p>🎁 Last hoard: ${[C.last.hoard.ham?`🔨 ${C.last.hoard.ham}`:'',C.last.hoard.per?`💎 ${C.last.hoard.per}`:'',C.last.hoard.tin?`🎗️ ${C.last.hoard.tin}`:'',...(C.last.hoard.cos||[])].filter(Boolean).join(' · ')||'nothing'}</p>`:C.last&&C.last.why==='dead'?`<p>The forest closed in on level ${C.last.level}.</p>`:'';
+  return `${head}${res}${last}
+   <ul class="small duelrules"><li><b>Two echoes</b> walk in with their gear, glyphs and stars from the main game, and grow on top as they fight: level-ups, skill picks from gift boxes, modifiers and charms.</li>
+    <li>Five levels of the forest, each cleared by beating its monsters. A mini boss guards the end of level 3. <b>The Christmas Troll</b> waits at the end of level 5: <b>100 trillion HP</b>, an <b>Earthquake</b> that stuns, and <b>Devour</b>, which bites an echo and heals him.</li>
+    <li>Elite monsters can drop <b>glyphs</b>. The mini boss and the troll drop <b>Tinsel</b> and a <b>hoard modifier</b> (🛡️ Trap Ward, ✨ Double Haul, 🏮 Lantern); the troll may also drop a Christmas cosmetic.</li>
+    <li>Beat the troll and open his hoard: <b>15 presents</b>, one at a time: the three Christmas cosmetics, Mithril Hammers, Perfection Stones, a loot multiplier, Tinsel, and <b>3 traps</b> that slam it shut. Fall to him and one present falls off his sack.</li></ul>
+   <h4 style="margin:12px 0 4px">Who goes into the forest? <span class="muted small">(${sel.length}/2)</span></h4>
+   <div class="twpick">${L.slice(0,n).map(m=>`<button class="twpk el-${m.el} ${sel.includes(m.uid)?'sel':''}" onclick="hoardPick2(${m.uid})">${art(m.fam,m.el)}<b>${esc(monName(m))}</b><small>${'★'.repeat(Math.min(6,m.grade||1))} · Lv ${m.level}</small></button>`).join('')}</div>${moreBtn(Math.min(n,L.length),L.length,'hoardN',24)}
+   <div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" ${sel.length?'':'disabled'} onclick="hoardBegin()">Enter the forest</button></div>`}
+/* after the story, the Way's portal becomes the Hoard's */
+{const base=portalsHTML;portalsHTML=function(){const h=base();if(!wayStoryDone())return h;const C=CH(),r=C.run;
+  const st=C.hoard?'The hoard is waiting':r?`Level ${r.floor}/${HOARD.levels} · in the forest`:C.wins?`Troll beaten ×${C.wins}`:'The troll waits';
+  return h.replace(/<button class="portal way[\s\S]*?<\/button>/,`<button class="portal hoard" onclick="openHoard()"><span class="phoard" style="background-image:url(portraits/tw_troll.jpg)"></span><b>The Christmas Hoard</b><small>${st}</small></button>`)}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.portal.hoard .phoard{display:block;width:100%;aspect-ratio:1;border-radius:12px;background:#0b1020 center/cover no-repeat;box-shadow:inset 0 0 0 2px #d4283a66,0 0 18px #ff3b3b33}
+.phead.hoard{display:flex;gap:12px;align-items:center}.phead.hoard .hthumb{width:64px;height:64px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 2px #d4283a88}
+#hoardx{position:fixed;inset:0;z-index:60;background:#05070c url(bg/hoard.jpg) center/cover no-repeat;overflow:auto;color:#f3eee6}
+#hoardx .hxin{min-height:100%;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(4,6,12,.78),rgba(4,6,12,.25) 40%,rgba(4,6,12,.55))}
+#hoardx .hxhead{max-width:720px;margin:0 auto;text-align:center}#hoardx h3{margin:4px 0;font-size:24px;color:#ffd98a;text-shadow:0 2px 8px #000}
+#hoardx .hxhead p{margin:4px 0;font-size:14px;text-shadow:0 1px 4px #000}#hoardx .hxmsg{font-weight:700;color:#fff2c0;font-size:15px}
+#hoardx .hxbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}#hoardx .hmod{background:rgba(20,26,40,.8);border:1px solid #ffd98a55;border-radius:99px;padding:3px 10px;font-size:12.5px}
+#hoardx .hxtally{font-size:13px;margin-top:6px;color:#e8e0cc;text-shadow:0 1px 3px #000}
+#hoardx .hxgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:640px;width:100%;margin:auto auto 0}
+#hoardx .hxgrid.one{grid-template-columns:minmax(0,160px);justify-content:center}
+#hoardx .hpres{position:relative;aspect-ratio:1;border:0;border-radius:10px;cursor:pointer;box-shadow:0 6px 14px #000a,inset 0 -8px 0 #0003;transition:transform .15s}
+#hoardx .hpres:hover{transform:translateY(-3px) rotate(-2deg)}#hoardx .hpres:active{transform:scale(.95)}
+#hoardx .hpres.red{background:linear-gradient(135deg,#c8283a,#7c1020)}#hoardx .hpres.green{background:linear-gradient(135deg,#2e8a4a,#0f4a24)}#hoardx .hpres.gold{background:linear-gradient(135deg,#d9a73a,#7a5a14)}
+#hoardx .hpres.blue{background:linear-gradient(135deg,#3a6ac8,#18306a)}#hoardx .hpres.white{background:linear-gradient(135deg,#e8e4dc,#9c968c)}
+#hoardx .hpres .rib{position:absolute;inset:0 calc(50% - 5px);background:#f6d77a;box-shadow:0 0 0 1px #0002}#hoardx .hpres .rib::after{content:'';position:absolute;left:calc(-50vw);right:calc(-50vw);top:calc(50% - 5px);height:10px}
+#hoardx .hpres::before{content:'';position:absolute;left:0;right:0;top:calc(50% - 5px);height:10px;background:#f6d77a}
+#hoardx .hpres .bow{position:absolute;left:50%;top:-6px;width:26px;height:16px;transform:translateX(-50%);background:radial-gradient(circle at 30% 50%,#ffe9a8 30%,transparent 32%),radial-gradient(circle at 70% 50%,#ffe9a8 30%,transparent 32%)}
+#hoardx .hpres.lit{outline:3px solid #ff6a3c;box-shadow:0 0 22px #ff6a3c}#hoardx .hwarn{position:absolute;right:4px;bottom:2px;font-size:18px}
+#hoardx .hpres.open{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:rgba(12,16,26,.82);border:1px solid #ffd98a55;cursor:default;font-size:26px;text-align:center;padding:4px;animation:hxpop .35s ease-out}
+#hoardx .hpres.open::before{display:none}#hoardx .hpres.open small{font-size:10.5px;line-height:1.15;color:#f3eee6}#hoardx .hpres.open.trap{background:rgba(60,8,12,.85);border-color:#ff5a5a88}
+#hoardx .hxfoot{display:flex;justify-content:center;padding-top:6px}
+@keyframes hxpop{from{transform:scale(.6);opacity:.2}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#hoardx .hpres,#hoardx .hpres.open{transition:none;animation:none}}
+@media (max-width:420px){#hoardx .hxgrid{gap:7px}#hoardx h3{font-size:20px}}
+</style>`);
+/* ---- 99g_hoard_view.js ---- */
+/* ============ The Christmas Hoard: the over-the-shoulder view (2026-12-05, the user's design) ============
+   "The POV should be closer to third person and not top down. Use shadow and monster size to emulate a 3 dimensional
+   experience. From the player's POV, it should be like they are walking through a dark wintery forest."
+   The game itself is the Tower's (95_tower_core.js, top-down world coordinates); only the drawing changes. A camera sits
+   HV.C world units behind the echoes, looking ahead (toward -y): a point's screen size is F/z for its depth z, the ground
+   rises to a horizon, and far things fade into the dark. Pine trees line both sides of the path and stream past while
+   the echoes walk deeper (W.walk). Monsters come from ahead and the sides (99f_hoard.js spawns them there). */
+const HV={C:240,trees:null,tw:0,lines:null,sky:null,skyK:''};
+function hvCam(W,dt){if(TWV.hcx==null){TWV.hcx=W.ex;TWV.hcy=W.ey}const k=Math.min(1,dt*3.5);TWV.hcx+=(W.ex-TWV.hcx)*k;TWV.hcy+=(W.ey-TWV.hcy)*k}
+/* the forest along the path: trees by depth ahead of the camera (d) and side offset (x); they recycle far ahead */
+function hvTrees(){if(HV.trees)return HV.trees;const T=[];for(let i=0;i<46;i++){const side=i%2?1:-1;T.push({d:40+Math.random()*1900,x:side*(150+Math.pow(Math.random(),.7)*520),h:200+Math.random()*170,k:Math.random()})}return HV.trees=T}
+function hvSky(w,h,hz,topH){const key=w+'|'+h+'|'+Math.round(hz);if(HV.skyK===key&&HV.sky)return HV.sky;const dpr=TWV.dpr,c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*dpr));c.height=Math.max(1,Math.round(h*dpr));const x=c.getContext('2d');x.scale(dpr,dpr);
+  /* sky: deep night blue, a cold glow low on the horizon */
+  let g=x.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#04060d');g.addColorStop(.7,'#0b1426');g.addColorStop(1,'#1a2a44');x.fillStyle=g;x.fillRect(0,0,w,hz+2);
+  const mg=x.createRadialGradient(w*.72,hz*.42,4,w*.72,hz*.42,hz*.5);mg.addColorStop(0,'rgba(220,235,255,.35)');mg.addColorStop(.25,'rgba(160,190,230,.12)');mg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=mg;x.fillRect(0,0,w,hz);
+  /* two far treelines, darker in front */
+  const line=(base,amp,col,seed,step)=>{x.fillStyle=col;x.beginPath();x.moveTo(0,hz+2);let r=seed;for(let px=-10;px<=w+10;px+=step){r=(r*9301+49297)%233280;const t=r/233280,top=base-amp*(.35+.65*t);x.lineTo(px,base);x.lineTo(px+step/2,top);x.lineTo(px+step,base)}x.lineTo(w,hz+2);x.closePath();x.fill()};
+  line(hz-2,hz*.28,'#0f1a2c',7,14);line(hz+1,hz*.18,'#0a1220',3,10);
+  /* ground: snow under night, lighter close by */
+  g=x.createLinearGradient(0,hz,0,h);g.addColorStop(0,'#1c2a40');g.addColorStop(.3,'#2a3a54');g.addColorStop(1,'#4a5a74');x.fillStyle=g;x.fillRect(0,hz,w,h-hz);
+  HV.sky=c;HV.skyK=key;return c}
+function hvPine(x,sx,sy,s,h,a,k){const H=h*s,Wd=H*.42;x.globalAlpha=a;
+  x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.ellipse(sx,sy,Wd*.55,Wd*.12,0,0,6.29);x.fill();
+  x.fillStyle='#1a120c';x.fillRect(sx-Wd*.05,sy-H*.16,Wd*.1,H*.16);
+  for(let i=0;i<4;i++){const y0=sy-H*.12-i*H*.2,ww=Wd*(1-i*.2),hh=H*.36;x.fillStyle=i%2?'#0c2028':'#10272f';x.beginPath();x.moveTo(sx-ww/2,y0);x.lineTo(sx,y0-hh);x.lineTo(sx+ww/2,y0);x.closePath();x.fill();
+    x.fillStyle='rgba(225,236,248,.75)';x.beginPath();x.moveTo(sx-ww*.18,y0-hh*.62);x.lineTo(sx,y0-hh);x.lineTo(sx+ww*.18+k*ww*.05,y0-hh*.6);x.lineTo(sx+ww*.06,y0-hh*.68);x.closePath();x.fill()}
+  x.globalAlpha=1}
+function hoardDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dpr=TWV.dpr;x.setTransform(dpr,0,0,dpr,0,0);
+  const topH=twQ('twr').querySelector('.twtop').offsetHeight-12,botEl=twQ('twBot'),sh=twQ('twSheet'),botTop=h-botEl.offsetHeight-(sh.hidden?0:sh.offsetHeight);
+  const vh=Math.max(120,botTop-topH),hz=topH+vh*.3,gyE=botTop-vh*.13,s0=Math.max(.6,Math.min(1.5,Math.min(w/400,vh/430)))*1.15,C=HV.C,F=s0*C,camH=(gyE-hz)/s0,t=W.t,col=TWEL[W.R.el]||'#fff';
+  hvCam(W,dt);const cx=TWV.hcx,cy=TWV.hcy;
+  /* the earthquake shakes the whole view */
+  let shx=0,shy=0;if(W.quakeT>0){W.quakeT-=dt;const q=W.quakeT*14;shx=(Math.random()-.5)*q;shy=(Math.random()-.5)*q}x.translate(shx,shy);
+  const P=(wx,wy)=>{const z=(cy-wy)+C;if(z<26)return null;const s=F/z;return {x:w/2+(wx-cx)*s,y:hz+camH*s,s,z}};
+  const fogA=z=>Math.max(0,Math.min(.88,(z-C-60)/1500));
+  x.drawImage(hvSky(w,h,hz,topH),0,0,w,h);
+  /* walking: the world streams toward the camera (fast between levels, a slow drift otherwise) */
+  const v=W.walk?320:(W.R.phase==='troll'?0:10);HV.tw=(HV.tw||0)+v*dt;
+  /* the path, and snow lines across it that move when you walk */
+  const pa=P(cx-80,cy+C-30),pb=P(cx+80,cy+C-30),pc=P(cx+40,cy-1800),pd=P(cx-40,cy-1800);
+  if(pa&&pb&&pc&&pd){const g=x.createLinearGradient(0,hz,0,h);g.addColorStop(0,'rgba(120,140,170,.05)');g.addColorStop(1,'rgba(170,186,210,.28)');x.fillStyle=g;x.beginPath();x.moveTo(pa.x,h);x.lineTo(pb.x,h);x.lineTo(pc.x,pc.y);x.lineTo(pd.x,pd.y);x.closePath();x.fill()}
+  x.strokeStyle='rgba(200,215,235,.08)';x.lineWidth=1;for(let i=0;i<26;i++){const dz=((i*80-HV.tw)%2080+2080)%2080-140,q=P(cx,cy-dz);if(!q)continue;x.globalAlpha=1-fogA(q.z);x.beginPath();x.moveTo(0,q.y);x.lineTo(w,q.y);x.stroke()}x.globalAlpha=1;
+  /* everything standing in the forest, far to near */
+  const items=[];
+  for(const T of hvTrees()){T.d-=v*dt;if(T.d<-C+10){T.d+=1950;T.x=(T.x<0?-1:1)*(150+Math.pow(Math.random(),.7)*520)}const q=P(cx+T.x,cy-T.d);if(q)items.push({z:q.z,tree:T,q})}
+  for(const m of W.mobs){const q=P(m.x,m.y);if(q)items.push({z:q.z,m,q})}
+  const qe=P(W.ex,W.ey);if(qe)items.push({z:qe.z,e:1,q:qe});
+  if(W.comp){const qc=P(W.comp.x,W.comp.y);if(qc)items.push({z:qc.z,c:1,q:qc})}
+  for(const p of W.drops){const q=P(p.x,p.y);if(q)items.push({z:q.z,drop:p,q})}
+  items.sort((a,b)=>b.z-a.z);
+  for(const it of items){const q=it.q,s=q.s,fa=fogA(q.z);
+    if(it.tree){hvPine(x,q.x,q.y,s,it.tree.h,1-fa,it.tree.k);continue}
+    if(it.drop){const p=it.drop,e={gold:'🪙',coal:'⚫',gem:'💎',stone:'🔮',heart:'❤️',tinsel:'🎗️',gift:'🎁',glyph:TWG[p.v]?TWG[p.v].i:'✦',charm:'🔸'}[p.k]||'✦',sp=twSpr(e,Math.max(10,15*s),'');
+      x.globalAlpha=1-fa;if(p.k==='glyph'||(p.k==='charm'&&p.v&&p.v.r>=2)){const cl=p.k==='glyph'?'#3fe0c5':TWRC[p.v.r];const g=x.createLinearGradient(q.x,q.y-120*s,q.x,q.y);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,cl);x.fillStyle=g;x.fillRect(q.x-3*s,q.y-120*s,6*s,120*s)}
+      x.drawImage(sp,q.x-sp.sz/2,q.y-sp.sz*.8,sp.sz,sp.sz);x.globalAlpha=1;continue}
+    if(it.e){x.globalAlpha=1;twDrawEcho(x,q.x,q.y-25*s,s,W);if(W.stunT>0){const sp=twSpr('💫',22*s,'');x.drawImage(sp,q.x-sp.sz/2,q.y-25*s-48*s,sp.sz,sp.sz)}continue}
+    if(it.c){twDrawComp(x,q.x,q.y-20*s,s,W,W.comp);if(W.comp.stunT>0&&!W.comp.dead){const sp=twSpr('💫',20*s,'');x.drawImage(sp,q.x-sp.sz/2,q.y-20*s-42*s,sp.sz,sp.sz)}continue}
+    const m=it.m,dx=W.ex-m.x,rr=m.rar||0,bob=m.frz>0||m.stun>0?0:Math.sin(m.ph*9)*1.6*s,sq=m.hitT>0?.86:1;let mx=q.x;const foot=q.y;
+    if(m.lunge>0)mx+=Math.sign(dx)*Math.sin(m.lunge/.16*Math.PI)*6*s;
+    x.globalAlpha=(1-fa*.85)*(qe&&q.z<qe.z-6?.55:1);
+    /* the shadow on the snow: wider than the body, flattened by the angle */
+    x.fillStyle='rgba(0,0,0,.45)';x.beginPath();x.ellipse(mx,foot,m.r*1.15*s,m.r*.34*s,0,0,6.29);x.fill();
+    if(rr||m.boss){const gl=x.createRadialGradient(mx,foot-m.r*s,0,mx,foot-m.r*s,m.r*2.6*s);gl.addColorStop(0,m.boss?'rgba(170,60,255,.32)':TWRC[rr]+'55');gl.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gl;x.fillRect(mx-m.r*3*s,foot-m.r*4*s,m.r*6*s,m.r*5*s)}
+    const SP=m.boss&&TWSPR[m.T.k],bs=SP&&TWV.bspr&&TWV.bspr[m.T.k];let top=foot-m.r*2*s;
+    if(bs){const H=SP.h*s*1.25,Wd=H*bs.width/bs.height;top=foot-H;x.save();x.translate(mx,foot+bob*.5);x.scale(1/sq,sq);x.drawImage(bs,-Wd/2,-H,Wd,H);if(m.hitT>0){x.globalCompositeOperation='lighter';x.globalAlpha=.25;x.drawImage(bs,-Wd/2,-H,Wd,H)}x.restore()}
+    else if(TWSPR[m.T.k]&&TWSPR[m.T.k].mob&&TWV.bspr&&TWV.bspr[m.T.k]){const im=TWV.bspr[m.T.k],H=m.r*3.6*s,Wd=H*im.width/im.height;top=foot-H;
+      x.save();x.translate(mx,foot+bob*.6);x.scale((dx<0?-1:1)/sq,sq);x.drawImage(im,-Wd/2,-H,Wd,H);if(m.hitT>0){x.globalCompositeOperation='lighter';x.globalAlpha=.3;x.drawImage(im,-Wd/2,-H,Wd,H)}x.restore()}
+    else{const vv=m.hitT>0?'h':m.frz>0?'f':m.chill>0?'c':m.boss?'b':['n','m','r','u'][rr],sp=twSpr(m.T.e,m.r*2.6*s,vv);top=foot-sp.sz;x.save();x.translate(mx,foot-sp.sz/2+bob);x.scale(1/sq,sq);x.drawImage(sp,-sp.sz/2,-sp.sz/2,sp.sz,sp.sz);x.restore()}
+    if(m.burn){x.fillStyle='#ff8a2a';for(let j=0;j<3;j++){const a=t*7+j*2.1;x.beginPath();x.arc(mx+Math.cos(a)*m.r*.6*s,top+m.r*s-((t*30+j*9)%14)*s,2*s,0,6.29);x.fill()}}
+    if(!m.boss&&m.hp<m.maxHp){const bw=m.r*1.9*s,by=top-7*s;x.fillStyle='rgba(0,0,0,.7)';x.fillRect(mx-bw/2-1,by-1,bw+2,5);x.fillStyle=rr?TWRC[rr]:'#e04848';x.fillRect(mx-bw/2,by,bw*Math.max(0,m.hp/m.maxHp),3)}
+    if(m.name){x.font=`700 ${Math.max(9,10.5*s)}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.lineWidth=3;x.strokeStyle='rgba(0,0,0,.8)';x.strokeText(m.name,mx,top-16*s);x.fillStyle=TWRC[rr];x.fillText(m.name,mx,top-16*s)}
+    x.globalAlpha=1}
+  /* mist where the forest meets the dark */
+  const mist=x.createLinearGradient(0,hz-30,0,hz+vh*.32);mist.addColorStop(0,'rgba(20,28,44,0)');mist.addColorStop(.25,'rgba(30,40,60,.55)');mist.addColorStop(1,'rgba(30,40,60,0)');x.fillStyle=mist;x.fillRect(0,hz-30,w,vh*.32+30);
+  /* shots: the echoes' attacks flying out into the forest */
+  for(const s of W.shots){if(s.delay>0||s.mel)continue;const a=P(s.x,s.y),b=P(s.px,s.py);if(!a)continue;const k=a.s,lift=-18*k,px=a.x,py=a.y+lift,vx=b?a.x-b.x:0,vy=b?a.y-b.y:0,ang=Math.atan2(vy,vx);
+    if(s.wst==='arrow'){x.save();x.translate(px,py);x.rotate(ang);x.strokeStyle='#e8dcc0';x.lineWidth=2*k;x.beginPath();x.moveTo(-18*k,0);x.lineTo(0,0);x.stroke();x.fillStyle=col;x.beginPath();x.moveTo(5*k,0);x.lineTo(-2*k,-3.5*k);x.lineTo(-2*k,3.5*k);x.closePath();x.fill();x.restore()}
+    else if(s.lob){const sp=twSpr('🎁',16*k,'');x.drawImage(sp,px-sp.sz/2,py-sp.sz/2,sp.sz,sp.sz)}
+    else{x.save();x.globalCompositeOperation='lighter';const g=x.createRadialGradient(px,py,0,px,py,10*k);g.addColorStop(0,'#ffffff');g.addColorStop(.35,s.ice?'#bfe6ff':s.star?'#ffd54a':col);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(px,py,10*k,0,6.29);x.fill();
+      if(b){x.strokeStyle=col;x.globalAlpha=.5;x.lineWidth=3*k;x.beginPath();x.moveTo(px-vx*2,py-vy*2);x.lineTo(px,py);x.stroke()}x.restore()}}
+  for(const s of W.eshots){const a=P(s.x,s.y);if(!a)continue;x.fillStyle='#bfe6ff';x.font=`700 ${Math.max(10,16*a.s)}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(s.frost?'❄':'♪',a.x,a.y-18*a.s)}
+  /* effects, laid on the snow (rings flattened by the angle) */
+  for(const Fx of W.fx){const a=P(Fx.x,Fx.y);if(!a)continue;const id=v=>v;
+    if(Fx.k==='line'){const b=P(Fx.x2,Fx.y2);if(!b)continue;twFx(x,{...Fx,x:a.x,y:a.y-14*a.s,x2:b.x,y2:b.y-14*b.s},id,id,a.s,t);continue}
+    if(Fx.k==='cone'){const e=P(Fx.x+Math.cos(Fx.ang)*Fx.len,Fx.y+Math.sin(Fx.ang)*Fx.len);if(!e)continue;const L=Math.hypot(e.x-a.x,e.y-a.y)/a.s;twFx(x,{...Fx,x:a.x,y:a.y-12*a.s,ang:Math.atan2(e.y-a.y,e.x-a.x),len:L},id,id,a.s,t);continue}
+    const flat=(Fx.k==='ring'||Fx.k==='poof')&&!Fx.txt;x.save();if(flat){x.translate(a.x,a.y);x.scale(1,.42);x.translate(-a.x,-a.y)}
+    twFx(x,{...Fx,x:a.x,y:flat?a.y:a.y-16*a.s},id,id,a.s,t);x.restore()}
+  x.globalAlpha=1;
+  /* snow falling over everything, then the dark at the edges */
+  const wind=30+20*Math.sin(t*.23);x.fillStyle='rgba(215,225,240,.85)';
+  for(const L of TWV.snow)for(const p of L.p){p.y+=p.v*dt*.8;p.x+=(wind*L.w+Math.sin(t*1.3+p.o)*10)*dt;if(p.y>h+8){p.y=-8;p.x=Math.random()*w}if(p.x>w+8)p.x-=w+16;else if(p.x<-8)p.x+=w+16;x.globalAlpha=L.a;x.fillRect(p.x,p.y,p.r*1.5,p.r*1.5)}
+  x.globalAlpha=1;const vg=x.createRadialGradient(w/2,h*.55,Math.min(w,h)*.25,w/2,h*.55,Math.max(w,h)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.55)');x.fillStyle=vg;x.fillRect(-20,-20,w+40,h+40);
+  /* skills reach what you can see ahead (95 reads W.viewR) */
+  W.viewR=520;
+  /* numbers above it all */
+  x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+  for(const n of W.nums){const a=P(n.x,n.y);if(!a)continue;const k=Math.max(.7,a.s),age=n.age,sz=(n.big?19:13)*k*(age<.12?1+(.12-age)*3:1);x.globalAlpha=Math.max(0,1-age*age);x.font=`800 ${sz}px system-ui,sans-serif`;
+    const ny=a.y-34*a.s-age*42*k;x.lineWidth=3.2;x.strokeStyle='rgba(0,0,0,.85)';x.strokeText(n.txt,a.x,ny);x.fillStyle=n.col;x.fillText(n.txt,a.x,ny)}
+  x.textAlign='left';x.font=`700 12px system-ui,sans-serif`;W.feed.forEach((Fd,i)=>{const yy=topH+20+i*17;x.globalAlpha=Math.max(0,Math.min(1,(6-Fd.age)/1.5));x.lineWidth=3;x.strokeStyle='rgba(0,0,0,.85)';x.strokeText(Fd.txt,10,yy);x.fillStyle=Fd.col;x.fillText(Fd.txt,10,yy)});
+  x.globalAlpha=1;x.setTransform(dpr,0,0,dpr,0,0)}
+{const base=twDraw;twDraw=function(dt){if(isHoard(TW))return hoardDraw(dt);return base.apply(this,arguments)}}
+/* a new run starts with the camera on the echoes */
+{const base=twShow;twShow=function(R){TWV.hcx=null;HV.trees=null;return base.apply(this,arguments)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -12963,7 +13317,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='9507ce212b',OFF_N=175;
+const OFF_VER='220dd1cca2',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
