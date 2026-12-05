@@ -10429,20 +10429,20 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
    sv('sine',150*p,.09,.55*k,{f2:72,a:.002});                                        /* dull thud */
    buzz(88*p,.38,.16*k,32,{lp:700,d:.012});                                          /* the shaft quivering */
    sv('triangle',240*p,.3,.05*k,{d:.02,vib:30,lp:1300})}
- /* a distant rifle shot: a crack muffled by distance, a low boom, and one echo back off the hills */
+ /* a distant rifle shot (the user's first version, which they preferred for its ring, kept to one quiet echo): a crack muffled by distance, a low boom, and the valley ringing */
  function rifleFar(d=0){
-   sn(.012,1.3,{type:'lowpass',f:2600,a:.0005,d});sn(.02,.9,{f:1100,q:.7,a:.001,d});            /* the crack, its highs lost to the distance */
+   sn(.012,1.3,{type:'lowpass',f:2600,a:.0005,d});sn(.02,.9,{f:1100,q:.7,a:.001,d});            /* the bang: a crack, its highs lost to the distance */
    sn(.22,.95,{type:'lowpass',f:520,f2:90,a:.002,d:d+.004,rv:.6});                                 /* the boom */
    sv('sine',68,.45,.6,{f2:38,a:.004,d:d+.004,rv:.5});
-   sn(.12,.7,{type:'lowpass',f:300,f2:70,a:.002,d:d+.003});                                         /* the boom's body */
-   sn(.08,.55,{type:'lowpass',f:900,a:.002,d:d+.46});sn(.45,.5,{type:'lowpass',f:340,f2:60,a:.01,d:d+.46,rv:.6});   /* one echo back off the hills (the user: only one) */
-   sn(1.2,.16,{type:'lowpass',f:220,f2:40,a:.08,d:d+.05,rv:.6})}  /* a soft, short valley tail */
- Object.assign(SYN,{kbow:()=>kBowSnd(false),kbowQuick:()=>kBowSnd(true),karrow:()=>kArrowHit(false,2.2),karrowCrit:()=>{kArrowHit(false,2.1);rifleFar(.004)}});
+   if(SFXBUF[PUNCH_HV[0]])cl(pk(PUNCH_HV),.5,{rate:.45,d:d+.003,rv:.6});                            /* its body: a punch pitched way down, ringing in the room */
+   sn(.5,.42,{type:'lowpass',f:320,f2:60,a:.03,d:d+.34,rv:.9});                                    /* one echo, low and under the bang (the user: one only, not loud) */
+   sn(2.6,.32,{type:'lowpass',f:260,f2:40,a:.08,d:d+.05,rv:1})}                                    /* the long rumble of the valley: the robust ring the user liked */
+ Object.assign(SYN,{kbow:()=>kBowSnd(false),kbowQuick:()=>kBowSnd(true),karrow:()=>kArrowHit(false,2.2),karrowCrit:()=>{kArrowHit(false,1.6);rifleFar(.004)}});
  ['kbow','kbowQuick','karrow','karrowCrit'].forEach(k=>{SOUNDS[k]=()=>playSfx(k)});
  Object.assign(SFXOPT,{
   kbow:{l:'Kaia’s bow',o:[['synth','Draw, release and the arrow leaving (generated)',null]]},
   karrow:{l:'Kaia’s arrow hit',o:[['target','The arrow striking a target',()=>kClips()&&(kArrowHit(true,2.2),true)],['synth','Generated',null]]},
-  karrowCrit:{l:'Kaia’s arrow (critical)',o:[['rifle','The arrow, with a distant rifle shot',()=>kClips()&&(kArrowHit(true,2.1),rifleFar(.004),true)],['synth','Generated',null]]}});
+  karrowCrit:{l:'Kaia’s arrow (critical)',o:[['rifle','The arrow, with a distant rifle shot',()=>kClips()&&(kArrowHit(true,1.6),rifleFar(.004),true)],['synth','Generated',null]]}});
 }
 /* ---- 86_final_verse.js ---- */
 /* ============ The Final Verse (2026-12-01) ============
@@ -12893,7 +12893,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='cb3123c6c7',OFF_N=175;
+const OFF_VER='9bf47ff50f',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
