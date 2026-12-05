@@ -11605,7 +11605,7 @@ const twHas=(R,id,mk)=>((R.skills[id]||{}).mods||[]).includes(mk);
 const twMods=(R,id)=>(R.skills[id]||{}).mods||[];
 /* everything a cast carries to its hits */
 function twPacket(W,i,D){const R=W.R,st=W.st,id=R.sk[i],S2=R.skills[id]||{lv:1},md=twMods(R,id),has=k=>md.includes(k);
-  const sc=D.scale||st.main,base=sc==='hp'?st.hp*.07:(sc==='def'||sc==='atkdef')?st.def:st.atk;
+  const sc=D.scale||st.main,base=sc==='hp'?st.hp*.07:(sc==='def'||sc==='atkdef')?st.def:sc==='atkhp'?st.atk*st.hp/20000:st.atk;   /* atkhp (Kaia): ATK × max HP ÷ 20,000, as in battles (75_mechanics.js HP_REF), 2026-12-05 */
   return {dmg:base*(D.mult||0)*twSkLvMul(S2.lv)*st.dmg*(has('power')?1.35:1)*(W.empT>0?1.3:1),crit:st.cr+(has('crit')?15:0),cdm:st.cd+(has('crit')?40:0),
     aoe:has('aoe')?55:0,area:(1+(has('aoe')?.4:0))*(1+st.aoe),chain:(has('chain')?2:0)+st.chain,pierce:has('pierce')?1:0,multi:has('multi'),dash:has('dash'),
     burn:D.burn||has('burn'),freeze:has('freeze'),chill:D.chill,stun:D.stun,leech:has('leech'),greed:has('greed'),slot:i}}
@@ -13136,12 +13136,15 @@ function hoardMake(R,single){const P=[{t:'cos',v:'hat'},{t:'cos',v:'frame'},{t:'
   /* falling to the troll (the user, 2026-12-05): five presents from the hoard (any five of the fifteen, already shuffled), and only
      two grabs before he comes back and ends the run */
   const fell=single==='fell';if(fell)single=false;
-  const H={p:single?[P[Math.floor(Math.random()*P.length)]]:fell?P.slice(0,5):P,mods:{...R.hmods},single:!!single,fell:fell?1:0,grabs:fell?2:0,got:{hammer:0,perfect:0,tinsel:0,cos:[]},mult:1,closed:0,msg:'',lit:-1};
+  const H={p:single?[P[Math.floor(Math.random()*P.length)]]:fell?P.slice(0,5):P,mods:{...R.hmods},single:!!single,fell:fell?1:0,grabs:fell?2:0,got:{hammer:0,perfect:0,tinsel:0,cos:[]},mult:1,closed:0,msg:'',lit:-1,lits:[]};
   return H}
+/* every Lantern lights its own trapped present (the user, 2026-12-05: two lanterns only let one be used); old saves kept H.lit */
+const hoardLit=(H,i)=>(H.lits||[]).includes(i)||H.lit===i;
+const hoardUnlit=H=>H.p.map((p,i)=>(!p.open&&p.t==='trap'&&!hoardLit(H,i))?i:-1).filter(i=>i>=0);
 function hoardPresent(p,i,H){const look=['red','green','gold','blue','white'][p.c%5];
   /* once a trap shuts the hoard, the presents you didn't open turn over to show what you missed (the user, 2026-12-05) */
   const missed=!p.open&&H.closed&&!H.single;
-  if(!p.open&&!missed)return `<button class="hpres ${look}${H.lit===i?' lit':''}" onclick="hoardPick(${i})" aria-label="A wrapped present">${giftSVG('hg'+i,GIFT_LOOKS[p.c%GIFT_LOOKS.length])}${H.lit===i?'<b class="hwarn">⚠️</b>':''}</button>`;
+  if(!p.open&&!missed)return `<button class="hpres ${look}${hoardLit(H,i)?' lit':''}" onclick="hoardPick(${i})" aria-label="A wrapped present">${giftSVG('hg'+i,GIFT_LOOKS[p.c%GIFT_LOOKS.length])}${hoardLit(H,i)?'<b class="hwarn">⚠️</b>':''}</button>`;
   const cosN={hat:'Santa Hat or Antlers',frame:'Christmas Frame',aura:'Snowfall'};
   const show={cos:()=>`🎁<small>${p.name||cosN[p.v]||'Cosmetic'}</small>`,trap:()=>p.blocked?'🛡️<small>Trap blocked</small>':missed?'💥<small>A trap</small>':'💥<small>Trapped!</small>',hammer:()=>`🔨<small>${p.v} Mithril Hammer${p.v>1?'s':''}</small>`,
     perfect:()=>`💎<small>${p.v} Perfection Stone${p.v>1?'s':''}</small>`,mult:()=>`✖️<small>Loot ×${p.v}</small>`,tinsel:()=>`🎗️<small>${p.v} Tinsel</small>`}[p.t]();
@@ -13155,7 +13158,7 @@ function hoardScreen(){const H=CH().hoard;let d=document.getElementById('hoardx'
   const mods=Object.keys(HMODS).filter(k=>H.mods[k]).map(k=>`<span class="hmod" title="${HMODS[k].d}">${HMODS[k].i} ${HMODS[k].n} ×${H.mods[k]}</span>`).join('');
   d.innerHTML=`<div class="hxin"><div class="hxhead"><h3>${H.single?'One present fell from his sack':H.fell?(H.trollBack?'The troll is back':'While the troll gloats…'):'The Troll’s Hoard'}</h3>
      <p>${H.single?'You fell to the troll, but one of his presents tumbled into the snow beside you. Open it.':H.fell?(H.closed?'He drags you out of his cave. The run is over: keep what you grabbed.':`You fell to the troll, but while he gloats his hoard lies open behind him. Five of his presents lie in reach. Grab <b>up to two</b> before he comes back. Any of them could be a trap.`):'Fifteen stolen presents. Three are trapped: open one and the hoard slams shut. Take your pick, one at a time, and leave whenever you like.'}</p>
-     <div class="hxbar">${mods||`<span class="muted small">${H.used?'Your hoard modifiers are used up':'No hoard modifiers this time'}</span>`}${H.mods.lantern&&!H.closed&&H.lit<0&&!H.single?`<button class="btn sm" onclick="hoardLantern()">🏮 Light the lantern</button>`:''}</div>
+     <div class="hxbar">${mods||`<span class="muted small">${H.used?'Your hoard modifiers are used up':'No hoard modifiers this time'}</span>`}${H.mods.lantern&&!H.closed&&!H.single&&hoardUnlit(H).length?`<button class="btn sm" onclick="hoardLantern()">🏮 Light the lantern</button>`:''}</div>
      <div class="hxtally">${tally?`Found: ${tally}`:'Nothing opened yet'}${g.cos.length?` · 🎁 ${g.cos.join(', ')}`:''} · loot ×${m}${H.mods.dbl?` (✨ Double Haul ×${Math.pow(2,H.mods.dbl)})`:''}</div>
      ${H.fell&&!H.closed?`<p class="hxgrab">✋ ${H.grabs} grab${H.grabs===1?'':'s'} left before he comes back</p>`:''}${H.msg?`<p class="hxmsg">${H.msg}</p>`:''}</div>
    <div class="hxgrid${H.single?' one':''}">${H.p.map((p,i)=>hoardPresent(p,i,H)).join('')}</div>
@@ -13170,8 +13173,9 @@ function hoardPick(i){const C=CH(),H=C.hoard;if(!H||H.closed)return;const p=H.p[
   if(H.single)H.closed=1;
   if(H.fell&&!H.closed&&--H.grabs<=0){H.closed=1;H.trollBack=1;H.msg=(H.msg?H.msg+' ':'')+'👹 Then the troll is back, and the run is over.';try{sound('crit')}catch(e){}}
   persist();hoardScreen()}
-function hoardLantern(){const H=CH().hoard;if(!H||!H.mods.lantern||H.lit>=0)return;const traps=H.p.map((p,i)=>(!p.open&&p.t==='trap')?i:-1).filter(i=>i>=0);
-  if(!traps.length)return;H.mods.lantern--;H.used=1;H.lit=pick(traps);H.msg='🏮 The lantern shows you one trapped present.';persist();hoardScreen()}
+function hoardLantern(){const H=CH().hoard;if(!H||!H.mods.lantern||H.closed)return;const traps=hoardUnlit(H);
+  if(!traps.length)return;H.mods.lantern--;H.used=1;(H.lits=H.lits||[]).push(pick(traps));const n=H.lits.length+(H.lit>=0&&!H.lits.includes(H.lit)?1:0);
+  H.msg=n>1?`🏮 Another lantern: ${n} trapped presents are showing.`:'🏮 The lantern shows you one trapped present.';persist();hoardScreen()}
 function hoardFinish(){const C=CH(),H=C.hoard;if(!H)return;const m=Math.max(1,H.mult||1)*Math.pow(2,H.mods.dbl||0),g=H.got,it=items(),T=TWS();
   const ham=g.hammer*m,per=g.perfect*m,tin=g.tinsel*m;it.hammer+=ham;it.perfect+=per;T.tinsel=(T.tinsel||0)+tin;
   C.last={...(C.last||{}),hoard:{ham,per,tin,cos:g.cos,m,single:H.single,fell:H.fell,closed:H.closed}};C.hoard=null;persist();
@@ -13736,7 +13740,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='a3ef9e99dd',OFF_N=177;
+const OFF_VER='62d0537fb8',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
