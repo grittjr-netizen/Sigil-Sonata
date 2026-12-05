@@ -9483,6 +9483,36 @@ Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔
     if((s.scale==='spd'||s.scale==='hpspd')&&s.mult)t.add('spdScale');if(s.team)t.add('team');if(s.healLow)t.add('healAlly');if(s.demiFirst)t.add('demi');if(s.again)t.add('extraTurn');
     [...(s.eff||[]),...(s.self||[]),...(s.pre||[])].forEach(e=>{if(['silence','block','reflect','threat','defend','steal','atbSteal','demi'].includes(e.t))t.add(e.t)})});
   return t}}
+
+/* ---- Kaia's Ignition and HP-weighted attacks (2026-12-05) ----
+   scale:'atkhp': ATK damage multiplied by max HP/20,000 (Kaia's Bow Draw and Crescendo).
+   Passive 'ignite' (Kaia's Kindled Strings):
+   - Burn on her enemies counts double while she fights: each stack takes 12% max HP a turn (8% from titans).
+   - Every hit she lands ignites all of the target's Burn: every tick it has left goes off at once, at double strength,
+     and the Burn is used up (like Detonate).
+   - Her Attack Bar fills by 20% for each enemy she ignites: four burning enemies give 80%. */
+const HP_REF=20000;
+const igniterOn=u=>B&&alive(foesOf(u)).some(x=>inPlay(x)&&passOf(x,'ignite'));
+function ignite(a,t,ig){const b=t.debuffs.burn;if(!b)return false;const st=b.st||[b.turns],ticks=st.reduce((x,y)=>x+y,0);if(!ticks)return false;
+  const bp=passOf(a,'burnPlus'),pot=Math.max(b._kx?b._p0:(b.pot||1),bp?1+bp.val/100:1)*(ig.x||2);
+  const d=Math.round(t.maxHp*(t.titan?.04:.06)*pot*ticks);delete t.debuffs.burn;
+  t.hp-=d;floatT(t,`🔥 Ignite ${dmgN(d)}`,'crit');impactFx(t,'fire',true);sfx('explode');bstat(a,'dmg',d);
+  if(B.trial&&t.side==='e')trialDmg(t,d);if(t.hp<=0)kill(t);
+  a.atb+=(ig.atb||20)*10;floatT(a,`Attack Bar +${ig.atb||20}%`,'heal');statusFx(a,'atbUp');return true}
+{const base=hit;hit=function(a,t,s,m){
+  if(s&&s.scale==='atkhp'&&a){s=Object.assign({},s,{scale:'atk'});m=m*a.maxHp/HP_REF}
+  const d=base(a,t,s,m);
+  if(B&&a&&t&&!a.dead&&!t.dead&&a.side!==t.side&&d>0&&t.debuffs&&t.debuffs.burn){const ig=passOf(a,'ignite');if(ig)ignite(a,t,ig)}
+  return d}}
+/* the burn tick happens right after nextActor picks a monster and before bulwarkProc: double it for that one tick */
+{const base=nextActor;nextActor=function(){const u=base();const b=u&&u.debuffs&&u.debuffs.burn;
+  if(b){if(b._kx){b.pot=b._p0;delete b._kx}if(igniterOn(u)){b._p0=b.pot||1;b.pot=b._p0*2;b._kx=1}}return u}}
+{const base=bulwarkProc;bulwarkProc=function(u){const b=u&&u.debuffs&&u.debuffs.burn;if(b&&b._kx){b.pot=b._p0;delete b._kx}return base(u)}}
+{const base=descSkill;descSkill=function(s){if(s&&s.scale==='atkhp'&&s.mult)return base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by max HP/20,000: the more HP she has, the harder she hits)');return base(s)}}
+{const base=passiveText;passiveText=function(p){if(p.type==='ignite')return `Passive. Burn on her enemies counts double while she fights (each stack takes 12% max HP a turn). Every hit she lands ignites all of the target’s Burn: every tick it has left goes off at once, at double strength, and the Burn is used up. Her Attack Bar fills by ${p.atb||20}% for each enemy she ignites.`;return base(p)}}
+STAG.ignite=['Ignites Burn','🔥','other'];
+{const base=skillTagsOf;skillTagsOf=function(fk,el){const t=base(fk,el);if(t._ig)return t;t._ig=1;
+  buildSkills(FAM[fk],el,false).forEach(s=>{if(s.passive&&s.pv&&s.pv.type==='ignite')t.add('ignite')});return t}}
 /* ---- 76_kits.js ---- */
 /* ============ Monster kits (2026-11-28) ============
    Every monster has its own skill set. The family gives the theme (its race, its type, its basic attack and its
@@ -9836,7 +9866,8 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
    Emma: Showstopper. Each turn she rips a beneficial effect from every enemy, and Defense Breaks whoever loses one.
    Her attacks scale with SPD, Encore Blaze hits twice, and Spotlight gives Attack Up and Haste and cuts the team's cooldowns by 1.
    Kaia: Bow Draw can Buff Block, Lullaby Bridge cuts the team's cooldowns by 1 and gives Reflect, and Crescendo
-   drains Attack Bar into hers and silences. Conor: Hard Day's Work defends the weakest (his Defense and a shield),
+   silences. Bow Draw and Crescendo deal ATK damage × max HP/20,000, and Kindled Strings (2026-12-05) doubles Burn and makes
+   her hits ignite it, +20% Attack Bar per enemy ignited. Conor: Hard Day's Work defends the weakest (his Defense and a shield),
    Plowshare stuns more often, and Bent, Never Broken: no hit takes more than a third of his HP. Alexandria: Thornwhip
    can steal, Rootdrink heals the team, and The Cranes Answer: her animals join her attacks.
    Guy keeps his own kit (15_guy_skills.js). */
@@ -9868,9 +9899,10 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
      if(s3)Object.assign(s3,{eff:[{t:'atkUp',turns:2},{t:'spdUp',turns:2},{t:'cdDown',val:1}]});   /* Spotlight: no heal; Haste, and the team's cooldowns come round faster */
      passive(list,'Showstopper',{type:'showstop'},sl,aw);break}
    case 'veilwarden|water':{const [s1,s2,s3]=act;
-     if(s1)s1.eff=(s1.eff||[]).concat([{t:'block',ch:upc(s1,35,aw),turns:2}]);
+     if(s1){s1.eff=(s1.eff||[]).concat([{t:'block',ch:upc(s1,35,aw),turns:2}]);s1.scale='atkhp'}   /* Bow Draw: ATK damage × max HP/20,000 (2026-12-05) */
      if(s2)s2.eff=(s2.eff||[]).concat([{t:'cdDown',val:1},{t:'reflect',val:30,turns:2}]);   /* Lullaby Bridge also cuts the team's cooldowns and gives Reflect */
-     if(s3){s3.eff=(s3.eff||[]).map(e=>e.t==='atbDown'?{t:'atbSteal',ch:e.ch,val:e.val}:e).concat([{t:'silence',ch:50+(aw?15:0),turns:1}])}break}   /* Crescendo drains their Attack Bar into hers */
+     if(s3){s3.scale='atkhp';s3.eff=(s3.eff||[]).filter(e=>e.t!=='atbDown'&&e.t!=='atbSteal').concat([{t:'silence',ch:50+(aw?15:0),turns:1}])}   /* Crescendo: ATK × max HP/20,000; no Attack Bar drain since 2026-12-05 */
+     passive(list,'Kindled Strings',{type:'ignite',atb:20,x:2},sl,aw);break}   /* her hits ignite every Burn, at double strength (75_mechanics.js) */
    case 'colossus|nature':{if(act[0]){act[0].mult=+(act[0].mult*1.25).toFixed(2);   /* Plowshare hits harder: his second skill no longer deals damage */
        act[0].eff.forEach(e=>{if(e.t==='stun')e.ch=Math.min(100,e.ch+30)})}   /* and stuns 30% more often */
      passive(list,'Bent, Never Broken',{type:'endure',val:33},sl,aw);
@@ -12695,7 +12727,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='066e760c27',OFF_N=175;
+const OFF_VER='3f091942d7',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
