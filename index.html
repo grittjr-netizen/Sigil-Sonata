@@ -12955,7 +12955,7 @@ const HOARD={levels:5,goal:f=>18+6*f,
   hpSec:[.5,.8,1.3,2,3],          /* a normal monster's HP: this many seconds of the team's damage as it entered, by level */
   atkP:[.018,.024,.032,.042,.055],/* a normal monster's hit: this share of the leading echo's HP (after its DEF), by level */
   miniSec:30,miniAtk:.06,trollHp:1e14,trollAtk:.075,
-  quake:[12,16],quakeStun:2.5,quakeDmg:.08,devour:[17,23],devourCut:.3,devourHeal:.1,
+  quake:[12,16],quakeStun:2.5,quakeDmg:.08,devour:[17,23],devourCut:.3,devourHeal:.1,devourGrow:6,slash:[9,13],slashDmg:.14,slashWarn:1.1,
   glyphCh:{2:.06,3:.25},modCh:{2:.03,3:.12},cosCh:.4,miniTin:[10,20],trollTin:[20,40],walk:1.8};
 const HMODS={ward:{i:'🛡️',n:'Trap Ward',d:'blocks one trap'},dbl:{i:'✨',n:'Double Haul',d:'doubles the hoard’s loot'},lantern:{i:'🏮',n:'Lantern',d:'reveals one trapped present'}};
 /* the forest, level by level: the Abyss's monsters (full cut-out figures), deeper and darker */
@@ -12984,6 +12984,13 @@ function hoardNewRun(mA,mB){const R=twNewRun({uid:mA.uid,fam:mA.fam,el:mA.el});
 {const base=twFloorSub;twFloorSub=function(R,f){if(R.mode!=='hoard')return base(R,f);const th=HTH[f]||HTH[1];
   return f===5?`${th.n} · the Christmas Troll waits at the end`:f===3?`${th.n} · something guards the way at the end`:th.n}}
 /* monsters come from ahead and the sides (the view looks down the path), and scale to the team as it entered */
+/* the troll is measured against the Abyss (the user, 2026-12-05: "the troll should be able to beat teams that are not able to
+   make it past lvl 30 of the abyss"): floor 30's enemy team Power (abyTarget(30)×1.25) split over a full Abyss team is the
+   yardstick per echo. A pair averaging less Power than that is hit harder (k>1, to the 1.5th power), a stronger pair softer.
+   k scales his attacks, Earthquake, Slash and Devour (each capped so no one move is an outright kill). Fixed when he appears. */
+function hoardTrollK(R){let p=0,n=0;for(const u of [R.uid,R.comp&&R.comp.uid]){const m=u&&getMon(u);if(m){try{p+=power(m);n++}catch(e){}}}
+  const per=abyTarget(30)*1.25/ABY_TEAM,avg=n?p/n:per;return Math.max(.35,Math.min(6,Math.pow(per/Math.max(1,avg),1.5)))}
+const hoardTK=W=>W.R.trollK||1;
 const hoardAtkFor=(R,p)=>{const t=(R.hp0||1000)*p,D=R.def0||100;return (t+Math.sqrt(t*t+t*D))/2};
 {const base=twSpawn;twSpawn=function(W,o={}){const m=base.apply(this,arguments);if(!isHoard(W))return m;const R=W.R,f=R.floor;
   if(o.x==null){const a=-Math.PI/2+twRand(-1.15,1.15),d=o.d||320;m.x=W.ex+Math.cos(a)*d;m.y=W.ey+Math.sin(a)*d}
@@ -13028,19 +13035,26 @@ function hoardMini(W){const R=W.R,T=TWMINI[R.mini]||TWMINI.krampus;R.phase='mini
   m.maxHp=m.hp=(R.dps0||1e4)*HOARD.miniSec;m.atk=hoardAtkFor(R,HOARD.miniAtk);W.boss=m;twEv(W,'boss');
   if(!W.sim){W.banner={t:2.8,txt:T.n,sub:'It guards the way deeper in'};twNote(W,`👹 ${T.n} blocks the path`,'#ff9a9a')}}
 function hoardTroll(W){const R=W.R;R.phase='troll';const m=twSpawn(W,{boss:{k:'troll',n:TWBOSS.troll.n,e:TWBOSS.troll.e,hp:1,atk:1,spd:36},d:320});
-  m.x=W.ex;m.y=W.ey-320;m.maxHp=m.hp=HOARD.trollHp;m.atk=hoardAtkFor(R,HOARD.trollAtk);W.boss=m;
-  W.qT=W.t+twRand(...HOARD.quake);W.dT=W.t+twRand(...HOARD.devour);twEv(W,'boss');
+  m.x=W.ex;m.y=W.ey-320;m.maxHp=m.hp=HOARD.trollHp;R.trollK=hoardTrollK(R);m.atk=hoardAtkFor(R,HOARD.trollAtk*R.trollK);W.boss=m;
+  W.qT=W.t+twRand(...HOARD.quake);W.dT=W.t+twRand(...HOARD.devour);W.devourN=0;W.sT=W.t+twRand(6,8);W.sWarn=0;twEv(W,'boss');
   if(!W.sim){twBossImg('troll');W.banner={t:3,txt:TWBOSS.troll.n,sub:'His hoard is somewhere behind him'}}}
 /* the troll's moves: Earthquake (telegraphed, stuns both echoes) and Devour (a bite out of one echo; he heals) */
 function hoardTrollMoves(W,dt){const R=W.R,m=W.boss;if(!m||!W.mobs.includes(m))return;
   if(!W.qWarn&&W.t>=W.qT-1.4){W.qWarn=1;if(!W.sim){W.banner={t:1.6,txt:'⚠️ The troll raises his fists',sub:'Earthquake!'};W.quakeT=0}}
   if(W.t>=W.qT){W.qWarn=0;W.qT=W.t+twRand(...HOARD.quake);
-    const hit=(st,dead)=>!dead;W.stunT=HOARD.quakeStun;twHurtPct(W,null,HOARD.quakeDmg);
-    if(W.comp&&!W.comp.dead){W.comp.stunT=HOARD.quakeStun;twHurtPct(W,W.comp,HOARD.quakeDmg)}
+    const hit=(st,dead)=>!dead;W.stunT=HOARD.quakeStun;twHurtPct(W,null,Math.min(.6,HOARD.quakeDmg*hoardTK(W)));
+    if(W.comp&&!W.comp.dead){W.comp.stunT=HOARD.quakeStun;twHurtPct(W,W.comp,Math.min(.6,HOARD.quakeDmg*hoardTK(W)))}
     if(!W.sim){W.quakeT=.9;W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.8,col:'#c9b08a',r0:30,r1:420});twNote(W,'💥 Earthquake: stunned!','#ffb36a');try{sound('explode')}catch(e){}}}
-  if(W.t>=W.dT){W.dT=W.t+twRand(...HOARD.devour);
+  /* Slash (the user, 2026-12-05): his claws rip horizontally across the whole screen, hitting both echoes; telegraphed,
+     and never on top of an Earthquake */
+  if(Math.abs(W.sT-W.qT)<2.5)W.sT=W.qT+2.5;
+  if(!W.sWarn&&W.t>=W.sT-HOARD.slashWarn){W.sWarn=1;if(!W.sim){W.banner={t:1.3,txt:'⚠️ The troll raises his claws',sub:'Slash!'};W.slashWarn=HOARD.slashWarn}}
+  if(W.t>=W.sT){W.sWarn=0;W.sT=W.t+twRand(...HOARD.slash);const sd=Math.min(.75,HOARD.slashDmg*hoardTK(W));twHurtPct(W,null,sd);if(W.comp&&!W.comp.dead)twHurtPct(W,W.comp,sd);
+    if(!W.sim){W.slashWarn=0;W.slashFx=.55;W.quakeT=Math.max(W.quakeT||0,.3);twNote(W,'🗡️ Slash: both echoes hit','#ff8a8a');try{sound('crit')}catch(e){}}}
+  /* Devour waits longer each time he uses it (the user): +6 s per bite so far */
+  if(W.t>=W.dT){W.devourN=(W.devourN||0)+1;W.dT=W.t+twRand(...HOARD.devour)+HOARD.devourGrow*W.devourN;
     const C=W.comp&&!W.comp.dead?W.comp:null,tC=C&&Math.random()<.5;
-    if(tC)twHurtPct(W,C,HOARD.devourCut,1);else twHurtPct(W,null,HOARD.devourCut,1);
+    const dc=Math.min(.85,HOARD.devourCut*hoardTK(W));if(tC)twHurtPct(W,C,dc,1);else twHurtPct(W,null,dc,1);
     const heal=m.maxHp*HOARD.devourHeal;m.hp=Math.min(m.maxHp,m.hp+heal);
     if(!W.sim){const who=tC?twName({fk:C.fk,el:C.el}):twName(R);W.banner={t:2,txt:'🦷 Devour!',sub:`The troll takes a bite out of ${who} and heals`};
       W.nums.push({x:m.x,y:m.y-m.r-30,txt:'+'+twN(heal),age:0,col:'#7be07b',big:1});twNote(W,`🦷 Devour: ${who}`,'#ff8a8a');try{sound('crit')}catch(e){}}}}
@@ -13397,6 +13411,16 @@ function hoardDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const
   /* celebrated drops: glyphs stand in their pillar until they fly to the echo, modifiers glow where they fell */
   for(const p of W.drops)if(p.cele){p.ct=(p.ct||0)+dt;const q=P(p.x,p.y);if(q)hvRune(x,q.x,q.y,q.s,topH,t,p.ct,TWG[p.v]?TWG[p.v].i:'✦',p.hold>0?1:.7)}
   for(const c of W.cele||[]){const q=P(c.x,c.y);if(!q)continue;if(c.kind==='cos')hvCosBurst(x,c,q,topH,t);else hvPillar(x,q.x,q.y,q.s,topH,t,c.t,c.icon,Math.min(1,(c.dur-c.t)/1.2))}
+  /* the troll's Slash: a warning line across the echoes, then three claw marks ripping across the whole screen */
+  if(qe){const ly=qe.y-25*qe.s;
+    if(W.slashWarn>0){W.slashWarn-=dt;const pu=.5+.5*Math.sin(t*22);x.save();x.setLineDash([14,10]);x.lineDashOffset=-t*120;x.strokeStyle=`rgba(255,60,60,${.45+.4*pu})`;x.lineWidth=3;x.shadowColor='#ff2020';x.shadowBlur=12;
+      x.beginPath();x.moveTo(0,ly);x.lineTo(w,ly);x.stroke();x.setLineDash([]);x.restore();
+      const g=x.createLinearGradient(0,ly-40,0,ly+40);g.addColorStop(0,'rgba(255,0,0,0)');g.addColorStop(.5,`rgba(255,40,40,${.12+.1*pu})`);g.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=g;x.fillRect(0,ly-40,w,80)}
+    if(W.slashFx>0){W.slashFx-=dt;const p=1-Math.max(0,W.slashFx)/.55,head=Math.min(1,p*1.8)*(w+80)-40,fade=Math.min(1,(1-p)*2.2);x.save();x.globalCompositeOperation='lighter';x.lineCap='round';
+      for(let i=-1;i<=1;i++){const y0=ly+i*22-12,y1=ly+i*22+12;const tail=Math.max(-40,head-w*.9);
+        const g=x.createLinearGradient(tail,0,head,0);g.addColorStop(0,'rgba(255,60,60,0)');g.addColorStop(.7,`rgba(255,120,120,${.7*fade})`);g.addColorStop(1,`rgba(255,255,255,${fade})`);
+        x.strokeStyle=g;x.lineWidth=(9-Math.abs(i)*2)*(.6+.4*fade);x.shadowColor='#ff3030';x.shadowBlur=18;x.beginPath();x.moveTo(tail,y0+(y1-y0)*((tail+40)/(w+80)));x.lineTo(head,y0+(y1-y0)*((head+40)/(w+80)));x.stroke()}
+      x.restore()}}
   /* shots: the echoes' attacks flying out into the forest */
   for(const s of W.shots){if(s.delay>0||s.mel)continue;const a=P(s.x,s.y),b=P(s.px,s.py);if(!a)continue;const k=a.s,lift=-18*k,px=a.x,py=a.y+lift,vx=b?a.x-b.x:0,vy=b?a.y-b.y:0,ang=Math.atan2(vy,vx);
     if(s.wst==='arrow'){x.save();x.translate(px,py);x.rotate(ang);x.strokeStyle='#e8dcc0';x.lineWidth=2*k;x.beginPath();x.moveTo(-18*k,0);x.lineTo(0,0);x.stroke();x.fillStyle=col;x.beginPath();x.moveTo(5*k,0);x.lineTo(-2*k,-3.5*k);x.lineTo(-2*k,3.5*k);x.closePath();x.fill();x.restore()}
@@ -13660,6 +13684,26 @@ const wayFenced=W=>!!(W&&!W.sim&&W.R&&W.R.mode==='way'&&W.viewHW);
 {const base=twStep;twStep=function(W,dt){const r=base.apply(this,arguments);if(wayFenced(W)){const fx=Math.max(30,W.viewHW*.5),fy=Math.max(30,W.viewHH*.55),cl=(v,m)=>Math.max(-m,Math.min(m,v));
     W.ex=cl(W.ex,fx);W.ey=cl(W.ey,fy);if(W.dash){W.dash.x1=cl(W.dash.x1,fx);W.dash.y1=cl(W.dash.y1,fy)}
     const C=W.comp;if(C&&!C.dead){C.x=cl(C.x,W.viewHW*.62);C.y=cl(C.y,W.viewHH*.62)}}return r}}
+/* ---- 99l_troll_bane.js ---- */
+/* ============ The troll can't be stunned, and Giant's Bane (2026-12-05, the user) ============
+   "The troll should be immune to stun." The Christmas Troll (any mode: the Hoard, the Way, the Tower) shrugs off stun and
+   freeze; a stun that lands on him shows IMMUNE.
+   "A skill modifier that has a chance to take a fixed 2% of total HP away from bosses, with a 10% chance. This should be
+   prioritized on skills when auto optimizing." 🪓 Giant's Bane (TWSMOD.bane): each hit of the skill it's socketed in has a
+   10% chance to also strike a boss for 2% of the boss's max HP, whatever its defence (aoe and chain hits count). It comes
+   from gift boxes like the other modifiers, and Auto sockets it first (TWAUTOM). */
+TWSMOD.bane={n:"Giant's Bane",i:'🪓',d:'10% chance per hit to strike a boss for 2% of its max HP'};
+TWAUTOM.unshift('bane');
+const isTroll=m=>!!(m&&m.T&&m.T.k==='troll');
+{const base=twPacket;twPacket=function(W,i,D){const P=base.apply(this,arguments);try{if(P&&twMods(W.R,W.R.sk[i]).includes('bane'))P.bane=1}catch(e){}return P}}
+{const base=twHit;twHit=function(W,m,P,mul,hs){const live=m&&W.mobs.includes(m),hp0=live?m.maxHp:0,troll=isTroll(m),st0=troll?(m.stun||0):0;
+  base.apply(this,arguments);
+  if(troll&&W.mobs.includes(m)&&(m.stun>st0||m.frz>0)){m.stun=0;m.frz=0;if(!W.sim&&(!m._immT||W.t-m._immT>1.5)){m._immT=W.t;W.nums.push({x:m.x,y:m.y-m.r-40,txt:'IMMUNE',age:0,col:'#9fd8ff',big:1})}}
+  if(live&&P&&P.bane&&m.boss&&W.mobs.includes(m)&&Math.random()<.10){const d=hp0*.02;
+    if(!W.sim){W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.5,col:'#ffb347',r0:m.r*.6,r1:m.r*2.2,txt:'🪓'});W.nums.push({x:m.x,y:m.y-m.r-24,txt:'🪓 '+twN(d),age:0,col:'#ffb347',big:1})}
+    twDamage(W,m,d,false,P.greed)}}}
+/* nothing else stuns or freezes him either: cleared each step before he moves */
+{const base=twStep;twStep=function(W,dt){for(const m of W.mobs||[])if(isTroll(m)){m.stun=0;m.frz=0}return base.apply(this,arguments)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -13684,7 +13728,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='2ad4c06454',OFF_N=177;
+const OFF_VER='75e742b248',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
