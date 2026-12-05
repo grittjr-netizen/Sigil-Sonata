@@ -12990,18 +12990,27 @@ const hoardAtkFor=(R,p)=>{const t=(R.hp0||1000)*p,D=R.def0||100;return (t+Math.s
   m.hp*=kh;m.maxHp*=kh;if(m.shield)m.shield*=kh;m.atk*=ka;return m}}
 /* the engine's own Tinsel and glyph drops stay off: here they come only from the bosses and the elites (below) */
 {const base=twDrop;twDrop=function(W,m,k,v){if(isHoard(W)&&(k==='tinsel'||k==='glyph')&&!W._hd)return;return base.apply(this,arguments)}}
-const hoardDrop=(W,m,k,v)=>{W._hd=1;try{twDrop(W,m,k,v)}finally{W._hd=0}};
-function hoardMod(W,why){const k=pick(Object.keys(HMODS)),H=HMODS[k];W.R.hmods[k]=(W.R.hmods[k]||0)+1;
+const hoardDrop=(W,m,k,v)=>{W._hd=1;try{twDrop(W,m,k,v)}finally{W._hd=0}
+  /* a glyph is celebrated (the user, 2026-12-05: "very apparent ... like a golden Christmas light ... pillaring up from where it
+     dropped"): it stands in a pillar of golden light (99g draws it) for a moment before it flies to the echo */
+  if(k==='glyph'&&!W.sim){const p=W.drops[W.drops.length-1];if(p&&p.k==='glyph'){p.cele=1;p.hold=2.6;const G=TWG[v]||{};
+    W.banner={t:2.6,txt:`${G.i||'✦'} A glyph dropped!`,sub:G.name||'A Tower glyph'};twNote(W,`✨ Glyph dropped: ${G.name||v}`,'#3fe0c5');try{sound('lootLeg')}catch(e){}}}};
+function hoardMod(W,why,m){const k=pick(Object.keys(HMODS)),H=HMODS[k];W.R.hmods[k]=(W.R.hmods[k]||0)+1;
+  if(m&&!W.sim){(W.cele||(W.cele=[])).push({x:m.x,y:m.y,t:0,dur:4.5,icon:H.i});try{sound('lootLeg')}catch(e){}}
   if(!W.sim){twNote(W,`${H.i} ${H.n}${why?' · '+why:''}`,'#ffd54a');W.banner={t:2.6,txt:`${H.i} ${H.n}`,sub:`For the troll’s hoard: ${H.d}`};twEv(W,'loot')}}
 {const base=twKill;twKill=function(W,m,greed){const elite=isHoard(W)&&m&&!m.boss&&(m.rar||0)>=2&&W.mobs.includes(m);base.apply(this,arguments);
   if(!elite)return;const rr=m.rar;
   if(Math.random()<HOARD.glyphCh[rr])hoardDrop(W,m,'glyph',twGlyphKey());
-  if(Math.random()<HOARD.modCh[rr])hoardMod(W,'an elite dropped it')}}
+  if(Math.random()<HOARD.modCh[rr])hoardMod(W,'an elite dropped it',m)}}
 
 /* ---- the run's flow: a kill target each level, the walk deeper, the mini boss, the troll ---- */
 {const base=twStep;twStep=function(W,dt){if(!isHoard(W))return base.apply(this,arguments);if(W.pause||W.over)return;
   W.stunT=Math.max(0,(W.stunT||0)-dt);if(W.comp)W.comp.stunT=Math.max(0,(W.comp.stunT||0)-dt);
-  base(W,dt);if(!W.over)hoardTick(W,dt)}}
+  /* celebrated glyphs wait in their pillar (once they've landed) before the pull to the echo takes them */
+  let held=null;if(W.drops.some(p=>p.hold>0&&p.age>=.45)){held=W.drops.filter(p=>p.hold>0&&p.age>=.45);W.drops=W.drops.filter(p=>!held.includes(p))}
+  try{base(W,dt)}finally{if(held){held.forEach(p=>{p.hold-=dt;p.age=.45});if(W.over)held.forEach(p=>twGet(W,p));else W.drops.push(...held)}}
+  if(W.cele)W.cele=W.cele.filter(c=>(c.t+=dt)<c.dur);
+  if(!W.over)hoardTick(W,dt)}}
 function hoardTick(W,dt){const R=W.R,f=R.floor;
   if(R.phase==='walk'){W.spawnT=1;W.mobs.length=0;W.eshots.length=0;if(!W.walk)W.walk={t0:W.t,dur:HOARD.walk};if(W.t>=W.walk.t0+W.walk.dur)hoardNext(W);return}
   if(W.stepAt&&W.t>=W.stepAt){W.stepAt=0;if(R.phase==='trolldown')return hoardWin(W);hoardWalk(W);return}
@@ -13045,7 +13054,7 @@ function twHurtPct(W,C,p,big){if(C){const d=C.st.hp*p;C.hp-=d;C.hurtT=.18;if(!W.
   for(let i=0;i<8;i++)twDrop(W,m,'gold',Math.round(12*f*f*10*q));twDrop(W,m,'gem',Math.round((troll?40:15)*q));
   for(let i=0;i<(troll?6:3);i++)twDrop(W,m,'stone',1);for(let i=0;i<3;i++)twDrop(W,m,'gift',1);twDrop(W,m,'charm',twMkCharm(W,4));
   const tin=rint(...(troll?HOARD.trollTin:HOARD.miniTin));for(let i=0;i<tin;i++)hoardDrop(W,m,'tinsel',1);
-  hoardMod(W,troll?'the troll dropped it':'the mini boss dropped it');
+  hoardMod(W,troll?'the troll dropped it':'the mini boss dropped it',m);
   if(troll){if(Math.random()<HOARD.cosCh){R.haul.cos=(R.haul.cos||0)+1;if(!W.sim){const L=[];xcosGive(null,L);R.haul.cosN=(R.haul.cosN||[]).concat(L);twNote(W,'🎁 '+L[0],'#ff8a8a')}}
     R.phase='trolldown';R.trollWon=1;if(!W.sim){W.banner={t:3,txt:'The Christmas Troll falls',sub:'Behind him, a cave glitters with stolen presents'};W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.9,col:'#ffd54a',r0:20,r1:260})}
     W.stepAt=W.t+2.6;return}
@@ -13175,10 +13184,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #hoardx .hxgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:640px;width:100%;margin:auto auto 0}
 #hoardx .hxgrid.one{grid-template-columns:minmax(0,160px);justify-content:center}
 #hoardx .hpres{position:relative;aspect-ratio:1;border:0;border-radius:10px;cursor:pointer;box-shadow:0 6px 14px #000a,inset 0 -8px 0 #0003;transition:transform .15s}
-#hoardx .hpres:hover{transform:translateY(-3px) rotate(-2deg)}#hoardx .hpres:active{transform:scale(.95)}
+@media (hover:hover){#hoardx .hpres:hover{transform:translateY(-3px) rotate(-2deg)}}#hoardx .hpres:active{transform:scale(.95)}
 #hoardx .hpres.red{background:linear-gradient(135deg,#c8283a,#7c1020)}#hoardx .hpres.green{background:linear-gradient(135deg,#2e8a4a,#0f4a24)}#hoardx .hpres.gold{background:linear-gradient(135deg,#d9a73a,#7a5a14)}
 #hoardx .hpres.blue{background:linear-gradient(135deg,#3a6ac8,#18306a)}#hoardx .hpres.white{background:linear-gradient(135deg,#e8e4dc,#9c968c)}
-#hoardx .hpres .rib{position:absolute;inset:0 calc(50% - 5px);background:#f6d77a;box-shadow:0 0 0 1px #0002}#hoardx .hpres .rib::after{content:'';position:absolute;left:calc(-50vw);right:calc(-50vw);top:calc(50% - 5px);height:10px}
+#hoardx .hpres .rib{position:absolute;inset:0 calc(50% - 5px);background:#f6d77a;box-shadow:0 0 0 1px #0002}#hoardx .hpres .rib,#hoardx .hpres .bow,#hoardx .hpres::before,#hoardx .hpres .hwarn{pointer-events:none}
 #hoardx .hpres::before{content:'';position:absolute;left:0;right:0;top:calc(50% - 5px);height:10px;background:#f6d77a}
 #hoardx .hpres .bow{position:absolute;left:50%;top:-6px;width:26px;height:16px;transform:translateX(-50%);background:radial-gradient(circle at 30% 50%,#ffe9a8 30%,transparent 32%),radial-gradient(circle at 70% 50%,#ffe9a8 30%,transparent 32%)}
 #hoardx .hpres.lit{outline:3px solid #ff6a3c;box-shadow:0 0 22px #ff6a3c}#hoardx .hwarn{position:absolute;right:4px;bottom:2px;font-size:18px}
@@ -13217,6 +13226,25 @@ function hvPine(x,sx,sy,s,h,a,k){const H=h*s,Wd=H*.42;x.globalAlpha=a;
   for(let i=0;i<4;i++){const y0=sy-H*.12-i*H*.2,ww=Wd*(1-i*.2),hh=H*.36;x.fillStyle=i%2?'#0c2028':'#10272f';x.beginPath();x.moveTo(sx-ww/2,y0);x.lineTo(sx,y0-hh);x.lineTo(sx+ww/2,y0);x.closePath();x.fill();
     x.fillStyle='rgba(225,236,248,.75)';x.beginPath();x.moveTo(sx-ww*.18,y0-hh*.62);x.lineTo(sx,y0-hh);x.lineTo(sx+ww*.18+k*ww*.05,y0-hh*.6);x.lineTo(sx+ww*.06,y0-hh*.68);x.closePath();x.fill()}
   x.globalAlpha=1}
+/* a celebrated drop (a glyph or a hoard modifier, the user's ask 2026-12-05): a pillar of golden light rising from where it
+   dropped, a burst on landing, Christmas lights climbing the beam, and the item floating in it */
+function hvPillar(x,px,foot,s,topY,t,age,icon,a){if(a<=0)return;const H=Math.max(60,foot-topY),bw=24*s*(1+.12*Math.sin(t*5)),flat=(r,f)=>{x.save();x.translate(px,foot);x.scale(1,.35);f(r);x.restore()};
+  x.save();x.globalCompositeOperation='lighter';
+  let g=x.createRadialGradient(px,foot,0,px,foot,80*s);g.addColorStop(0,`rgba(255,220,120,${.8*a})`);g.addColorStop(1,'rgba(255,180,40,0)');
+  x.fillStyle=g;flat(0,()=>{x.beginPath();x.arc(0,0,80*s,0,6.29);x.fill()});
+  g=x.createLinearGradient(0,foot,0,foot-H);g.addColorStop(0,`rgba(255,200,80,${.6*a})`);g.addColorStop(.55,`rgba(255,190,60,${.28*a})`);g.addColorStop(1,'rgba(255,190,60,0)');x.fillStyle=g;
+  x.beginPath();x.moveTo(px-bw*1.6,foot);x.lineTo(px-bw*.9,foot-H);x.lineTo(px+bw*.9,foot-H);x.lineTo(px+bw*1.6,foot);x.closePath();x.fill();
+  g=x.createLinearGradient(0,foot,0,foot-H);g.addColorStop(0,`rgba(255,250,225,${.95*a})`);g.addColorStop(.5,`rgba(255,225,140,${.5*a})`);g.addColorStop(1,'rgba(255,220,120,0)');x.fillStyle=g;
+  x.beginPath();x.moveTo(px-bw*.38,foot);x.lineTo(px-bw*.18,foot-H);x.lineTo(px+bw*.18,foot-H);x.lineTo(px+bw*.38,foot);x.closePath();x.fill();
+  if(age<1.1){const k=age/1.1;x.strokeStyle=`rgba(255,230,150,${(1-k)*a})`;x.lineWidth=5*s*(1-k)+1;flat(0,()=>{x.beginPath();x.arc(0,0,(20+k*190)*s,0,6.29);x.stroke()});
+    for(let i=0;i<14;i++){const an=i/14*6.283+.2,r0=(14+k*50)*s,r1=(34+k*140)*s,cy=foot-40*s;x.beginPath();x.moveTo(px+Math.cos(an)*r0,cy+Math.sin(an)*r0);x.lineTo(px+Math.cos(an)*r1,cy+Math.sin(an)*r1);x.stroke()}}
+  const C=['#ff3b3b','#3bdc6a','#ffd23f','#6ab8ff','#ffffff'];
+  for(let i=0;i<18;i++){const ph=(t*.42+i/18)%1,ly=foot-ph*H,lx=px+Math.sin(t*2.2+i*1.9)*bw*1.15,r=3.6*s*(1-ph*.4);x.globalAlpha=Math.max(0,a*Math.min(1,ph*6)*(1-ph));
+    const gg=x.createRadialGradient(lx,ly,0,lx,ly,r*4);gg.addColorStop(0,C[i%5]);gg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gg;x.beginPath();x.arc(lx,ly,r*4,0,6.29);x.fill();
+    x.fillStyle='#fff';x.beginPath();x.arc(lx,ly,r*.7,0,6.29);x.fill()}
+  x.restore();
+  if(icon){const sp=twSpr(icon,Math.max(30,46*s),''),iy=foot-52*s-Math.sin(t*3)*5*s+(age<.5?(1-age/.5)*30*s:0);x.globalAlpha=a;
+    x.save();x.shadowColor='#ffd54a';x.shadowBlur=18;x.drawImage(sp,px-sp.sz/2,iy-sp.sz/2,sp.sz,sp.sz);x.restore();x.globalAlpha=1}}
 function hoardDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dpr=TWV.dpr;x.setTransform(dpr,0,0,dpr,0,0);
   const topH=twQ('twr').querySelector('.twtop').offsetHeight-12,botEl=twQ('twBot'),sh=twQ('twSheet'),botTop=h-botEl.offsetHeight-(sh.hidden?0:sh.offsetHeight);
   const vh=Math.max(120,botTop-topH),hz=topH+vh*.3,gyE=botTop-vh*.13,s0=Math.max(.6,Math.min(1.5,Math.min(w/400,vh/430)))*1.15,C=HV.C,F=s0*C,camH=(gyE-hz)/s0,t=W.t,col=TWEL[W.R.el]||'#fff';
@@ -13242,6 +13270,7 @@ function hoardDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const
   items.sort((a,b)=>b.z-a.z);
   for(const it of items){const q=it.q,s=q.s,fa=fogA(q.z);
     if(it.tree){hvPine(x,q.x,q.y,s,it.tree.h,1-fa,it.tree.k);continue}
+    if(it.drop&&it.drop.cele)continue;
     if(it.drop){const p=it.drop,e={gold:'🪙',coal:'⚫',gem:'💎',stone:'🔮',heart:'❤️',tinsel:'🎗️',gift:'🎁',glyph:TWG[p.v]?TWG[p.v].i:'✦',charm:'🔸'}[p.k]||'✦',sp=twSpr(e,Math.max(10,15*s),'');
       x.globalAlpha=1-fa;if(p.k==='glyph'||(p.k==='charm'&&p.v&&p.v.r>=2)){const cl=p.k==='glyph'?'#3fe0c5':TWRC[p.v.r];const g=x.createLinearGradient(q.x,q.y-120*s,q.x,q.y);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,cl);x.fillStyle=g;x.fillRect(q.x-3*s,q.y-120*s,6*s,120*s)}
       x.drawImage(sp,q.x-sp.sz/2,q.y-sp.sz*.8,sp.sz,sp.sz);x.globalAlpha=1;continue}
@@ -13264,6 +13293,9 @@ function hoardDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const
     x.globalAlpha=1}
   /* mist where the forest meets the dark */
   const mist=x.createLinearGradient(0,hz-30,0,hz+vh*.32);mist.addColorStop(0,'rgba(20,28,44,0)');mist.addColorStop(.25,'rgba(30,40,60,.55)');mist.addColorStop(1,'rgba(30,40,60,0)');x.fillStyle=mist;x.fillRect(0,hz-30,w,vh*.32+30);
+  /* celebrated drops: glyphs stand in their pillar until they fly to the echo, modifiers glow where they fell */
+  for(const p of W.drops)if(p.cele){p.ct=(p.ct||0)+dt;const q=P(p.x,p.y);if(q)hvPillar(x,q.x,q.y,q.s,topH,t,p.ct,TWG[p.v]?TWG[p.v].i:'✦',p.hold>0?1:.7)}
+  for(const c of W.cele||[]){const q=P(c.x,c.y);if(q)hvPillar(x,q.x,q.y,q.s,topH,t,c.t,c.icon,Math.min(1,(c.dur-c.t)/1.2))}
   /* shots: the echoes' attacks flying out into the forest */
   for(const s of W.shots){if(s.delay>0||s.mel)continue;const a=P(s.x,s.y),b=P(s.px,s.py);if(!a)continue;const k=a.s,lift=-18*k,px=a.x,py=a.y+lift,vx=b?a.x-b.x:0,vy=b?a.y-b.y:0,ang=Math.atan2(vy,vx);
     if(s.wst==='arrow'){x.save();x.translate(px,py);x.rotate(ang);x.strokeStyle='#e8dcc0';x.lineWidth=2*k;x.beginPath();x.moveTo(-18*k,0);x.lineTo(0,0);x.stroke();x.fillStyle=col;x.beginPath();x.moveTo(5*k,0);x.lineTo(-2*k,-3.5*k);x.lineTo(-2*k,3.5*k);x.closePath();x.fill();x.restore()}
@@ -13317,7 +13349,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='220dd1cca2',OFF_N=177;
+const OFF_VER='21b8adb1ab',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
