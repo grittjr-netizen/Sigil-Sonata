@@ -10443,6 +10443,18 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
   kbow:{l:'Kaia’s bow',o:[['synth','Draw, release and the arrow leaving (generated)',null]]},
   karrow:{l:'Kaia’s arrow hit',o:[['target','The arrow striking a target',()=>kClips()&&(kArrowHit(true,2.2),true)],['synth','Generated',null]]},
   karrowCrit:{l:'Kaia’s arrow (critical)',o:[['rifle','The arrow, with a distant rifle shot',()=>kClips()&&(kArrowHit(true,1.6),rifleFar(.004),true)],['synth','Generated',null]]}});
+ /* every archer (2026-12-05, the user: "make this the sound effect for all archers"): the game's archers (ARCHERS: the Elf
+    Ranger, the Grove's archer) play the same arrow shot, with a quick draw since their arrows land sooner than Kaia's. Each
+    becomes the first (default) choice of the archer events in ⚙ → Sound test; a sound already picked there stays. */
+ [['bowShot','arrowshot','Arrow shot: draw, release, the arrow leaving',()=>(kBowSnd(true),true)],
+  ['arrow','target','The arrow striking a target',()=>(kArrowHit(kClips(),2.2),true)],
+  ['arrowCrit','rifle','The arrow, with a distant rifle shot',()=>(kArrowHit(kClips(),1.6),rifleFar(.004),true)]].forEach(([k,id,l,fn])=>{
+   if(SFXOPT[k]&&!SFXOPT[k].o.some(x=>x[0]===id))SFXOPT[k].o.unshift([id,l,fn])});
+ /* their glancing hits too, so every arrow sounds like an arrow */
+ {const base=hit;hit=function(a,t,s){if(!(B&&!B.sim&&a&&ARCHERS.has(a.fk))||bowSk(s))return base.apply(this,arguments);
+   const o=sfx;sfx=function(k){return o.apply(this,[k==='glance'?'arrow':k,...[].slice.call(arguments,1)])};
+   try{return base.apply(this,arguments)}finally{sfx=o}}}
+
 }
 /* ---- 86_final_verse.js ---- */
 /* ============ The Final Verse (2026-12-01) ============
@@ -11555,7 +11567,7 @@ function twStep(W,dt){if(W.over)return;const R=W.R,fm=W.fm;W.t+=dt;R.t+=dt;
       if(s.lob)twBurstAt(W,s.t.x,s.t.y,s.r,s.P,1);
       else{const t=s.t,hs=s.hs||new Set();hs.add(t);const tx=t.x,ty=t.y;
         if(s.wst&&s.wst!=='orb'&&!W.sim)W.fx.push({k:'w_'+s.wst,x:tx,y:ty,ang:Math.atan2(ty-W.ey,tx-W.ex)+(Math.random()-.5)*.6,age:0,dur:s.wst==='stomp'?.5:.32,r:TW_HIT_R,col:TWEL[W.R.el]||'#fff'});
-        W._who=s.who||null;try{twHit(W,t,s.P,s.mul,hs)}finally{W._who=null}   /* who fired it, for the hit's sound (96b_arena_sounds.js) */
+        W._who=s.who||null;W._arrow=s.wst==='arrow';try{twHit(W,t,s.P,s.mul,hs)}finally{W._who=null;W._arrow=false}   /* who fired it, for the hit's sound (96b_arena_sounds.js) */
         if(s.pierce>0){const n=twNearest(W,tx,ty,hs,220);if(n)W.shots.push({...s,x:tx,y:ty,px:tx,py:ty,t:n.m,pierce:s.pierce-1,hs,delay:0})}}}
     else{s.x+=dx/d*v;s.y+=dy/d*v}}
   /* monsters */
@@ -12259,16 +12271,17 @@ function twWayFog(x,w,h,ex,ey,r0,th,cx,cy,sc,topH){const k=3,fw=Math.max(1,Math.
   for(let i=0;i<12;i++){const lw=270-i*19,a=.16;g.strokeStyle=`rgba(0,0,0,${a})`;g.lineWidth=lw*sc;g.beginPath();for(let y=h+40;y>=topH-60;y-=12){const px=twPathX(y,cx,cy,sc);y===h+40?g.moveTo(px,y):g.lineTo(px,y)}g.stroke()}
   g.globalCompositeOperation='source-over';x.drawImage(F,0,0,fw,fh,0,0,fw*k,fh*k)}
 /* ---- 96b_arena_sounds.js ---- */
-/* ============ Kaia's sounds in the arena (2026-12-05) ============
+/* ============ Arrow sounds in the arena (2026-12-05) ============
    The Tower and The Way played the game's blade sound for every echo's hit (the user: "sometimes it sounds like kitchen
-   knives"). A shot now carries who fired it (who, 95_tower_core.js), and Kaia's arrows play her own wopow and crit. */
-{const base=twOn;twOn=(k,W)=>{if(W&&W._who==='veilwarden|water'&&(k==='hit'||k==='crit')){const now=performance.now(),key='k'+k;
+   knives"). A shot now carries who fired it and whether it is an arrow (who, _arrow in 95_tower_core.js). Every arrow, from
+   any archer (the Elf Ranger, the Owlet, every Veilwarden, Kaia included), plays the real arrow shot: its hit and its crit
+   (the user: "make this the sound effect for all archers"), and a quick draw before each volley. */
+{const base=twOn;twOn=(k,W)=>{if(W&&W._arrow&&(k==='hit'||k==='crit')){const now=performance.now(),key='k'+k;
     if(now-(TWV.sndT[key]||0)<(k==='crit'?140:110))return;TWV.sndT[key]=now;try{sound(k==='crit'?'karrowCrit':'karrow')}catch(e){}return}
   return base(k,W)}}
-/* and her bow before each volley she looses there (a quick draw: the arena fires fast) (the user wants to hear the draw before every hit); at most one draw
-   every 0.35 s, since the arena can fire several shots at once */
+/* the bow before each volley of arrows (at most one draw every 0.35 s, since the arena can fire several shots at once) */
 {const base=twCast;twCast=function(W,i,D){const n=W&&W.shots?W.shots.length:0,ok=base.apply(this,arguments);
-  if(ok&&W&&!W.sim&&W.R&&W.R.fk==='veilwarden'&&W.R.el==='water'&&W.shots.length>n&&W.shots.slice(n).some(s=>s.wst==='arrow')){const now=performance.now();
+  if(ok&&W&&!W.sim&&W.shots.length>n&&W.shots.slice(n).some(s=>s.wst==='arrow')){const now=performance.now();
     if(now-(TWV.sndT.kbow||0)>350){TWV.sndT.kbow=now;try{sound('kbowQuick')}catch(e){}}}
   return ok}}
 /* ---- 97_tower_glyphs.js ---- */
@@ -12893,7 +12906,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='9bf47ff50f',OFF_N=175;
+const OFF_VER='7442d4e36f',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
