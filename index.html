@@ -13716,6 +13716,54 @@ const isTroll=m=>!!(m&&m.T&&m.T.k==='troll');
     twDamage(W,m,d,false,P.greed)}}}
 /* nothing else stuns or freezes him either: cleared each step before he moves */
 {const base=twStep;twStep=function(W,dt){for(const m of W.mobs||[])if(isTroll(m)){m.stun=0;m.frz=0}return base.apply(this,arguments)}}
+/* ---- 99m_reforge_target.js ---- */
+/* ============ Reforge until your substats show (2026-12-05, the user) ============
+   "For reforging, I want the ability to put in my desired sub stats that could show in any of the four sub stat slots. If I
+   only choose 3, 2 or 1, then it should still work if x out of 4 substats show."
+   The gear window's Reforge tab gains a target: tap the substats you want (1 up to as many slots as the piece has; the main
+   stat can't be picked, since a piece never rolls it as a substat). One button then reforges stone by stone and stops the
+   moment every chosen substat is on the piece, in any slots, or when the stone limit you set runs out (10/25/50/all).
+   The substats from before the run stay as "Previous", so Keep/Restore works as for a single reforge. It shows the chance
+   per stone (picking k of n slots from the pool: C(P−k, n−k) / C(P, n)). */
+const RFT_N={hp:'HP',hpP:'HP %',atk:'ATK',atkP:'ATK %',def:'DEF',defP:'DEF %',spd:'SPD',cr:'Crit Rate',cd:'Crit Dmg',res:'Resistance',acc:'Accuracy'};
+const rftWant=gid=>((ui.rfWant||(ui.rfWant={}))[gid]||(ui.rfWant[gid]=[]));
+const rftPool=g=>Object.keys(SUBR).filter(k=>k!==g.main);
+const rftC=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r};
+const rftOdds=(g,k)=>{const P=rftPool(g).length,n=g.subs.length;return rftC(P-k,n-k)/rftC(P,n)};
+const rftHas=(g,want)=>want.every(k=>g.subs.some(sb=>sb[0]===k));
+function rftPick(gid,k){const g=gById(gid);if(!g)return;const W=rftWant(gid),i=W.indexOf(k);ui.rfMsg=null;
+  if(i>=0)W.splice(i,1);else{if(W.length>=g.subs.length)return toast(`This piece has ${g.subs.length} substat slot${g.subs.length>1?'s':''}, so pick up to ${g.subs.length}.`);W.push(k)}drawModal()}
+function rftMax(n){ui.rfMax=n;drawModal()}
+function rftRun(gid){const g=gById(gid);if(!g||!g.subs.length)return;const want=rftWant(gid).filter(k=>k!==g.main);if(!want.length)return toast('Pick the substats you want first.');
+  if(rftHas(g,want)){ui.rfMsg={ok:1,n:0};return drawModal()}
+  const lim=ui.rfMax==null?25:ui.rfMax,max=lim>0?lim:Infinity;let used=0,found=false;
+  const t0=window.toast,r0=window.refresh,p0=window.persist;window.toast=()=>{};window.refresh=()=>{};window.persist=()=>{};
+  try{while(items().reroll>0&&used<max){reforgeGlyph(gid);used++;if(rftHas(g,want)){found=true;break}}}finally{window.toast=t0;window.refresh=r0;window.persist=p0}
+  ui.rfMsg={ok:found,n:used,out:!found&&!(items().reroll>0)};persist();try{sound(found?'lootLeg':'click')}catch(e){}
+  toast(found?`🎯 Found on stone ${used}.`:`Not found after ${used} stone${used===1?'':'s'}.`);refresh()}
+function rftPanel(g){const W=rftWant(g.id),pool=rftPool(g),k=W.length,od=k?rftOdds(g,k):0,lim=ui.rfMax==null?25:ui.rfMax,st=items().reroll,M=ui.rfMsg;
+  const chips=pool.map(s=>`<button class="rftc${W.includes(s)?' on':''}" onclick="rftPick(${g.id},'${s}')">${RFT_N[s]||s}</button>`).join('');
+  const lims=[10,25,50,0].map(n=>`<button class="rftl${lim===n?' on':''}" onclick="rftMax(${n})">${n||'All'}</button>`).join('');
+  const msg=!M?'':M.ok?`<p class="rftm ok">🎯 ${M.n?`Found on stone ${M.n}`:'Already there'}: ${W.map(s=>RFT_N[s]).join(', ')}. Keep it below, or restore the previous set.</p>`
+    :`<p class="rftm">Not found after ${M.n} stone${M.n===1?'':'s'}${M.out?' (out of Reforge Stones)':''}. The last roll is shown below; you can keep it, restore the previous set, or try again.</p>`;
+  return `<div class="rft"><div class="rfth"><b>🎯 Reforge until these show</b><span class="muted small">Pick up to ${g.subs.length}; they can land in any slot.</span></div>
+    <div class="rftcs">${chips}</div>
+    <div class="rftrow"><span class="muted small">${k?`Chance per stone: <b>${od>=.1?Math.round(od*100)+'%':'1 in '+fmt(Math.round(1/od))}</b>`:'Nothing picked yet'}</span><span class="rftls"><span class="muted small">Stop after</span>${lims}</span></div>
+    <button class="btn sm gold" ${k&&st?'':'disabled'} onclick="rftRun(${g.id})">🎯 Reforge until found (up to ${lim||'all'} of your ${st} 🔮)</button>${msg}</div>`}
+{const base=forgeView;forgeView=function(gid){const h=base.apply(this,arguments);if(ui.ftab!=='reforge')return h;const g=gById(gid);if(!g||!g.subs.length)return h;
+  return h.replace(/(onclick="realignGlyph\(\d+\)"[^>]*>[^<]*<\/button><\/div>)/,'$1'+rftPanel(g))}}
+/* a new gear window starts without a result message */
+{const base=openForge;openForge=function(){ui.rfMsg=null;return base.apply(this,arguments)}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.rft{margin:10px 0 4px;padding:10px;border:1px solid var(--gold-deep,#8a6a2a);border-radius:12px;background:color-mix(in srgb,var(--gold,#d9a73a) 6%,transparent)}
+.rfth{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+.rftcs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.rftc,.rftl{border:1px solid #ffffff30;background:#ffffff0d;color:inherit;border-radius:99px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+.rftc.on,.rftl.on{background:var(--gold,#d9a73a);border-color:var(--gold,#d9a73a);color:#1b1408;font-weight:700}
+.rftrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
+.rftls{display:flex;align-items:center;gap:4px}.rftl{padding:3px 9px;font-size:12px}
+.rftm{margin:8px 0 0;font-size:13px}.rftm.ok{color:var(--plus,#7be07b);font-weight:700}
+</style>`);
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -13740,7 +13788,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='62d0537fb8',OFF_N=177;
+const OFF_VER='8580d23ce6',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
