@@ -12891,6 +12891,54 @@ const WAY_MEET2={
 const WAY_BYE2={[SK.VENN]:"That’s the note. Hear it? …Go on.",[SK.DASKA]:"Ha! Good. Ride on, Outsider.",[SK.URIAH]:"Thank you. I think I know what I am now.",
  [SK.GRIEVE]:"Balanced again. A pleasure doing business.",[SK.MOSS]:"Paid in full! Come again.",[SK.NEEDLE]:"Clean. Thank you.",[SK.CRIMSON]:"Mm. Until next time, darling.",
  [SK.KRELL]:"Ha. Still warm.",[SK.JIN]:"Enough. You can keep the rest.",[SK.SILT]:"Current again. Curses.",[SK.SAAL]:"Go on. I’ll get the door.",[SK.MERCHANT]:"Come again. You will."};
+/* ---- 99d_way_quick.js ---- */
+/* ============ The Way without the talking, after the story (2026-12-05) ============
+   The user: "For the Way from the battle menu, after the story, take away the echo's dialog so that it plays continuously all
+   the way through to the Troll, if he shows." On a walk after the story is finished (R.story is 0, 99b_way_climb.js):
+   · No meeting before a fight: the person steps out of the cloud (banner) and the fight starts.
+   · No farewell after one: the "settled" banner, then Zach walks on.
+   · No resolution scene: it resolves itself, as the choice would have: Zach heals fully if he's below 70% HP, otherwise two
+     gift boxes. It still counts as heard (first time: +40 gems).
+   · At the top, if the Christmas Troll shows, Zach goes straight for him (no "Approach it?" question).
+   · No closing scene at the Font: the walk's results open at once.
+   The story's own walk keeps every scene. */
+const wayQuick=W=>!!(W&&W.R&&W.R.mode==='way'&&!W.R.story&&!W.sim);
+let WAY_QUICK_END=false;
+/* the fight starts at once; a resolution resolves itself */
+{const base=wayEncStart;wayEncStart=function(W){if(!wayQuick(W))return base.apply(this,arguments);const R=W.R,f=R.floor,e=wayEnc(R);
+  W.mobs.length=0;W.shots.length=0;W.eshots.length=0;
+  if(e.t==='res'){const RS=WAY_RES[e.k];R.encDone[f]=1;R.phase='after';
+    if(RS){if(!WSET()['r_'+e.k]){WSET()['r_'+e.k]=Date.now();S.gems+=40;R.haul.gems+=40}
+      const heal=W.hp<W.st.hp*.7;if(heal){W.hp=W.st.hp;if(W.comp&&!W.comp.dead)W.comp.hp=W.comp.st.hp}else{twGift(W);twGift(W)}
+      W.banner={t:2.4,txt:wayEncName(e),sub:heal?'Heard · Zach heals fully':'Heard · two gift boxes'};twNote(W,`🕯️ ${RS.n}: heard`,'#f2c46a');persist()}
+    W.stepAt=W.t+2;twSave();return}
+  const sp=wayBossSpec(R,f,e);twBossImg(sp.k);wayFightGo(W)}}
+/* no farewell: on up the Way */
+{const base=wayAfterEnc;wayAfterEnc=function(W){if(wayQuick(W)&&W.R.phase==='after')return wayStepUp(W);return base.apply(this,arguments)}}
+/* at the top: straight for the troll if he's there (wayStepUp only asks when he is) */
+{const base=wayChoiceShow;wayChoiceShow=function(W){if(!wayQuick(W)||W.R.phase!=='choice')return base.apply(this,arguments);
+  W.choiceUp=0;W.pause=false;W.R.phase='troll';twSave()}}
+/* the Font: straight to the results */
+{const base=wayGoFont;wayGoFont=function(W){if(wayQuick(W))WAY_QUICK_END=true;return base.apply(this,arguments)}}
+{const base=playScene;playScene=function(lines,o){if(WAY_QUICK_END&&o&&o.title==='The Font'){WAY_QUICK_END=false;return o.done&&o.done()}return base.apply(this,arguments)}}
+/* ---- 99e_resume_fix.js ---- */
+/* ============ Battle resume: keep its Sets (2026-12-05) ============
+   The user: "every now and then the game will seem to load ... now it is loading then not proceeding." A reloaded battle
+   (bsnapSave / battleResume) is stored as JSON, and JSON turns a Set into an empty object. The encore's memory of the
+   effects seen so far (B.seenD, B.seenB, 75_mechanics.js) is a Set, so after a reload the first harmful or beneficial effect
+   threw "B.seenD.add is not a function" and the battle stopped dead ("↺ Battle resumed", then nothing).
+   Now a snapshot stores each Set as {__set:[...]} (and a Map as {__map:[...]}), and a resumed battle turns them back. Snapshots
+   saved before this fix (where the Set is already an empty object) get an empty Set again. */
+const bsnapRevive=v=>v&&typeof v==='object'?(Array.isArray(v.__set)?new Set(v.__set):Array.isArray(v.__map)?new Map(v.__map):v):v;
+{const base=bsnapJSON;bsnapJSON=function(){const a=B.waiting||B.actor;
+  return JSON.stringify({save:cur,t:Date.now(),rep:REP,turn:a&&!a.dead?a.bid:null,B},(k,v)=>{if(k==='waiting'||k==='actor')return null;
+    if(v instanceof Set)return {__set:[...v]};if(v instanceof Map)return {__map:[...v]};
+    if(k==='fam'&&v&&typeof v==='object'&&v.key)return {__fam:v.key};return v})}}
+function bsnapFixSets(b){if(!b)return;
+  const fix=o=>{if(!o||typeof o!=='object')return;for(const k of Object.keys(o)){const v=o[k];if(v&&typeof v==='object'&&(v.__set||v.__map))o[k]=bsnapRevive(v)}};
+  fix(b);[...(b.allies||[]),...(b.enemies||[])].forEach(fix);
+  ['seenD','seenB'].forEach(k=>{if(b[k]&&!(b[k] instanceof Set))b[k]=new Set(Object.keys(b[k]).length?Object.keys(b[k]):[])})}
+{const base=battleResume;battleResume=function(j){const ok=base.apply(this,arguments);if(ok&&B)bsnapFixSets(B);return ok}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -12915,7 +12963,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='17f7c04462',OFF_N=175;
+const OFF_VER='9507ce212b',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
