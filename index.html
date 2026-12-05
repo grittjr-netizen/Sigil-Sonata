@@ -12445,7 +12445,9 @@ function wayGoFont(W,fell){if(W.over&&W.over.why!=='font')return;W.over={why:'fo
 {const base=twSave;twSave=function(){if(!isWay(TW))return base.apply(this,arguments);if(TW.over)return;const R=TW.R;R.hpf=Math.max(.05,TW.hp/TW.st.hp);
   if(R.comp&&TW.comp)R.comp.hpf=TW.comp.dead?0:Math.max(.05,TW.comp.hp/TW.comp.st.hp);WAYC().run=R;persist()}}
 /* reopening a walk: whatever was mid-way picks up again */
-{const base=twShow;twShow=function(R){if(R.mode==='way'){if(R.phase==='res'||R.phase==='fight'||R.phase==='meet')R.phase='climb';}
+{const base=twShow;twShow=function(R){if(R.mode==='way'){if(R.phase==='res'||R.phase==='fight'||R.phase==='meet')R.phase='climb';
+    /* a walk started under older odds still offers the troll until he's been beaten once (2026-12-04) */
+    if(!WAYC().trollWins&&!R.trollWon)R.troll=1;}
   base.apply(this,arguments);const d=twQ('twr');d.classList.toggle('wayon',R.mode==='way');if(R.mode!=='way')return;
   for(const k in TWSPR)if(TWSPR[k].mob)twBossImg(k);
   if(!twQ('twComp')){const c=document.createElement('div');c.id='twComp';c.className='twcomp';d.querySelector('.twtop').appendChild(c)}
@@ -12693,7 +12695,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='05afd99107',OFF_N=175;
+const OFF_VER='033d66fde1',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
