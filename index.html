@@ -11961,6 +11961,10 @@ function twDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const dp
       x.save();x.translate(mx,foot+bob*.5);x.scale(1/sq,sq);x.drawImage(bs,-Wd/2,-H,Wd,H);if(m.hitT>0){x.globalCompositeOperation='lighter';x.globalAlpha=.28;x.drawImage(bs,-Wd/2,-H,Wd,H)}x.restore()}
     else{const bi=m.boss&&TWV.bimg[m.T.k];if(bi){const br=m.r*1.4*sc;bpos={mx,my:my+bob*.5,rr:br,bi,sq};x.save();x.translate(mx,my+bob*.5);x.scale(1/sq,sq);x.drawImage(bi,-br,-br,br*2,br*2);x.lineWidth=3.5*sc;x.strokeStyle='#c0303e';x.beginPath();x.arc(0,0,br,0,6.29);x.stroke();
       if(m.hitT>0){x.fillStyle='rgba(255,255,255,.3)';x.beginPath();x.arc(0,0,br,0,6.29);x.fill()}x.restore()}
+    else if(TWSPR[m.T.k]&&TWSPR[m.T.k].mob&&TWV.bspr&&TWV.bspr[m.T.k]){const im=TWV.bspr[m.T.k],H=m.r*3.3*sc,Wd=H*im.width/im.height,foot=my+m.r*.75*sc;
+      x.save();x.translate(mx,foot+bob*.6);x.rotate(m.frz>0?0:(dx<0?-1:1)*.04*Math.sin(m.ph*4.5));x.scale((dx<0?-1:1)/sq,sq);x.drawImage(im,-Wd/2,-H,Wd,H);
+      x.restore();
+      if(m.hitT>0){x.save();x.globalCompositeOperation='lighter';x.globalAlpha=.3;x.translate(mx,foot+bob*.6);x.scale((dx<0?-1:1)/sq,sq);x.drawImage(im,-Wd/2,-H,Wd,H);x.restore()}}
     else{const v=m.hitT>0?'h':m.frz>0?'f':m.chill>0?'c':m.boss?'b':['n','m','r','u'][rr];const s=twSpr(m.T.e,px,v);x.save();x.translate(mx,my+bob);x.rotate(m.frz>0?0:(dx<0?-1:1)*.06*Math.sin(m.ph*4.5));x.scale(1/sq*(m.hitT>0?1.04:1),sq);x.drawImage(s,-s.sz/2,-s.sz/2,s.sz,s.sz);x.restore()}}
     if(m.shield>0){x.strokeStyle='rgba(150,210,255,.8)';x.lineWidth=2;x.beginPath();x.arc(mx,my,m.r*1.25*sc,0,6.29);x.stroke()}
     if(m.burn){x.fillStyle='#ff8a2a';for(let j=0;j<3;j++){const a=t*7+j*2.1;x.globalAlpha=.6+.4*Math.sin(a*1.7);x.beginPath();x.arc(mx+Math.cos(a)*m.r*.6*sc,my-m.r*.4*sc-((t*30+j*9)%14)*sc,2*sc,0,6.29);x.fill()}x.globalAlpha=1}
@@ -12272,12 +12276,25 @@ Object.assign(TWMOB,{
  wmoth:{n:'Ash Moth',e:'🦋',hp:.6,atk:1,spd:118,r:13},wcrow:{n:'Cloud Crow',e:'🦅',hp:.75,atk:1.05,spd:105,r:15},
  whound:{n:'Grief Hound',e:'🐕',hp:1.1,atk:1.1,spd:92,r:17},wghost:{n:'Unquiet Ghost',e:'👻',hp:.8,atk:1.25,spd:56,r:15,ranged:1}});
 /* one road per age (kept out of TWTH so the Tower never rolls them) */
+/* the Abyss's own cave monsters walk the Way too (2026-12-04, the user), drawn as full cut-out figures (TWSPR, like the troll):
+   phone/portraits/ab_<k>_full.webp were cut from their paintings (art/abyss/) with macOS subject lifting, bottoms faded into the
+   ground. The three Abyss bosses wander one step a walk as a unique monster (WAYUNQ). */
+Object.assign(TWMOB,{
+ ab_crawler:{n:'Gloomcrawler',e:'🐛',hp:1,atk:1.1,spd:70,r:17},ab_gnawer:{n:'Hollow Gnawer',e:'🐀',hp:.8,atk:1.2,spd:95,r:15},
+ ab_lurker:{n:'Drip Lurker',e:'🫠',hp:1.4,atk:.9,spd:40,r:16,ranged:1},ab_shrieker:{n:'Blind Shrieker',e:'🦇',hp:.7,atk:1.1,spd:115,r:15},
+ ab_wretch:{n:'Moss Wretch',e:'🍄',hp:1.3,atk:.95,spd:48,r:17},ab_hag:{n:'Tatter Hag',e:'🧶',hp:.9,atk:1.25,spd:55,r:16,ranged:1},
+ ab_gravel:{n:'Gravelmaw',e:'🪨',hp:1.7,atk:.9,spd:42,r:19},ab_angler:{n:'Lantern Angler',e:'🎣',hp:.9,atk:1.2,spd:60,r:16,ranged:1},
+ ab_wyrm:{n:'Tunnel Wyrmling',e:'🪱',hp:1.2,atk:1.05,spd:78,r:17},ab_stalker:{n:'Husk Stalker',e:'🦴',hp:1,atk:1.15,spd:88,r:17},
+ ab_undermaw:{n:'The Undermaw',e:'🕳️',hp:1.3,atk:1.1,spd:40,r:26},ab_mother:{n:'Mother of Gloom',e:'🕷️',hp:1.1,atk:1.2,spd:52,r:25},ab_king:{n:'The Hollow King',e:'💀',hp:1.2,atk:1.25,spd:48,r:26}});
+['crawler','gnawer','lurker','shrieker','wretch','hag','gravel','angler','wyrm','stalker'].forEach(k=>TWSPR['ab_'+k]={f:'ab_'+k+'_full.webp',mob:1});
+['undermaw','mother','king'].forEach(k=>TWSPR['ab_'+k]={f:'ab_'+k+'_full.webp',mob:1});
+const WAYUNQ=[{n:'The Undermaw',b:'ab_undermaw'},{n:'Mother of Gloom',b:'ab_mother'},{n:'The Hollow King',b:'ab_king'}];
 const WAYTH={
- 1:{n:'The Grass Road',i:'🌾',mobs:['whound','wcrow','wshade','wmoth'],tint:'#9fb4d8',fog:[150,162,186]},
- 2:{n:'The Trench Road',i:'🪖',mobs:['wbones','wshade','wghost','wcrow'],tint:'#9aa4bc',fog:[142,150,170]},
- 3:{n:'The Summit Road',i:'⛰️',mobs:['wmask','wwisp','wmoth','wshade'],tint:'#b4b8d8',fog:[156,160,190]},
- 4:{n:'The Broken Road',i:'🏗️',mobs:['wbones','wmask','whound','wghost'],tint:'#a49cbc',fog:[146,142,170]},
- 5:{n:'The Star Road',i:'✨',mobs:['wwisp','wghost','wmoth','wmask'],tint:'#a8b8e8',fog:[150,160,196]}};
+ 1:{n:'The Grass Road',i:'🌾',mobs:['ab_crawler','ab_gnawer','ab_wretch','ab_shrieker'],tint:'#9fb4d8',fog:[150,162,186]},
+ 2:{n:'The Trench Road',i:'🪖',mobs:['ab_stalker','ab_hag','ab_gravel','ab_crawler'],tint:'#9aa4bc',fog:[142,150,170]},
+ 3:{n:'The Summit Road',i:'⛰️',mobs:['ab_angler','ab_lurker','ab_wyrm','ab_gnawer'],tint:'#b4b8d8',fog:[156,160,190]},
+ 4:{n:'The Broken Road',i:'🏗️',mobs:['ab_gravel','ab_stalker','ab_shrieker','ab_wretch'],tint:'#a49cbc',fog:[146,142,170]},
+ 5:{n:'The Star Road',i:'✨',mobs:['ab_angler','ab_hag','ab_lurker','ab_wyrm'],tint:'#a8b8e8',fog:[150,160,196]}};
 const WAYRN=[['Weeping','Hollow','Grieving','Restless','Pale','Silent','Forgotten','Bitter','Lost','Cold'],['Mourner','Echo','Revenant','Shade','Wanderer','Lament','Pilgrim','Remnant','Whisper','Ghost']];
 const isWay=W=>!!(W&&W.R&&W.R.mode==='way');
 /* the arch over the Font's pearl (the user, 2026-12-04): one solid curve of the pearl's white quartz, the same shape as the Font
@@ -12300,7 +12317,7 @@ function wayPlanMake(){const dead=wayDead(),un=dead.filter(e=>!WSET()[wayKey(e)]
 const wayPlanKey=()=>wayDead().map(e=>wayKey(e)+(WSET()[wayKey(e)]?'+':'')).sort().join(',');
 function wayPlan10(){const C=WAYC(),k=wayPlanKey();if(!C.next||C.nextKey!==k||C.next.length!==WAYC_N){C.next=wayPlanMake();C.nextKey=k}return C.next}
 function wayNewRun(comp){const z=S.mons.find(m=>m.fam==='zach');const R=twNewRun({uid:z?z.uid:0,fam:'zach',el:'font'});
-  const C0=WAYC();Object.assign(R,{mode:'way',boss:null,mini:null,bossDone:{5:1,10:1},enc:wayPlan10(),encDone:{},phase:'climb',troll:!C0.wins||Math.random()<.25?1:0,story:wayStoryDone()?0:1});
+  const C0=WAYC();Object.assign(R,{mode:'way',boss:null,mini:null,bossDone:{5:1,10:1},enc:wayPlan10(),encDone:{},phase:'climb',troll:!C0.trollWins||Math.random()<1/3?1:0,story:wayStoryDone()?0:1,wuniq:2+Math.floor(Math.random()*3)});
   C0.next=null;C0.lastStr=R.enc.filter(e=>e.t==='nameless').map(e=>e.k);
   R.maps={};for(let f=1;f<=WAYC_N;f++)R.maps[f]={th:'w'+R.enc[f-1].age,mods:[]};
   if(comp)R.comp={uid:comp.uid,fk:comp.fam,el:comp.el,hpf:1};return R}
@@ -12309,10 +12326,10 @@ const wayLast=R=>R.enc.length;
 function wayEncName(e){return e?wayEN(e):''}
 
 /* ---- the engine, in Way mode ---- */
-{const base=twSetFloor;twSetFloor=function(W){base(W);if(!isWay(W))return;const a=+(W.spec.th||'w1').slice(1)||1;W.th=WAYTH[a]||WAYTH[1];W.uniqAt=null}}
+{const base=twSetFloor;twSetFloor=function(W){base(W);if(!isWay(W))return;const a=+(W.spec.th||'w1').slice(1)||1;W.th=WAYTH[a]||WAYTH[1];const R=W.R;W.uniqAt=R.wuniq===R.floor&&!(R.uniqDone||{})[R.floor]?W.t+twRand(6,14):null}}
 {const base=twFloorSub;twFloorSub=function(R,f){if(R.mode!=='way')return base(R,f);const e=R.enc[f-1],th=WAYTH[e.age]||WAYTH[1];
-  return `${th.n} · ${e.t==='res'?'someone is waiting to be heard':e.t==='kill'?wayEncName(e)+' is waiting':'a stranger lingers'} at Lv ${wayStepLv(f)}`}}
-{const base=twSpawn;twSpawn=function(W,o){const m=base.apply(this,arguments);if(isWay(W)&&m.rar===2&&!m.boss)m.name=`${pick(WAYRN[0])} ${pick(WAYRN[1])}`;return m}}
+  return `${th.n} · someone waits in the cloud at Lv ${wayStepLv(f)}`}}
+{const base=twSpawn;twSpawn=function(W,o){if(isWay(W)&&o&&o.uniq)arguments[1]=o={...o,uniq:pick(WAYUNQ)};const m=base.apply(this,arguments);if(isWay(W)&&m.rar===2&&!m.boss)m.name=`${pick(WAYRN[0])} ${pick(WAYRN[1])}`;if(isWay(W)&&m.rar===3&&W.banner&&!W.sim)W.banner.sub='Something from the Abyss has climbed onto the Way';return m}}
 /* no Tinsel or Tower glyphs on the Way, except from the Christmas Troll */
 {const base=twDrop;twDrop=function(W,m,k,v){if(isWay(W)&&(k==='tinsel'||k==='glyph')&&W.R.phase!=='troll')return;return base.apply(this,arguments)}}
 /* a companion brings its own build (2026-12-04, the user: "make it matter"): its stars (if above Zach's), and its gear, glyphs,
@@ -12430,15 +12447,16 @@ function wayGoFont(W,fell){if(W.over&&W.over.why!=='font')return;W.over={why:'fo
 /* reopening a walk: whatever was mid-way picks up again */
 {const base=twShow;twShow=function(R){if(R.mode==='way'){if(R.phase==='res'||R.phase==='fight'||R.phase==='meet')R.phase='climb';}
   base.apply(this,arguments);const d=twQ('twr');d.classList.toggle('wayon',R.mode==='way');if(R.mode!=='way')return;
+  for(const k in TWSPR)if(TWSPR[k].mob)twBossImg(k);
   if(!twQ('twComp')){const c=document.createElement('div');c.id='twComp';c.className='twcomp';d.querySelector('.twtop').appendChild(c)}
   if(R.phase==='after'||R.phase==='farewell'){R.phase='after';TW.stepAt=TW.t+.3}
   else if(R.phase==='trolldone')TW.stepAt=TW.t+.3;
   TW.banner={t:3,txt:`Step ${R.floor}`,sub:twFloorSub(R,R.floor)}}}
 {const base=twHud;twHud=function(){base();const W=TW;if(!isWay(W))return;const R=W.R,f=R.floor,e=wayEnc(R);
   twSet('twF',`Step ${f}/${wayLast(R)}`);
-  twSet('twMob',R.phase==='troll'?'something in the snow':R.encDone[f]?'the way clears':R.lv>=wayStepLv(f)?'they’re here':`${e.t==='res'?'🕯️':e.t==='kill'?'🗡️':'👤'} at Lv ${wayStepLv(f)}`);
+  twSet('twMob',R.phase==='troll'?'something in the snow':R.encDone[f]?'the way clears':R.lv>=wayStepLv(f)?'they’re here':`❔ at Lv ${wayStepLv(f)}`);
   twQ('twBossF').hidden=true;
-  twSet('twModL',`${W.th.i} ${twEsc(W.th.n)} · ${R.phase==='troll'||R.phase==='trolldone'?'<b>the Christmas Troll</b>':`next: <b>${twEsc(e.t==='nameless'?'a stranger':wayEncName(e))}</b>`}`,'innerHTML');
+  twSet('twModL',`${W.th.i} ${twEsc(W.th.n)} · ${R.phase==='troll'||R.phase==='trolldone'?'<b>the Christmas Troll</b>':(R.encDone[f]||R.phase==='fight'||R.phase==='meet'?`<b>${twEsc(wayEncName(e))}</b>`:'next: <b>someone in the cloud</b>')}`,'innerHTML');
   const c=twQ('twComp');if(c){if(W.comp){const C=W.comp;c.hidden=false;twSet('twComp',`<span>${twEsc(twName({fk:C.fk,el:C.el}))}</span><div class="twbar cp"><i style="width:${C.dead?0:(C.hp/C.st.hp*100).toFixed(1)}%"></i><span>${C.dead?'💤 down until the next step':`${twN(C.hp)} / ${twN(C.st.hp)}`}</span></div>`,'innerHTML')}else c.hidden=true}}}
 {const base=twSheetBody;twSheetBody=function(k){if(k!=='out'||!isWay(TW))return base.apply(this,arguments);const sh=twQ('twSheet');
   sh.innerHTML=`<h4>🚪 Leave the Way</h4><p>Close the Way and the walk waits here, paused, until you come back.</p><button class="btn gold" onclick="twClose()">Close · keep the walk</button>
@@ -12456,7 +12474,7 @@ wayStart=wayBegin;
 wayView=function(){const C=WAYC(),r=C.run,res=resHTML();
   const head=`<div class="phead way"><span class="pmini way"></span><div><h3 style="margin:0">The Way</h3><div class="muted small">Five steps up through the cloud to the Font · walk whenever you like</div></div></div>`;
   const sky=p=>`<div class="wsky calm" style="--p:${p}"><div class="wfont"></div><div class="warch">${WAY_ARCH}</div><div class="wcl c1"></div><div class="wcl c2"></div><div class="wcl c3"></div></div>`;
-  const pips=(L,done)=>`<div class="wpips">${L.map((e,i)=>`<span class="wpip ${done&&done[i+1]?'done':''} ${e.t}" title="${esc(wayEN(e))}">${wayArt(e)}</span>`).join('<i></i>')}<i></i><span class="wpip font" title="The Font">✦</span></div>`;
+  const pips=(L,done)=>`<div class="wpips">${L.map((e,i)=>done&&done[i+1]?`<span class="wpip done ${e.t}" title="${esc(wayEN(e))}">${wayArt(e)}</span>`:`<span class="wpip" title="A surprise"><span class="por">☁️</span></span>`).join('<i></i>')}<i></i><span class="wpip font" title="The Font">✦</span></div>`;
   if(r){const done=Object.keys(r.encDone||{}).length;
     return `${head}${res}${sky(done/r.enc.length)}${pips(r.enc,r.encDone)}<p style="text-align:center">Zach${r.comp?` and <b>${esc(twName({fk:r.comp.fk,el:r.comp.el}))}</b>`:''} ${r.comp?'are':'is'} on <b>step ${r.floor} of ${r.enc.length}</b> · Lv ${r.lv} ${'★'.repeat(r.star)}</p>
      <div class="row" style="justify-content:flex-end;gap:6px"><button class="btn sm danger" onclick="wayEnd(this)">End walk</button><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" onclick="wayBegin()">Resume the walk</button></div>`}
@@ -12469,7 +12487,7 @@ wayView=function(){const C=WAYC(),r=C.run,res=resHTML();
   const story=C.wins&&!wayVerseDone()?`<div class="row" style="justify-content:center;margin:0 0 8px"><button class="btn gold" onclick="closeAll();setTab('story')">📜 Go to the Font: The First Verse</button></div>`:'';
   return `${head}${res}${sky(C.last&&C.last.why==='font'?1:0)}${last}${story}
    <div class="wsum small"><span>⚔️ <b>${fights}</b> to fight</span><span>🕯️ <b>${heard}</b> to hear</span><span>🕊️ <b>${setl}</b> settled</span></div>
-   ${pips(plan)}<p class="muted small" style="text-align:center;margin:2px 0 8px">${(()=>{const k=plan.filter(e=>e.t!=='nameless').length;return k?`Your next walk: ${k} you know${open.length>WAYC_N?`, and ${open.length-WAYC_N} more waiting further back`:''}${k<WAYC_N?'; strangers on the other steps':''}.`:'Nobody you know is waiting on the Way. Only strangers, one on each step.'})()}</p>
+   ${pips(plan)}<p class="muted small" style="text-align:center;margin:2px 0 8px">Who waits on each step is a surprise until you meet them.</p>
    <ul class="small duelrules"><li><b>Zach walks the Way himself</b>, starting at level 1, and builds as he climbs: coal upgrades, stars, skills and modifiers from gift boxes, and charms.</li>
     <li>Each of the ${WAYC_N} steps holds one encounter, which shows once Zach reaches that step's level. <b>Those you killed</b> fight him and are settled for good; settled ones come back for a rematch when nobody new is waiting. <b>Those who died because of your choices</b> want to be heard: a scene and one choice. Then he takes the next step on his own.</li>
     <li>${sd?'Since the story is finished, one echo may walk beside him: it brings its own gear, glyphs and stars, its damage shortens every fight, the walk finds 25% more loot, the Font pays 50% more gold and gems, and the echo gains a few levels.':'Finish the story and one other echo may walk beside him.'}</li>
@@ -12675,7 +12693,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='f809e0ff5d',OFF_N=162;
+const OFF_VER='05afd99107',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
