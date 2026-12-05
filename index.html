@@ -10309,9 +10309,11 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
      Bow Draw fires one per hit (its second shot fires another). Crescendo sends one arrow up into the sky and brings a rain
      of them straight down on every enemy. Each lands with a splash: a ripple, a burst of droplets and spray; a crit adds a
      wave ring and a harder shake.
-   - Sound: kbow (the string twangs, the arrow whooshes off), karrow (the wopow: a short rush of air into a hard, gritty
-     punch), karrowCrit (the same, bigger, over a long sub-bass drop and a booming low tail). Every one of her hits, glancing
-     ones too, uses them, in battles and in the Tower and The Way (96b_arena_sounds.js); all three are in ⚙ → Sound test. */
+   - Sound: a real arrow shot (the user's final ask, after trying a wopow, coins and an anvil): kbow at the cast (the draw,
+     the release, the arrow leaving; Bow Draw waits ARW_DRAW for the draw before its arrow flies), karrow at the impact
+     (the arrow striking a target), karrowCrit (that, with a distant rifle shot). Every one of her hits, glancing ones too,
+     uses them, in battles and in the Tower and The Way (96b_arena_sounds.js, with a quick draw, kbowQuick); all three are
+     in ⚙ → Sound test. */
 {
  /* ---- the water arrow, drawn once into the particle textures ---- */
  const draw=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));return c.toDataURL('image/png')};
@@ -10363,17 +10365,18 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
  /* ---- the shot: one arrow per hit; Crescendo sends one into the sky and brings the rain down on every enemy ---- */
  {const base=vfxCast;vfxCast=function(u,s,ts){if(!bowSk(s)||!vfxOn()||!ts||!ts.length||!uCenter(u))return base.apply(this,arguments);
    const p=uCenter(u),rain=s.target==='allEnemies',cut=s.cd>0&&bigSkill(s)&&u.skills.indexOf(s)===bigIdx(u)&&(u.side==='a'||u.boss);
-   let lead=rain?620:250;const gap=150,hits=s.hits||1,c0=cut?520:0;if(cut){cutIn(u,s);lead+=620}
-   bowRelease(u,c0);
+   const R0=ARW_DRAW*1000;   /* the draw before the release: the arrow leaves when the sound's release does */
+   let lead=rain?880:R0+200;const gap=150,hits=s.hits||1,c0=cut?520:0;if(cut){cutIn(u,s);lead+=620}
+   bowRelease(u,c0+R0);
    if(rain){/* the arrow loosed straight up, out of sight */
-     flyArrow(p,{x:p.x+(u.side==='a'?30:-30),y:p.y-520},{arrive:c0+300,fly:300,drops:3});
+     flyArrow(p,{x:p.x+(u.side==='a'?30:-30),y:p.y-520},{arrive:c0+R0+300,fly:300,drops:3});
      ts.forEach(t=>{const q=uCenter(t);if(!q)return;
        /* the one that strikes, straight down, then the rest of the rain around it */
        flyArrow({x:q.x+rnd(-24,24),y:q.y-460},q,{arrive:lead,fly:240,drops:2});
        for(let k=0;k<6;k++){const at=lead+rnd(-160,200),off={x:q.x+rnd(-70,70),y:q.y+rnd(-20,40)};
          flyArrow({x:off.x+rnd(-30,30),y:off.y-460},off,{arrive:at,fly:240,size:96,drops:1});
          if(vfxOn()){const id=B.id;setTimeout(()=>{if(B&&B.id===id&&vfxOn())splash(off,false,{})},at/spd())}}})}
-   else ts.forEach(t=>{const q=uCenter(t);if(!q)return;for(let h=0;h<hits;h++)flyArrow(p,q,{arrive:lead+h*gap,fly:170,arc:rnd(8,20)})});
+   else ts.forEach(t=>{const q=uCenter(t);if(!q)return;for(let h=0;h<hits;h++)flyArrow(p,q,{arrive:lead+h*gap,fly:200,arc:rnd(8,20)})});
    return {lead,gap,extra:Math.max(0,lead+(hits-1)*gap+260-720)}}}
 
  /* ---- her hits: her own sounds every time (glancing ones too), and the splash, timed with the impact (B.fxLead) ---- */
@@ -10390,37 +10393,56 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
    return base.apply(this,arguments)}}
 
  /* ---- the sounds ---- */
- const PUNCH_HV=['impactPunch_heavy_0','impactPunch_heavy_2','impactPunch_heavy_3'],SOFT=['impactSoft_heavy_0','impactSoft_heavy_1'];
- const kClips=()=>!!(SFXBUF[PUNCH_HV[0]]&&SFXBUF[PUNCH_HV[1]]&&SFXBUF[SOFT[0]]);
- /* the bow: the string twangs on release and the arrow whooshes away */
- function kBowSnd(){const p=jit(1,.04);
-   sv('triangle',220*p,.26,.2,{f2:168*p,a:.002,lp:2200,lp2:500});                  /* the string's twang */
-   sv('sine',440*p,.12,.06,{f2:330});sn(.03,.1,{type:'highpass',f:3000,a:.004});   /* its snap */
-   sn(.26,.24,{f:900*p,f2:4200*p,q:2.6,a:.06,d:.01,rv:.2})}                        /* the arrow's whoosh */
- /* the wopow: a quick rush of air ("wo"), then a hard, gritty punch ("pow"). The same every time, apart from a touch of pitch. */
- function kPow(heavy,clips){const p=jit(1,.03),k=heavy?1.25:1,P=.055;
-   sn(.075,.5*k,{f:500*p,f2:2600*p,q:1.4,a:.05});                                   /* wo: air rushing in */
-   sv('sine',150*p,.07,.25,{f2:260*p,a:.04});                                       /*     with a little rising voice */
-   sn(.03,1.1*k,{type:'highpass',f:2400,a:.001,d:P});                               /* pow: the crack */
-   sn(.06,.9*k,{f:1500*p,q:.9,a:.001,d:P});
-   if(clips){clip(pk(PUNCH_HV),.95*k,{d:P,rate:jit(heavy?.85:1,.02)});clip(pk(SOFT),.45*k,{d:P+.004,rate:jit(heavy?.6:.8,.02)})}
-   else sn(.14,1*k,{type:'lowpass',f:1200,f2:180,a:.001,d:P});
-   sv('sawtooth',170*p,.2,.32*k,{f2:52,lp:1100,lp2:180,a:.002,d:P});              /*     its grit */
-   sv('sine',105*p,.26,.85*k,{f2:42,a:.002,d:P})}                                   /*     and its punch */
- /* the crit: the wopow, bigger, over a long sub-bass drop, a deep floor and a booming low tail */
- function kPowCrit(clips){kPow(true,clips);const P=.055;
-   sv('sine',140,1.3,.8,{f2:26,gl:.35,a:.003,d:P,rv:.35});                         /* the drop */
-   sv('sine',48,1.9,.62,{f2:27,a:.008,d:P+.01});                                    /* the floor */
-   sv('triangle',72,1.1,.45,{f2:24,lp:230,d:P+.004});
-   sv('sawtooth',110,.55,.22,{f2:34,lp:420,lp2:90,d:P});                            /* growl */
-   sn(.9,.55,{type:'lowpass',f:620,f2:40,a:.01,d:P+.01,rv:.75});                    /* the boom rolling away */
-   if(clips)clip(pk(SOFT),.6,{d:P+.02,rate:jit(.45,.02),rv:.7})}
- Object.assign(SYN,{kbow:kBowSnd,karrow:()=>kPow(false,false),karrowCrit:()=>kPowCrit(false)});
- ['kbow','karrow','karrowCrit'].forEach(k=>{SOUNDS[k]=()=>playSfx(k)});
+ const PLANK=['impactPlank_medium_0','impactPlank_medium_2'],PUNCH_HV=['impactPunch_heavy_0','impactPunch_heavy_2','impactPunch_heavy_3'];
+ const kClips=()=>!!(SFXBUF[PLANK[0]]&&SFXBUF[PLANK[1]]&&SFXBUF[PUNCH_HV[0]]);
+ /* a clip with a start offset (into the recording) and an optional length, faded out at the end */
+ function cl(id,vol,o={}){const b=SFXBUF[id];if(!b)return false;const bs=sbus(),t=AC.currentTime+(o.d||0),s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=o.rate||1;
+   const g=AC.createGain();g.gain.setValueAtTime(vol,t);if(o.dur){g.gain.setValueAtTime(vol,t+o.dur*.6);g.gain.exponentialRampToValueAtTime(.0001,t+o.dur)}
+   s.connect(g);g.connect(bs.dry);if(o.rv){const r=AC.createGain();r.gain.value=o.rv;g.connect(r).connect(bs.rv)}s.start(t,o.off||0);if(o.dur)s.stop(t+o.dur+.05);return true}
+ /* a buzzing tone whose loudness flutters (an arrow's shaft and fletching vibrating after it sticks) */
+ function buzz(f,dur,vol,rate,o={}){const bs=sbus(),t=AC.currentTime+(o.d||0),os=AC.createOscillator(),lp=AC.createBiquadFilter(),g=AC.createGain(),am=AC.createGain(),lfo=AC.createOscillator(),lg=AC.createGain();
+   os.type=o.type||'sawtooth';os.frequency.setValueAtTime(f,t);if(o.f2)os.frequency.exponentialRampToValueAtTime(o.f2,t+dur);lp.type='lowpass';lp.frequency.value=o.lp||900;
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+   lfo.frequency.setValueAtTime(rate,t);lfo.frequency.linearRampToValueAtTime(rate*.7,t+dur);lg.gain.value=.5;am.gain.value=.5;lfo.connect(lg).connect(am.gain);
+   os.connect(lp).connect(g).connect(am).connect(bs.dry);os.start(t);lfo.start(t);os.stop(t+dur+.05);lfo.stop(t+dur+.05)}
+
+ /* ---- a real arrow shot, from the draw to the target (2026-12-05, the user: "use a real arrow shot as an example from the bow
+    draw to the arrow shooting and hitting a target"; then for the crit, that with a distant rifle) ----
+    kbow, at the cast: the draw (the limbs and string creaking back, tension building, ARW_DRAW long), the release (the
+    string's low thrum, the "fwap" as it stops against the bow) and the arrow's quick "fwip" as it leaves.
+    karrow, at the impact: the tip's click, the target's wooden "thock" (the game's own plank recording), a dull thud, and
+    the shaft buzzing as it sticks. karrowCrit: the same impact, a touch heavier, with a distant rifle shot: a crack muffled
+    by distance, a low boom, and one echo back off the hills. */
+ const ARW_DRAW=.27;
+ function kBowSnd(quick){const p=jit(1,.03),sp=(B&&B.speed)||1,D=quick?.05:ARW_DRAW/sp;
+   if(!quick){sn(D,.1,{f:2600*p,f2:3400*p,q:3,a:D*.9});                               /* the string sliding back over the rest */
+     const n=Math.max(4,Math.round(9*D/ARW_DRAW));for(let i=0;i<n;i++)sn(.014,.05+.06*i/n,{f:rnd(700,1300),q:5,a:.002,d:D*Math.pow(i/n,.8)})}   /* the limbs creaking, faster as they load */
+   sv('triangle',118*p,.22,.34,{f2:96*p,a:.002,lp:1400,lp2:300,d:D});             /* release: the string's low thrum */
+   sv('sine',236*p,.12,.12,{f2:200*p,d:D});
+   sn(.03,.5,{f:1200,q:1.1,a:.001,d:D});sv('sine',95,.08,.35,{f2:50,d:D});          /* the "fwap" of the string stopping against the bow */
+   sn(.16,.32,{f:700*p,f2:2600*p,q:1.6,a:.03,d:D+.012,rv:.12})}                    /* the arrow's "fwip" as it leaves */
+ /* the impact: the tip, the target's wooden thock, a dull thud, and the shaft buzzing as it sticks */
+ function kArrowHit(clips,k=1){const p=jit(1,.03);
+   sn(.006,.9*k,{type:'highpass',f:3200,a:.0005});                                   /* the tip */
+   if(clips)cl(pk(PLANK),1.1*k,{rate:jit(1,.03)});else sn(.07,1*k,{f:600*p,q:2,a:.001});   /* thock */
+   sn(.05,.55*k,{f:520*p,q:2.2,a:.001,d:.002});                                      /* the target's body */
+   sv('sine',150*p,.09,.55*k,{f2:72,a:.002});                                        /* dull thud */
+   buzz(88*p,.38,.16*k,32,{lp:700,d:.012});                                          /* the shaft quivering */
+   sv('triangle',240*p,.3,.05*k,{d:.02,vib:30,lp:1300})}
+ /* a distant rifle shot: a crack muffled by distance, a low boom, and one echo back off the hills */
+ function rifleFar(d=0){
+   sn(.012,1.3,{type:'lowpass',f:2600,a:.0005,d});sn(.02,.9,{f:1100,q:.7,a:.001,d});            /* the crack, its highs lost to the distance */
+   sn(.22,.95,{type:'lowpass',f:520,f2:90,a:.002,d:d+.004,rv:.6});                                 /* the boom */
+   sv('sine',68,.45,.6,{f2:38,a:.004,d:d+.004,rv:.5});
+   sn(.12,.7,{type:'lowpass',f:300,f2:70,a:.002,d:d+.003});                                         /* the boom's body */
+   sn(.08,.55,{type:'lowpass',f:900,a:.002,d:d+.46});sn(.45,.5,{type:'lowpass',f:340,f2:60,a:.01,d:d+.46,rv:.6});   /* one echo back off the hills (the user: only one) */
+   sn(1.2,.16,{type:'lowpass',f:220,f2:40,a:.08,d:d+.05,rv:.6})}  /* a soft, short valley tail */
+ Object.assign(SYN,{kbow:()=>kBowSnd(false),kbowQuick:()=>kBowSnd(true),karrow:()=>kArrowHit(false,2.2),karrowCrit:()=>{kArrowHit(false,2.1);rifleFar(.004)}});
+ ['kbow','kbowQuick','karrow','karrowCrit'].forEach(k=>{SOUNDS[k]=()=>playSfx(k)});
  Object.assign(SFXOPT,{
-  kbow:{l:'Kaia’s bow',o:[['synth','Twang and whoosh (generated)',null]]},
-  karrow:{l:'Kaia’s arrow hit',o:[['pow','Wopow',()=>kClips()&&(kPow(false,true),true)],['synth','Generated',null]]},
-  karrowCrit:{l:'Kaia’s arrow (critical)',o:[['boom','Grand wopow, deep bass',()=>kClips()&&(kPowCrit(true),true)],['synth','Generated',null]]}});
+  kbow:{l:'Kaia’s bow',o:[['synth','Draw, release and the arrow leaving (generated)',null]]},
+  karrow:{l:'Kaia’s arrow hit',o:[['target','The arrow striking a target',()=>kClips()&&(kArrowHit(true,2.2),true)],['synth','Generated',null]]},
+  karrowCrit:{l:'Kaia’s arrow (critical)',o:[['rifle','The arrow, with a distant rifle shot',()=>kClips()&&(kArrowHit(true,2.1),rifleFar(.004),true)],['synth','Generated',null]]}});
 }
 /* ---- 86_final_verse.js ---- */
 /* ============ The Final Verse (2026-12-01) ============
@@ -12243,6 +12265,12 @@ function twWayFog(x,w,h,ex,ey,r0,th,cx,cy,sc,topH){const k=3,fw=Math.max(1,Math.
 {const base=twOn;twOn=(k,W)=>{if(W&&W._who==='veilwarden|water'&&(k==='hit'||k==='crit')){const now=performance.now(),key='k'+k;
     if(now-(TWV.sndT[key]||0)<(k==='crit'?140:110))return;TWV.sndT[key]=now;try{sound(k==='crit'?'karrowCrit':'karrow')}catch(e){}return}
   return base(k,W)}}
+/* and her bow before each volley she looses there (a quick draw: the arena fires fast) (the user wants to hear the draw before every hit); at most one draw
+   every 0.35 s, since the arena can fire several shots at once */
+{const base=twCast;twCast=function(W,i,D){const n=W&&W.shots?W.shots.length:0,ok=base.apply(this,arguments);
+  if(ok&&W&&!W.sim&&W.R&&W.R.fk==='veilwarden'&&W.R.el==='water'&&W.shots.length>n&&W.shots.slice(n).some(s=>s.wst==='arrow')){const now=performance.now();
+    if(now-(TWV.sndT.kbow||0)>350){TWV.sndT.kbow=now;try{sound('kbowQuick')}catch(e){}}}
+  return ok}}
 /* ---- 97_tower_glyphs.js ---- */
 /* ============ Tower-exclusive glyphs (2026-12-03, the user's design) ============
    Six glyphs found only in the Christmas Tower of Pain, for the main game's gear. Their power is fixed: no tiers to climb,
@@ -12865,7 +12893,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='c1ab7b43ee',OFF_N=175;
+const OFF_VER='cb3123c6c7',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
