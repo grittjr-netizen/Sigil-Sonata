@@ -12291,13 +12291,14 @@ function twWayFog(x,w,h,ex,ey,r0,th,cx,cy,sc,topH){const k=3,fw=Math.max(1,Math.
    shows as ✦. collectEnch already puts each one on the unit as u.ench.tw_<key> (its fixed value; two copies add up, each
    capped below). Drops: 95_tower_core.js (twGlyphDrop). */
 const TWG_TIER=21;
+const TWG_CHAIN_MORE=40;   /* Krampus's Chain: each lash's chance to lash one more enemy (the user, 2026-12-05) */
 const TWG={
  evergreen:{name:'Evergreen',i:'🎄',fixed:5,max:10,cat:'def',desc:v=>`Heals ${v}% of max HP at the start of each of its turns`},
  silentnight:{name:'Silent Night',i:'🔔',fixed:1,max:1,cat:'def',desc:()=>`Once a battle, a blow that would fell this echo leaves it at 1 HP and Immune for a turn`},
  snowbound:{name:'Snowbound',i:'⛄',fixed:25,max:50,cat:'def',desc:v=>`${v}% less damage from skills that hit the whole team`},
  candle:{name:'Last Candle',i:'🕯️',fixed:35,max:70,cat:'off',desc:v=>`+${v}% damage while this echo is below half HP`},
  frostbite:{name:'Frostbite',i:'🥶',fixed:25,max:50,cat:'eff',desc:v=>`${v}% chance on hit to Slow the target and push its turn bar back 20%`},
- krampus:{name:"Krampus's Chain",i:'⛓️',fixed:30,max:60,cat:'eff',desc:v=>`${v}% chance on hit to lash another enemy for half the damage`}};
+ krampus:{name:"Krampus's Chain",i:'⛓️',fixed:30,max:60,cat:'eff',desc:v=>`${v}% chance on hit to lash another enemy for half the damage, and each lash has a ${TWG_CHAIN_MORE}% chance to lash one more, again and again`}};
 for(const k in TWG){const G=TWG[k];GLYPHT['tw_'+k]={name:G.name,i:G.i,excl:true,tower:true,fixed:G.fixed,vals:[G.fixed,G.fixed,G.fixed,G.fixed,G.fixed],
   desc:v=>G.desc(v)+' · Christmas exclusive, fixed power'};if(G.cat==='off')GCAT_OFF.add('tw_'+k);else if(G.cat==='def')GCAT_DEF.add('tw_'+k)}
 {const base=glyphVal;glyphVal=function(r){const T=r&&GLYPHT[r.type];if(T&&T.fixed!=null)return T.fixed;return base.apply(this,arguments)}}
@@ -12316,8 +12317,12 @@ const twGv=(u,k)=>u&&u.ench&&u.ench['tw_'+k]?Math.min(TWG[k].max,u.ench['tw_'+k]
   const d=base.call(this,a,t,s,m);
   if(d>0&&t.side!==a.side&&!a.dead){
     const fb=twGv(a,'frostbite');if(fb&&!t.dead&&R()*100<fb){applyEff(a,t,{t:'slow',turns:2});t.atb=Math.max(0,(t.atb||0)-200);floatT(t,'🥶 Frostbite','fx')}
-    const kc=twGv(a,'krampus');if(kc&&!B.countering&&R()*100<kc){const L=(t.side==='a'?B.allies:B.enemies).filter(n=>!n.dead&&n!==t);
-      if(L.length){const n=pick(L),x=Math.max(1,Math.round(d*.5));n.hp-=x;floatT(n,'⛓️ '+dmgN(x),'crit');anim(n,'hit');bstat(a,'dmg',x);if(B.trial&&n.side==='e')trialDmg(n,x);if(n.hp<=0)kill(n)}}}
+    /* Krampus's Chain: the first lash at the glyph's chance; then each lash has a TWG_CHAIN_MORE chance to lash one more enemy, again
+       and again, never the same one twice (the user, 2026-12-05). Every lash is half of the hit that started it. */
+    const kc=twGv(a,'krampus');if(kc&&!B.countering&&R()*100<kc){const done=new Set([t]),x=Math.max(1,Math.round(d*.5));let k=0;
+      do{const L=(t.side==='a'?B.allies:B.enemies).filter(n=>!n.dead&&!done.has(n));if(!L.length)break;const n=pick(L);done.add(n);
+        n.hp-=x;floatT(n,(k?'⛓️ Again! ':'⛓️ ')+dmgN(x),'crit');anim(n,'hit');bstat(a,'dmg',x);if(B.trial&&n.side==='e')trialDmg(n,x);if(n.hp<=0)kill(n);k++}
+      while(R()*100<TWG_CHAIN_MORE)}}
   return d}}
 /* ---- 98_easier_fragments.js ---- */
 /* ============ Easier Fragments of Song (2026-12-03, the user's request: enjoy the story with less grinding) ============
@@ -12906,7 +12911,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='7442d4e36f',OFF_N=175;
+const OFF_VER='4d3dc0e3d7',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
