@@ -10302,101 +10302,125 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
  html body .swpanel h4{color:#f2c46a}`;document.body.appendChild(st)}
 /* ---- 84_kaia_arrows.js ---- */
 /* ============ Kaia's arrows (2026-12-05) ============
-   The user: "make her attack look and sound more like an arrow", and "a crit sound with bass and whomp to it".
-   Skills with bow:true (Kaia's Bow Draw and Crescendo, 77_songkin.js) shoot arrows instead of the water orb and wave:
-   - Look: a drawn arrow (pale shaft, steel head, water-blue fletching) that tilts along its flight with a light streak
-     behind it. Bow Draw fires one per hit (the second shot fires another); Crescendo looses a volley that arcs onto
-     every enemy. On impact the arrow sticks for a moment and wood splinters fly; a crit adds a shock ring and a harder shake.
-   - Sound: kbow (the string creaks, twangs and the arrow whooshes off), karrow (a woody thunk and the shaft quivering),
-     karrowCrit (the arrow's crack over a deep bass drop and a heavy, low whomp). Each uses the game's own plank, punch
-     and soft-impact clips, with a generated version until they're decoded; all three are in ⚙ → Sound test. */
+   The user: "make her attack look and sound more like an arrow" and "a crit sound with bass and whomp"; then: "make it a
+   rain of arrows coming down", "water arrows with water effects", "an aggressive wopow sound", "a critical even grander
+   with more bass". Skills with bow:true (Kaia's Bow Draw and Crescendo, 77_songkin.js):
+   - Look: arrows of water (a clear, glowing water shaft, an ice-bright head, fins of water), shedding droplets as they fly.
+     Bow Draw fires one per hit (its second shot fires another). Crescendo sends one arrow up into the sky and brings a rain
+     of them straight down on every enemy. Each lands with a splash: a ripple, a burst of droplets and spray; a crit adds a
+     wave ring and a harder shake.
+   - Sound: kbow (the string twangs, the arrow whooshes off), karrow (the wopow: a short rush of air into a hard, gritty
+     punch), karrowCrit (the same, bigger, over a long sub-bass drop and a booming low tail). Every one of her hits, glancing
+     ones too, uses them, in battles and in the Tower and The Way (96b_arena_sounds.js); all three are in ⚙ → Sound test. */
 {
- /* ---- the arrow, drawn once into the particle textures ---- */
+ /* ---- the water arrow, drawn once into the particle textures ---- */
  const draw=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));return c.toDataURL('image/png')};
- VFXTEX.k_arrow=draw(256,256,x=>{const y=128;x.shadowColor='#8fe3ff';x.shadowBlur=10;
-   x.strokeStyle='#e9dcc0';x.lineWidth=5;x.lineCap='round';x.beginPath();x.moveTo(30,y);x.lineTo(206,y);x.stroke();   /* shaft */
-   x.shadowBlur=0;x.fillStyle='#3a2a1e';x.fillRect(26,y-4,8,8);                                                    /* nock */
-   [-1,1].forEach(sd=>{const g=x.createLinearGradient(40,y,40,y+sd*24);g.addColorStop(0,'#bff0ff');g.addColorStop(1,'#2f9fe0');
-     x.fillStyle=g;x.beginPath();x.moveTo(36,y);x.lineTo(50,y+sd*22);x.lineTo(92,y+sd*20);x.lineTo(80,y);x.closePath();x.fill();
-     x.strokeStyle='#ffffffaa';x.lineWidth=1.5;x.stroke()});                                                      /* fletching */
-   const hg=x.createLinearGradient(200,y-14,200,y+14);hg.addColorStop(0,'#ffffff');hg.addColorStop(.5,'#c9dbe6');hg.addColorStop(1,'#7d97a8');
-   x.shadowColor='#bdf3ff';x.shadowBlur=12;x.fillStyle=hg;x.beginPath();x.moveTo(250,y);x.lineTo(202,y-15);x.lineTo(212,y);x.lineTo(202,y+15);x.closePath();x.fill()});   /* head */
+ VFXTEX.k_arrow=draw(256,256,x=>{const y=128;
+   /* a soft watery glow along the whole arrow */
+   const gl=x.createLinearGradient(20,0,250,0);gl.addColorStop(0,'rgba(60,170,255,0)');gl.addColorStop(.5,'rgba(90,200,255,.35)');gl.addColorStop(1,'rgba(160,235,255,.55)');
+   x.fillStyle=gl;x.beginPath();x.ellipse(140,y,118,13,0,0,6.29);x.fill();
+   /* the shaft: clear water with a bright core */
+   x.shadowColor='#5fd0ff';x.shadowBlur=12;const sg=x.createLinearGradient(0,y-5,0,y+5);sg.addColorStop(0,'#b8f0ff');sg.addColorStop(.5,'#ffffff');sg.addColorStop(1,'#3ea7e8');
+   x.strokeStyle=sg;x.lineWidth=6;x.lineCap='round';x.beginPath();x.moveTo(34,y);x.lineTo(208,y);x.stroke();
+   /* fins of water at the back, curling like a wave's lip */
+   x.shadowBlur=8;[-1,1].forEach(sd=>{const g=x.createLinearGradient(40,y,40,y+sd*26);g.addColorStop(0,'rgba(220,250,255,.95)');g.addColorStop(1,'rgba(40,150,235,.85)');
+     x.fillStyle=g;x.beginPath();x.moveTo(34,y);x.quadraticCurveTo(40,y+sd*26,62,y+sd*24);x.quadraticCurveTo(78,y+sd*20,92,y+sd*6);x.lineTo(84,y);x.closePath();x.fill();
+     x.strokeStyle='rgba(255,255,255,.8)';x.lineWidth=1.5;x.stroke()});
+   /* the head: bright like ice catching light */
+   const hg=x.createLinearGradient(200,y-16,200,y+16);hg.addColorStop(0,'#ffffff');hg.addColorStop(.45,'#bdf0ff');hg.addColorStop(1,'#2f8fd6');
+   x.shadowColor='#c8f6ff';x.shadowBlur=16;x.fillStyle=hg;x.beginPath();x.moveTo(252,y);x.lineTo(200,y-17);x.lineTo(212,y);x.lineTo(200,y+17);x.closePath();x.fill();
+   x.shadowBlur=0;x.fillStyle='rgba(255,255,255,.9)';x.beginPath();x.moveTo(246,y-1);x.lineTo(210,y-11);x.lineTo(216,y-2);x.closePath();x.fill()});
  VFXTEX.k_streak=draw(256,64,x=>{const g=x.createLinearGradient(0,32,256,32);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.75,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,1)');
-   x.fillStyle=g;x.beginPath();x.moveTo(0,32);x.lineTo(256,28);x.lineTo(256,36);x.closePath();x.fill()});
+   x.fillStyle=g;x.beginPath();x.moveTo(0,32);x.lineTo(256,27);x.lineTo(256,37);x.closePath();x.fill()});
+ VFXTEX.k_drop=draw(64,64,x=>{const g=x.createRadialGradient(28,26,2,32,32,26);g.addColorStop(0,'#ffffff');g.addColorStop(.35,'#bfefff');g.addColorStop(1,'rgba(40,150,235,0)');
+   x.fillStyle=g;x.beginPath();x.moveTo(32,6);x.quadraticCurveTo(52,34,32,58);x.quadraticCurveTo(12,34,32,6);x.fill()});
 
- const bowSk=s=>!!(s&&s.bow);
- /* one arrow from p to q: tilts along its arc (up on the way, down on landing) */
- function flyArrow(p,q,o){const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,arc=o.arc||14,th=Math.atan(Math.PI*arc/d)*Math.sign(dx||1);
-   const base={x:p.x,y:p.y,to:q,arc,life:o.fly,delay:o.arrive-o.fly,pe:'lin',ease:'lin',face:-th||1e-4,vr:2*th};
-   spr({...base,tex:'k_arrow',s0:o.size||118,a0:1,a1:1,add:false});
-   spr({...base,tex:'k_streak',col:'#9fe8ff',s0:(o.size||118)*1.3,a0:.75,a1:.15,delay:base.delay+22});
-   for(let i=1;i<=3;i++)spr({...base,tex:'flare_01',col:'#bff3ff',s0:16-i*3,a0:.6-i*.15,a1:0,delay:base.delay+i*26,face:0,vr:0})}
+ const bowSk=s=>!!(s&&s.bow),spd=()=>(B&&B.speed)||1;
+ /* one arrow from p to q: tilts along its arc (up on the way, down on landing), droplets falling off it */
+ function flyArrow(p,q,o){const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,arc=o.arc||0,th=arc?Math.atan(Math.PI*arc/d)*Math.sign(dx||1):0;
+   const base={x:p.x,y:p.y,to:q,arc,life:o.fly,delay:o.arrive-o.fly,pe:'lin',ease:'lin',face:-th||1e-4,vr:2*th},sz=o.size||118;
+   spr({...base,tex:'k_arrow',s0:sz,a0:o.a0==null?1:o.a0,a1:1,add:false});
+   spr({...base,tex:'k_streak',col:'#7fdcff',s0:sz*1.4,a0:.8,a1:.2,delay:base.delay+20});
+   for(let i=0;i<(o.drops==null?4:o.drops);i++){const f=(i+1)/((o.drops||4)+1),at=base.delay+o.fly*f,x0=p.x+dx*f,y0=p.y+dy*f-(arc?Math.sin(Math.PI*f)*arc:0);
+     spr({tex:'k_drop',x:x0,y:y0,vx:rnd(-30,30),vy:rnd(-20,30),g:900,s0:rnd(10,16),s1:6,a0:.95,a1:0,life:rnd(320,480),delay:at,add:false})}}
  function bowRelease(u,delay){const p=uCenter(u);if(!p)return;const dir=u.side==='a'?1:-1;
    spr({tex:'flare_01',col:'#bff3ff',x:p.x+dir*30,y:p.y,s0:30,s1:110,a0:1,a1:0,life:260,delay});
-   spr({tex:'circle_03',col:'#8fe3ff',x:p.x+dir*24,y:p.y,s0:24,s1:96,a0:.8,a1:0,life:300,delay})}
- /* the arrow lands and sticks for a moment; a crit adds a shock ring and a harder shake */
+   spr({tex:'circle_02',col:'#7fdcff',x:p.x+dir*24,y:p.y,s0:24,s1:110,a0:.85,a1:0,life:340,delay});
+   for(let i=0;i<5;i++)spr({tex:'k_drop',x:p.x+dir*26,y:p.y,vx:dir*rnd(60,160),vy:rnd(-160,-40),g:900,s0:rnd(10,15),s1:5,a0:1,a1:0,life:rnd(300,450),delay,add:false})}
+ /* the splash: a ripple, droplets, spray; the arrow stands in the target a moment, then runs away as water */
+ function splash(q,big,o={}){const n=big?16:9;
+   spr({tex:'circle_02',col:'#8fe6ff',x:q.x,y:q.y+(o.dy||0),s0:30,s1:big?260:150,a0:.95,a1:0,life:big?520:420});
+   spr({tex:'circle_03',col:'#5fc8ff',x:q.x,y:q.y+(o.dy||0),s0:20,s1:big?190:110,a0:.8,a1:0,life:360,delay:60});
+   for(let i=0;i<n;i++){const a=rnd(Math.PI*1.05,Math.PI*1.95),v=rnd(160,big?460:320);
+     spr({tex:'k_drop',x:q.x,y:q.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:1100,s0:rnd(10,big?20:16),s1:5,a0:1,a1:0,life:rnd(380,620),add:false})}
+   spr({tex:'smoke_04',col:'#cdf4ff',x:q.x,y:q.y-6,s0:40,s1:big?200:120,a0:.45,a1:0,life:520})}
  function arrowLand(a,t,crit){if(!vfxOn())return;const q=uCenter(t),p=uCenter(a);if(!q)return;
    const ang=p?Math.atan2(q.y-p.y,q.x-p.x):0,bx=q.x-Math.cos(ang)*26,by=q.y-Math.sin(ang)*26;
-   spr({tex:'k_arrow',x:bx,y:by,r:ang,s0:104,s1:100,a0:1,a1:0,life:520,hold:.55,add:false});
-   for(let i=0;i<7;i++){const a2=ang+Math.PI+rnd(-1,1),v=rnd(140,300);spr({tex:'dirt_01',col:'#cfa77a',x:q.x,y:q.y,vx:Math.cos(a2)*v,vy:Math.sin(a2)*v-60,g:800,s0:rnd(8,14),s1:4,a0:1,a1:0,life:rnd(300,460),r:rnd(0,6.28),vr:rnd(-9,9)})}
-   if(crit){spr({tex:'circle_03',col:'#9fe8ff',x:q.x,y:q.y,s0:40,s1:300,a0:.9,a1:0,life:420});spr({tex:'light_01',col:'#ffffff',x:q.x,y:q.y,s0:80,s1:260,a0:.8,a1:0,life:240});vfxShake(15)}}
+   spr({tex:'k_arrow',x:bx,y:by,r:ang,s0:104,s1:96,a0:1,a1:0,life:460,hold:.5,add:false});
+   splash(q,crit);
+   if(crit){spr({tex:'light_01',col:'#ffffff',x:q.x,y:q.y,s0:80,s1:280,a0:.85,a1:0,life:260});spr({tex:'circle_02',col:'#bff3ff',x:q.x,y:q.y,s0:60,s1:380,a0:.7,a1:0,life:640,delay:80});vfxShake(18)}}
 
- /* ---- the shot: one arrow per hit; Crescendo's volley rains on every enemy ---- */
+ /* ---- the shot: one arrow per hit; Crescendo sends one into the sky and brings the rain down on every enemy ---- */
  {const base=vfxCast;vfxCast=function(u,s,ts){if(!bowSk(s)||!vfxOn()||!ts||!ts.length||!uCenter(u))return base.apply(this,arguments);
-   const p=uCenter(u),vol=s.target==='allEnemies',cut=s.cd>0&&bigSkill(s)&&u.skills.indexOf(s)===bigIdx(u)&&(u.side==='a'||u.boss);
-   let lead=vol?430:250;const gap=150,hits=s.hits||1;if(cut){cutIn(u,s);lead+=620}
-   bowRelease(u,cut?520:0);
-   ts.forEach(t=>{const q=uCenter(t);if(!q)return;
-     for(let h=0;h<hits;h++){const arrive=lead+h*gap;
-       if(vol){flyArrow(p,q,{arrive,fly:400,arc:rnd(120,160)});
-         for(let k=0;k<2;k++)flyArrow(p,{x:q.x+rnd(-46,46),y:q.y+rnd(-30,30)},{arrive:arrive+rnd(-60,90),fly:420,arc:rnd(130,180),size:96})}
-       else flyArrow(p,q,{arrive,fly:170,arc:rnd(8,20)})}});
+   const p=uCenter(u),rain=s.target==='allEnemies',cut=s.cd>0&&bigSkill(s)&&u.skills.indexOf(s)===bigIdx(u)&&(u.side==='a'||u.boss);
+   let lead=rain?620:250;const gap=150,hits=s.hits||1,c0=cut?520:0;if(cut){cutIn(u,s);lead+=620}
+   bowRelease(u,c0);
+   if(rain){/* the arrow loosed straight up, out of sight */
+     flyArrow(p,{x:p.x+(u.side==='a'?30:-30),y:p.y-520},{arrive:c0+300,fly:300,drops:3});
+     ts.forEach(t=>{const q=uCenter(t);if(!q)return;
+       /* the one that strikes, straight down, then the rest of the rain around it */
+       flyArrow({x:q.x+rnd(-24,24),y:q.y-460},q,{arrive:lead,fly:240,drops:2});
+       for(let k=0;k<6;k++){const at=lead+rnd(-160,200),off={x:q.x+rnd(-70,70),y:q.y+rnd(-20,40)};
+         flyArrow({x:off.x+rnd(-30,30),y:off.y-460},off,{arrive:at,fly:240,size:96,drops:1});
+         if(vfxOn()){const id=B.id;setTimeout(()=>{if(B&&B.id===id&&vfxOn())splash(off,false,{})},at/spd())}}})}
+   else ts.forEach(t=>{const q=uCenter(t);if(!q)return;for(let h=0;h<hits;h++)flyArrow(p,q,{arrive:lead+h*gap,fly:170,arc:rnd(8,20)})});
    return {lead,gap,extra:Math.max(0,lead+(hits-1)*gap+260-720)}}}
 
- /* ---- the sounds of her hits, and the arrow sticking, timed with the impact (B.fxLead) ---- */
+ /* ---- her hits: her own sounds every time (glancing ones too), and the splash, timed with the impact (B.fxLead) ---- */
  {const base=hit;hit=function(a,t,s){if(!(B&&!B.sim&&t&&bowSk(s)))return base.apply(this,arguments);
-   const fx=vfxOn(),L=B.fxLead||0,id=B.id,o=sfx,map={hit:'karrow',crit:'karrowCrit'};
+   const fx=vfxOn(),L=B.fxLead||0,id=B.id,o=sfx,map={hit:'karrow',glance:'karrow',crit:'karrowCrit'};
    let crit=false;sfx=function(k){if(k==='crit')crit=true;return o.apply(this,[map[k]||k,...[].slice.call(arguments,1)])};
    let r;try{r=base.apply(this,arguments)}finally{sfx=o}
-   if(fx&&r>0)setTimeout(()=>{if(B&&B.id===id&&!B.sim)arrowLand(a,t,crit)},Math.max(0,L)/((B&&B.speed)||1));
+   if(fx&&r>0)setTimeout(()=>{if(B&&B.id===id&&!B.sim)arrowLand(a,t,crit)},Math.max(0,L)/spd());
    return r}}
  /* the bow's release, as the cast starts (after a cut-in, when the arrow leaves) */
  {const base=doSkill;doSkill=function(u,i,target){const s=u&&u.skills&&u.skills[i];
    if(B&&!B.sim&&bowSk(s)&&s.mult){const cut=s.cd>0&&bigSkill(s)&&i===bigIdx(u)&&(u.side==='a'||u.boss)&&vfxOn();
-     if(cut){const id=B.id;setTimeout(()=>{if(B&&B.id===id)sfx('kbow')},520/((B&&B.speed)||1))}else sfx('kbow')}
+     if(cut){const id=B.id;setTimeout(()=>{if(B&&B.id===id)sfx('kbow')},520/spd())}else sfx('kbow')}
    return base.apply(this,arguments)}}
 
  /* ---- the sounds ---- */
- const PLANK=['impactPlank_medium_0','impactPlank_medium_2'],PUNCH_HV=['impactPunch_heavy_0','impactPunch_heavy_2','impactPunch_heavy_3'],SOFT=['impactSoft_heavy_0','impactSoft_heavy_1'];
- const kClips=()=>!!(SFXBUF[PLANK[0]]&&SFXBUF[PUNCH_HV[0]]&&SFXBUF[SOFT[0]]);
- /* the bow: the string creaks back, twangs on release, and the arrow whooshes away */
- function kBowSnd(){const p=jit(1,.05);
-   sn(.1,.06,{f:1100*p,f2:1700*p,q:6,a:.06});                                       /* creak of the draw */
-   sv('triangle',220*p,.26,.2,{f2:168*p,a:.002,lp:2200,lp2:500,d:.07});            /* the string's twang */
-   sv('sine',440*p,.12,.06,{f2:330,d:.07});sn(.03,.1,{type:'highpass',f:3000,a:.004,d:.07});   /* its snap */
-   sn(.26,.22,{f:900*p,f2:4200*p,q:2.6,a:.09,d:.08,rv:.2})}                       /* the arrow's whoosh */
- /* the hit: a woody thunk, the tip biting in, the shaft quivering */
- function kArrowSnd(clips){const p=jit(1,.08);
-   sn(.035,.55,{type:'highpass',f:3800,a:.001});                                     /* tip */
-   if(clips)clip(pk(PLANK),1,{rate:jit(1.3,.05)});else sn(.08,1.2,{f:900*p,f2:400,q:1.6,d:.004});
-   sv('sine',150*p,.14,.9,{f2:68,d:.004});                                           /* thud */
-   sv('triangle',250*p,.34,.12,{d:.03,vib:30,lp:1300})}                              /* quiver */
- /* the crit: the arrow's crack over a deep bass drop and a big, low whomp */
- function kArrowCritSnd(clips){const p=jit(1,.05);
-   sn(.04,.5,{type:'highpass',f:3600,a:.001});sn(.09,.45,{f:4200*p,f2:1600,q:2.2});  /* crack */
-   if(clips){clip(pk(PLANK),.5,{rate:jit(1.1,.04)});clip(pk(PUNCH_HV),.5,{d:.004,rate:jit(.7,.03),rv:.3});clip(pk(SOFT),.55,{d:.01,rate:jit(.5,.03),rv:.5})}
-   else sn(.35,.8,{type:'lowpass',f:700,f2:90,d:.004,rv:.4});
-   sv('sine',125,.75,.6,{f2:32,gl:.28,a:.003,d:.004,rv:.3});                         /* the bass drop */
-   sv('sine',58,1.1,.42,{f2:30,a:.006,d:.01});                                       /* the sub floor */
-   sn(.5,.4,{type:'lowpass',f:520,f2:55,a:.008,d:.012,rv:.5});                       /* the whomp: a wall of low air */
-   sv('triangle',96,.5,.25,{f2:40,lp:260,d:.006});
-   sv('triangle',230*p,.42,.07,{d:.05,vib:26,lp:1200})}                              /* the shaft still quivers */
- Object.assign(SYN,{kbow:kBowSnd,karrow:()=>kArrowSnd(false),karrowCrit:()=>kArrowCritSnd(false)});
+ const PUNCH_HV=['impactPunch_heavy_0','impactPunch_heavy_2','impactPunch_heavy_3'],SOFT=['impactSoft_heavy_0','impactSoft_heavy_1'];
+ const kClips=()=>!!(SFXBUF[PUNCH_HV[0]]&&SFXBUF[PUNCH_HV[1]]&&SFXBUF[SOFT[0]]);
+ /* the bow: the string twangs on release and the arrow whooshes away */
+ function kBowSnd(){const p=jit(1,.04);
+   sv('triangle',220*p,.26,.2,{f2:168*p,a:.002,lp:2200,lp2:500});                  /* the string's twang */
+   sv('sine',440*p,.12,.06,{f2:330});sn(.03,.1,{type:'highpass',f:3000,a:.004});   /* its snap */
+   sn(.26,.24,{f:900*p,f2:4200*p,q:2.6,a:.06,d:.01,rv:.2})}                        /* the arrow's whoosh */
+ /* the wopow: a quick rush of air ("wo"), then a hard, gritty punch ("pow"). The same every time, apart from a touch of pitch. */
+ function kPow(heavy,clips){const p=jit(1,.03),k=heavy?1.25:1,P=.055;
+   sn(.075,.5*k,{f:500*p,f2:2600*p,q:1.4,a:.05});                                   /* wo: air rushing in */
+   sv('sine',150*p,.07,.25,{f2:260*p,a:.04});                                       /*     with a little rising voice */
+   sn(.03,1.1*k,{type:'highpass',f:2400,a:.001,d:P});                               /* pow: the crack */
+   sn(.06,.9*k,{f:1500*p,q:.9,a:.001,d:P});
+   if(clips){clip(pk(PUNCH_HV),.95*k,{d:P,rate:jit(heavy?.85:1,.02)});clip(pk(SOFT),.45*k,{d:P+.004,rate:jit(heavy?.6:.8,.02)})}
+   else sn(.14,1*k,{type:'lowpass',f:1200,f2:180,a:.001,d:P});
+   sv('sawtooth',170*p,.2,.32*k,{f2:52,lp:1100,lp2:180,a:.002,d:P});              /*     its grit */
+   sv('sine',105*p,.26,.85*k,{f2:42,a:.002,d:P})}                                   /*     and its punch */
+ /* the crit: the wopow, bigger, over a long sub-bass drop, a deep floor and a booming low tail */
+ function kPowCrit(clips){kPow(true,clips);const P=.055;
+   sv('sine',140,1.3,.8,{f2:26,gl:.35,a:.003,d:P,rv:.35});                         /* the drop */
+   sv('sine',48,1.9,.62,{f2:27,a:.008,d:P+.01});                                    /* the floor */
+   sv('triangle',72,1.1,.45,{f2:24,lp:230,d:P+.004});
+   sv('sawtooth',110,.55,.22,{f2:34,lp:420,lp2:90,d:P});                            /* growl */
+   sn(.9,.55,{type:'lowpass',f:620,f2:40,a:.01,d:P+.01,rv:.75});                    /* the boom rolling away */
+   if(clips)clip(pk(SOFT),.6,{d:P+.02,rate:jit(.45,.02),rv:.7})}
+ Object.assign(SYN,{kbow:kBowSnd,karrow:()=>kPow(false,false),karrowCrit:()=>kPowCrit(false)});
  ['kbow','karrow','karrowCrit'].forEach(k=>{SOUNDS[k]=()=>playSfx(k)});
  Object.assign(SFXOPT,{
-  kbow:{l:'Kaia’s bow',o:[['synth','String, twang and whoosh (generated)',null]]},
-  karrow:{l:'Kaia’s arrow hit',o:[['wood','Woody thunk',()=>kClips()&&kArrowSnd(true)],['synth','Generated',null]]},
-  karrowCrit:{l:'Kaia’s arrow (critical)',o:[['whomp','Bass and whomp',()=>kClips()&&kArrowCritSnd(true)],['synth','Generated',null]]}});
+  kbow:{l:'Kaia’s bow',o:[['synth','Twang and whoosh (generated)',null]]},
+  karrow:{l:'Kaia’s arrow hit',o:[['pow','Wopow',()=>kClips()&&(kPow(false,true),true)],['synth','Generated',null]]},
+  karrowCrit:{l:'Kaia’s arrow (critical)',o:[['boom','Grand wopow, deep bass',()=>kClips()&&(kPowCrit(true),true)],['synth','Generated',null]]}});
 }
 /* ---- 86_final_verse.js ---- */
 /* ============ The Final Verse (2026-12-01) ============
@@ -11509,7 +11533,7 @@ function twStep(W,dt){if(W.over)return;const R=W.R,fm=W.fm;W.t+=dt;R.t+=dt;
       if(s.lob)twBurstAt(W,s.t.x,s.t.y,s.r,s.P,1);
       else{const t=s.t,hs=s.hs||new Set();hs.add(t);const tx=t.x,ty=t.y;
         if(s.wst&&s.wst!=='orb'&&!W.sim)W.fx.push({k:'w_'+s.wst,x:tx,y:ty,ang:Math.atan2(ty-W.ey,tx-W.ex)+(Math.random()-.5)*.6,age:0,dur:s.wst==='stomp'?.5:.32,r:TW_HIT_R,col:TWEL[W.R.el]||'#fff'});
-        twHit(W,t,s.P,s.mul,hs);
+        W._who=s.who||null;try{twHit(W,t,s.P,s.mul,hs)}finally{W._who=null}   /* who fired it, for the hit's sound (96b_arena_sounds.js) */
         if(s.pierce>0){const n=twNearest(W,tx,ty,hs,220);if(n)W.shots.push({...s,x:tx,y:ty,px:tx,py:ty,t:n.m,pierce:s.pierce-1,hs,delay:0})}}}
     else{s.x+=dx/d*v;s.y+=dy/d*v}}
   /* monsters */
@@ -11576,7 +11600,7 @@ function twCast(W,i,D){const P=twPacket(W,i,D),reach=Math.min(TWC.reach*W.fm.rea
   const ws=D.wst||'orb',mel=TWMELEE.has(ws),sp={arrow:950,note:420,breath:1500}[ws]||(mel?2600:600);
   if(mel){W.lungeT=.16;W.lungeA=Math.atan2(tg.m.y-W.ey,tg.m.x-W.ex)}
   if(ws==='breath'&&!W.sim)W.fx.push({k:'cone',x:W.ex,y:W.ey,ang:Math.atan2(tg.m.y-W.ey,tg.m.x-W.ex),len:Math.min(reach,tg.d+40),age:0,dur:.35,col});
-  for(let j=0;j<n;j++)W.shots.push({x:W.ex,y:W.ey-10,px:W.ex,py:W.ey-10,t:ts[j%ts.length],P,mul:P.multi?.75:1,sp,delay:j*(mel?.09:.06),pierce:P.pierce,wst:ws,mel});return true}
+  for(let j=0;j<n;j++)W.shots.push({x:W.ex,y:W.ey-10,px:W.ex,py:W.ey-10,t:ts[j%ts.length],P,mul:P.multi?.75:1,sp,delay:j*(mel?.09:.06),pierce:P.pierce,wst:ws,mel,who:W.R.fk+'|'+W.R.el});return true}
 function twLineHit(W,x0,y0,x1,y1,w,P,mul){const dx=x1-x0,dy=y1-y0,L2=dx*dx+dy*dy||1;
   W.mobs.slice().forEach(m=>{const t=Math.max(0,Math.min(1,((m.x-x0)*dx+(m.y-y0)*dy)/L2)),px=x0+dx*t,py=y0+dy*t;if(Math.hypot(m.x-px,m.y-py)<=w+m.r)twHit(W,m,{...P,aoe:0,chain:0},mul)});
   if(!W.sim)W.fx.push({k:'line',x:x0,y:y0,x2:x1,y2:y1,age:0,dur:.3,col:'#e8f4ff',w:8})}
@@ -12212,6 +12236,13 @@ function twWayFog(x,w,h,ex,ey,r0,th,cx,cy,sc,topH){const k=3,fw=Math.max(1,Math.
   g.fillStyle=gr;g.fillRect(0,0,w,h);g.globalCompositeOperation='destination-out';g.lineCap='round';g.lineJoin='round';
   for(let i=0;i<12;i++){const lw=270-i*19,a=.16;g.strokeStyle=`rgba(0,0,0,${a})`;g.lineWidth=lw*sc;g.beginPath();for(let y=h+40;y>=topH-60;y-=12){const px=twPathX(y,cx,cy,sc);y===h+40?g.moveTo(px,y):g.lineTo(px,y)}g.stroke()}
   g.globalCompositeOperation='source-over';x.drawImage(F,0,0,fw,fh,0,0,fw*k,fh*k)}
+/* ---- 96b_arena_sounds.js ---- */
+/* ============ Kaia's sounds in the arena (2026-12-05) ============
+   The Tower and The Way played the game's blade sound for every echo's hit (the user: "sometimes it sounds like kitchen
+   knives"). A shot now carries who fired it (who, 95_tower_core.js), and Kaia's arrows play her own wopow and crit. */
+{const base=twOn;twOn=(k,W)=>{if(W&&W._who==='veilwarden|water'&&(k==='hit'||k==='crit')){const now=performance.now(),key='k'+k;
+    if(now-(TWV.sndT[key]||0)<(k==='crit'?140:110))return;TWV.sndT[key]=now;try{sound(k==='crit'?'karrowCrit':'karrow')}catch(e){}return}
+  return base(k,W)}}
 /* ---- 97_tower_glyphs.js ---- */
 /* ============ Tower-exclusive glyphs (2026-12-03, the user's design) ============
    Six glyphs found only in the Christmas Tower of Pain, for the main game's gear. Their power is fixed: no tiers to climb,
@@ -12834,7 +12865,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='2eee8e6a1a',OFF_N=175;
+const OFF_VER='c1ab7b43ee',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
