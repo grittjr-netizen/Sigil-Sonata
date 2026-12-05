@@ -12986,10 +12986,12 @@ function hoardNewRun(mA,mB){const R=twNewRun({uid:mA.uid,fam:mA.fam,el:mA.el});
 /* monsters come from ahead and the sides (the view looks down the path), and scale to the team as it entered */
 /* the troll is measured against the Abyss (the user, 2026-12-05: "the troll should be able to beat teams that are not able to
    make it past lvl 30 of the abyss"): floor 30's enemy team Power (abyTarget(30)×1.25) split over a full Abyss team is the
-   yardstick per echo. A pair averaging less Power than that is hit harder (k>1, to the 1.5th power), a stronger pair softer.
+   yardstick per echo. k = 1.7 × (yardstick / the pair's average Power)^3.5, from 0.3 to 8. Tuned by simulating whole runs (2026-12-05): at 90% of the
+   yardstick the troll won 10 of 12, at 100% the team won 10 of 12 (with Giant's Bane), at 110% the team won 12 of 12; without Bane
+   no team can dent his 100T HP.
    k scales his attacks, Earthquake, Slash and Devour (each capped so no one move is an outright kill). Fixed when he appears. */
 function hoardTrollK(R){let p=0,n=0;for(const u of [R.uid,R.comp&&R.comp.uid]){const m=u&&getMon(u);if(m){try{p+=power(m);n++}catch(e){}}}
-  const per=abyTarget(30)*1.25/ABY_TEAM,avg=n?p/n:per;return Math.max(.35,Math.min(6,Math.pow(per/Math.max(1,avg),1.5)))}
+  const per=abyTarget(30)*1.25/ABY_TEAM,avg=n?p/n:per;return Math.max(.3,Math.min(8,1.7*Math.pow(per/Math.max(1,avg),3.5)))}
 const hoardTK=W=>W.R.trollK||1;
 const hoardAtkFor=(R,p)=>{const t=(R.hp0||1000)*p,D=R.def0||100;return (t+Math.sqrt(t*t+t*D))/2};
 {const base=twSpawn;twSpawn=function(W,o={}){const m=base.apply(this,arguments);if(!isHoard(W))return m;const R=W.R,f=R.floor;
@@ -13728,7 +13730,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='75e742b248',OFF_N=177;
+const OFF_VER='39fb047450',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
