@@ -13173,7 +13173,7 @@ function hoardView(){const C=CH(),r=C.run,res=resHTML();
 /* after the story, the Way's portal becomes the Hoard's */
 {const base=portalsHTML;portalsHTML=function(){const h=base();if(!wayStoryDone())return h;const C=CH(),r=C.run;
   const st=C.hoard?'The hoard is waiting':r?`Level ${r.floor}/${HOARD.levels} · in the forest`:C.wins?`Troll beaten ×${C.wins}`:'The troll waits';
-  return h.replace(/<button class="portal way[\s\S]*?<\/button>/,`<button class="portal hoard" onclick="openHoard()"><span class="phoard hasvf" style="background-image:url(portraits/tw_troll.jpg)">${vanBits({frame:'x_frame'}).html}</span><b>The Christmas Hoard</b><small>${st}</small>${vanBits({frame:'x_frame'}).html}</button>`)}}
+  return h.replace(/<button class="portal way[\s\S]*?<\/button>/,`<button class="portal hoard" onclick="openHoard()"><span class="phoard" style="background-image:url(portraits/tw_troll.jpg)"></span><b>The Christmas Hoard</b><small>${st}</small>${vanBits({frame:'x_frame'}).html}</button>`)}}
 document.head.insertAdjacentHTML('beforeend',`<style>
 .portal.hoard .phoard{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:12px;background:#0b1020 center/cover no-repeat;box-shadow:inset 0 0 0 2px #d4283a66,0 0 18px #ff3b3b33}
 .phead.hoard{display:flex;gap:12px;align-items:center}.phead.hoard .hthumb{width:64px;height:64px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 2px #d4283a88}
@@ -13544,7 +13544,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='ad76507a3c',OFF_N=177;
+const OFF_VER='d66e58df78',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
