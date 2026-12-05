@@ -12451,8 +12451,10 @@ html body .vf-x_frame i{transform:none;border-radius:50%;width:9px;height:9px;ba
 html body .vf-x_frame b{width:22px;height:10px;border-radius:0;background:none;box-shadow:none}
 html body .vf-x_frame b::before,html body .vf-x_frame b::after{content:"";position:absolute;top:0;width:11px;height:8px;background:linear-gradient(135deg,#3fbf6a,#0e5a2c);border-radius:0 80% 0 80%}
 html body .vf-x_frame b::before{left:0}html body .vf-x_frame b::after{right:0;transform:scaleX(-1)}
-html body .vp-fall i{bottom:auto;top:-6%;background:radial-gradient(circle,#fff 0,#fff 45%,transparent 72%);box-shadow:0 0 4px #cfe6ff;animation:vpFall 3.6s linear infinite}
-@keyframes vpFall{0%{transform:translate(0,0);opacity:0}12%{opacity:1}85%{opacity:.95}100%{transform:translate(-10px,1100%);opacity:0}}
+/* Snowfall: real six-armed snowflakes (the user, 2026-12-05: "actually look like small snow flake shaped particles"), turning as they fall */
+html body .vp-fall i{bottom:auto;top:-8%;width:9px;height:9px;border-radius:0;background:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 20 20'%3E%3Cg stroke='white' stroke-width='1.5' stroke-linecap='round' fill='none'%3E%3Cpath id='a' d='M0 0V-9M0 -5.5L-2.6 -8M0 -5.5L2.6 -8M0 -2.5L-1.8 -4.3M0 -2.5L1.8 -4.3'/%3E%3Cuse href='%23a' transform='rotate(60)'/%3E%3Cuse href='%23a' transform='rotate(120)'/%3E%3Cuse href='%23a' transform='rotate(180)'/%3E%3Cuse href='%23a' transform='rotate(240)'/%3E%3Cuse href='%23a' transform='rotate(300)'/%3E%3C/g%3E%3C/svg%3E\") center/contain no-repeat;box-shadow:none;filter:drop-shadow(0 0 2px #cfe6ff);animation:vpFall 3.6s linear infinite}
+html body .vp-fall i:nth-child(2n){width:7px;height:7px}html body .vp-fall i:nth-child(3n){width:11px;height:11px}
+@keyframes vpFall{0%{transform:translate(0,0) rotate(0deg);opacity:0}12%{opacity:1}85%{opacity:.95}100%{transform:translate(-10px,900%) rotate(200deg);opacity:0}}
 html body .xcitem{border-color:#d4283a66}`;document.body.appendChild(st)}
 /* ---- 99b_way_climb.js ---- */
 /* ============ The Way as a climb (2026-12-04, the user's design) ============
@@ -13325,6 +13327,92 @@ function hoardDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const
 {const base=twDraw;twDraw=function(dt){if(isHoard(TW))return hoardDraw(dt);return base.apply(this,arguments)}}
 /* a new run starts with the camera on the echoes */
 {const base=twShow;twShow=function(R){TWV.hcx=null;HV.trees=null;return base.apply(this,arguments)}}
+/* ---- 99h_xmas_wings.js ---- */
+/* ============ Yuletide Wings and the animated Christmas Frame (2026-12-05, the user's ask) ============
+   "Add wings that look similar to the attached video. Add more green, red and gold. If you can make it animated even better."
+   The reference was layered crystal feather-wings: a big upper pair of long pointed blades, a smaller lower pair, white inner
+   feathers, translucent outer layers and sparkles, flapping slowly. These are drawn from scratch in that spirit, in Christmas
+   colours: green outer blades, red middle blades, white-gold inner feathers, gold veins, a light sweeping across them, twinkling
+   sparkles, and a slow flap. A fifth Christmas cosmetic (XCOS.wings, slot 'wing'), a troll drop only (the user: "keep the wings as a troll drop only"):
+   the Christmas Troll drops it like the others (xcosGive picks among all five); the Hoard's presents don't include it.
+   "Enhance the current Christmas frame ... animated like the white prism one ... include a green garland that goes around as
+   well as small round ornaments and presents": the frame is now a twisted green garland with a prism light running around it,
+   small glinting baubles along its sides and little presents at the bottom (the holly and the corner baubles stay). */
+XCOS.wings={kind:'wing',name:'Yuletide Wings',i:'🪽'};
+VAN.x_wings={kind:'wing',name:'Yuletide Wings',stat:'xmas',excl:'tower',c:['#0e5a2c','#d4283a','#ffd23f','#fff6d0']};
+
+/* ---- the wings: one side is drawn, the other mirrored; each side flaps on its shoulder ---- */
+let XW_SVG=null;
+function xwPaths(){if(XW_SVG)return XW_SVG;const q=n=>Math.round(n*10)/10,out=[],sx=97,sy=96;
+  /* a pointed crystal blade from a root, toward an angle (degrees, y down), curving a little */
+  const blade=(rx,ry,ang,L,w,bend,cls,vein)=>{const a=ang*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),px=-sa,py=ca;
+    const tx=rx+ca*L+px*bend,ty=ry+sa*L+py*bend,mx=rx+ca*L*.45+px*bend*.5,my=ry+sa*L*.45+py*bend*.5;
+    out.push(`<path class="${cls}" d="M${q(rx)} ${q(ry)}Q${q(mx+px*w)} ${q(my+py*w)} ${q(tx)} ${q(ty)}Q${q(mx-px*w*.55)} ${q(my-py*w*.55)} ${q(rx)} ${q(ry)}Z"/>`);
+    if(vein)out.push(`<path class="xwv" d="M${q(rx)} ${q(ry)}Q${q(mx)} ${q(my)} ${q(tx-ca*L*.08)} ${q(ty-sa*L*.08)}"/>`)};
+  const root=f=>[sx-f*26,sy-f*10];
+  for(let i=0;i<8;i++){const f=i/7,[x,y]=root(.1+f*.9);blade(x,y,186+f*76,56+40*f-10*f*f,16,-9,'xw1',1)}    /* green outer feathers: tall, sweeping up and out */
+  for(let i=0;i<7;i++){const f=i/6,[x,y]=root(.08+f*.8);blade(x,y,192+f*64,42+22*f-6*f*f,14,-6,'xw2',1)}      /* red middle feathers */
+  for(let i=0;i<6;i++){const f=i/5,[x,y]=root(.05+f*.6);blade(x,y,200+f*52,26+10*f,11,-3,'xw3',0)}             /* white-gold inner feathers */
+  for(let i=0;i<5;i++){const f=i/4,[x,y]=root(.2+f*.6);blade(x,y+6,106+f*48,56-16*f,13,8,'xw1',1)}             /* the lower wing, a swallowtail: green */
+  for(let i=0;i<4;i++){const f=i/3,[x,y]=root(.15+f*.5);blade(x,y+6,114+f*40,38-9*f,11,5,'xw2',1)}             /* red */
+  for(let i=0;i<3;i++){const f=i/2,[x,y]=root(.1+f*.4);blade(x,y+5,128+f*30,19+f*3,9,2,'xw3',0)}               /* white-gold */
+  return XW_SVG=out.join('')}
+function xwDefs(){if(document.getElementById('xwdefs'))return;const d=document.createElement('div');
+  d.innerHTML=`<svg id="xwdefs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+   <linearGradient id="xwg1" gradientUnits="userSpaceOnUse" x1="100" y1="100" x2="0" y2="10"><stop offset="0" stop-color="#ffe680" stop-opacity=".95"/><stop offset=".35" stop-color="#3fdc7a" stop-opacity=".85"/><stop offset="1" stop-color="#0b5a2a" stop-opacity=".55"/></linearGradient>
+   <linearGradient id="xwg2" gradientUnits="userSpaceOnUse" x1="100" y1="100" x2="20" y2="30"><stop offset="0" stop-color="#fff2b0"/><stop offset=".4" stop-color="#ff5a5a" stop-opacity=".95"/><stop offset="1" stop-color="#9a0e1c" stop-opacity=".7"/></linearGradient>
+   <linearGradient id="xwg3" gradientUnits="userSpaceOnUse" x1="100" y1="100" x2="50" y2="50"><stop offset="0" stop-color="#ffd23f"/><stop offset=".55" stop-color="#fffaf0"/><stop offset="1" stop-color="#ffffff" stop-opacity=".9"/></linearGradient>
+   <linearGradient id="xwsh" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="60" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+     <animateTransform attributeName="gradientTransform" type="translate" values="-70 0;210 0;210 0" keyTimes="0;.6;1" dur="3.2s" repeatCount="indefinite"/></linearGradient>
+   <radialGradient id="xwhalo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd23f" stop-opacity=".45"/><stop offset=".55" stop-color="#d4283a" stop-opacity=".18"/><stop offset="1" stop-color="#0e5a2c" stop-opacity="0"/></radialGradient>
+   <path id="xwstar" d="M0 -5L1.2 -1.2L5 0L1.2 1.2L0 5L-1.2 1.2L-5 0L-1.2 -1.2Z"/></defs></svg>`;document.body.appendChild(d.firstChild)}
+function xwSVG(){const p=xwPaths(),side=`<g class="xwflap">${p}<g class="xwshine">${p}</g></g>`;
+  const stars=[[34,30,'#ffd23f'],[58,14,'#fff'],[16,62,'#3fdc7a'],[44,120,'#ff5a5a'],[70,48,'#fff'],[166,30,'#ffd23f'],[142,14,'#fff'],[184,62,'#3fdc7a'],[156,120,'#ff5a5a'],[130,48,'#fff'],[100,40,'#ffd23f']]
+    .map(([x,y,c],i)=>`<use href="#xwstar" class="xws" x="${x}" y="${y}" fill="${c}" style="animation-delay:${(i*.37%2.2).toFixed(2)}s"/>`).join('');
+  return `<svg class="vw xw" viewBox="0 0 200 170" aria-hidden="true"><ellipse cx="100" cy="88" rx="98" ry="72" fill="url(#xwhalo)" class="xwh"/><g transform="translate(100 96) scale(1.16) translate(-100 -96)">${side}<g transform="translate(200 0) scale(-1 1)">${side}</g></g>${stars}</svg>`}
+{const base=wingSVG;wingSVG=function(k){if(k==='x_wings'){xwDefs();return xwSVG()}return base.apply(this,arguments)}}
+
+/* ---- the frame: garland, prism light, baubles and presents ---- */
+const XF_ORN=[['t',22,'#ffd23f'],['t',78,'#c9d6e8'],['l',34,'#d4283a'],['l',66,'#ffd23f'],['r',34,'#ffd23f'],['r',66,'#d4283a'],['b',50,'#c9d6e8']];
+const XF_GIFT=[[14,'#d4283a','#ffd23f'],[30,'#1f8a46','#ffe9a8'],[70,'#ffd23f','#d4283a'],[86,'#3a6ac8','#fff2ea']];
+{const base=vanBits;vanBits=function(v){const r=base.apply(this,arguments);if(!v||v.frame!=='x_frame')return r;
+  const orn=XF_ORN.map(([s,p,c],i)=>`<u class="xfo xfo-${s}" style="--p:${p}%;--c:${c};animation-delay:${(i*.43).toFixed(2)}s"></u>`).join('');
+  const gift=XF_GIFT.map(([p,c,rb])=>`<s class="xfg" style="--p:${p}%;--c:${c};--rb:${rb}"></s>`).join('');
+  return {cls:r.cls,html:r.html.replace(/(<span class="vf vf-x_frame"[^>]*>)/,`$1<em class="xfl"></em><em class="xfp"></em>`).replace(/<b><\/b><\/span>/,`<b></b>${orn}${gift}</span>`)}}}
+
+document.head.insertAdjacentHTML('beforeend',`<style>
+/* wings */
+.vw.xw{overflow:visible}
+.vw.xw path{stroke:none}
+.vw.xw .xw1{fill:url(#xwg1);stroke:#ffe680;stroke-opacity:.6;stroke-width:.6}
+.vw.xw .xw2{fill:url(#xwg2);stroke:#ffd23f;stroke-opacity:.55;stroke-width:.5}
+.vw.xw .xw3{fill:url(#xwg3);stroke:#ffe9a8;stroke-opacity:.7;stroke-width:.4}
+.vw.xw .xwv{fill:none;stroke:#ffd23f;stroke-width:.7;stroke-opacity:.75}
+.vw.xw .xwshine path{fill:url(#xwsh);stroke:none;mix-blend-mode:screen}.vw.xw .xwshine .xwv{display:none}
+.vw.xw .xwflap{transform-box:view-box;transform-origin:97px 96px;animation:xwFlap 2.8s ease-in-out infinite}
+@keyframes xwFlap{0%,100%{transform:rotate(0deg) scaleY(1)}50%{transform:rotate(-7deg) scaleY(.94)}}
+.vw.xw .xwh{animation:xwGlow 2.8s ease-in-out infinite}@keyframes xwGlow{0%,100%{opacity:.75}50%{opacity:1}}
+.vw.xw .xws{transform-box:fill-box;transform-origin:center;animation:xwTw 2.2s ease-in-out infinite;opacity:0}
+@keyframes xwTw{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1.25)}}
+/* frame: a twisted green garland, a prism light running around it, baubles and presents */
+@property --xfa{syntax:'<angle>';inherits:false;initial-value:0deg}
+html body .vf-x_frame{box-shadow:inset 0 0 12px -2px #3fdc7a,0 0 8px -2px #ffd23f88}
+html body .vf-x_frame::before{padding:5px;background:repeating-linear-gradient(45deg,#0b4a22 0 2px,#1f8a46 2px 4px,#3fbf6a 4px 5px,#0e5a2c 5px 7px)}
+html body .vf-x_frame .xfl,html body .vf-x_frame .xfp{position:absolute;inset:0;border-radius:inherit;padding:5px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
+html body .vf-x_frame .xfl{background:repeating-conic-gradient(from 0deg,#fff0 0 10deg,#fff6 10deg 12deg,#fff0 12deg 20deg);opacity:.35}
+html body .vf-x_frame .xfp{background:conic-gradient(from var(--xfa),#fff0 0deg,#fff0 250deg,#ff8a8a 280deg,#ffe680 300deg,#ffffff 318deg,#9affc0 334deg,#8ac8ff 348deg,#fff0 360deg);animation:xfSpin 3.2s linear infinite;mix-blend-mode:screen}
+@keyframes xfSpin{to{--xfa:360deg}}
+html body .vf-x_frame .xfo{position:absolute;width:7px;height:7px;border-radius:50%;text-decoration:none;background:radial-gradient(circle at 35% 30%,#fff 0 12%,var(--c) 45%,#0008 100%);box-shadow:0 0 5px var(--c),0 1px 1px #000;animation:xfGlint 2.4s ease-in-out infinite}
+html body .vf-x_frame .xfo::before{content:"";position:absolute;left:50%;top:-2px;width:3px;height:2px;transform:translateX(-50%);background:#e8d08a;border-radius:1px}
+html body .vf-x_frame .xfo-t{top:1px;left:var(--p);transform:translateX(-50%)}html body .vf-x_frame .xfo-b{bottom:1px;left:var(--p);transform:translateX(-50%)}
+html body .vf-x_frame .xfo-l{left:0;top:var(--p);transform:translateY(-50%)}html body .vf-x_frame .xfo-r{right:0;top:var(--p);transform:translateY(-50%)}
+@keyframes xfGlint{0%,100%{filter:brightness(1)}50%{filter:brightness(1.6) drop-shadow(0 0 3px #fff)}}
+html body .vf-x_frame .xfg{position:absolute;bottom:2px;left:var(--p);width:9px;height:8px;transform:translateX(-50%);text-decoration:none;border-radius:1.5px;
+  background:linear-gradient(90deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),linear-gradient(0deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),var(--c);box-shadow:0 1px 2px #000a}
+html body .vf-x_frame .xfg::before{content:"";position:absolute;left:50%;top:-3px;width:7px;height:3px;transform:translateX(-50%);background:radial-gradient(circle at 25% 60%,var(--rb) 45%,#0000 50%),radial-gradient(circle at 75% 60%,var(--rb) 45%,#0000 50%)}
+html body .u .vf-x_frame .xfo,html body .mgrid .vf-x_frame .xfo{width:6px;height:6px}
+@media (prefers-reduced-motion:reduce){.vw.xw .xwflap,.vw.xw .xws,.vw.xw .xwh,html body .vf-x_frame .xfp,html body .vf-x_frame .xfo{animation:none}.vw.xw .xws{opacity:.8}}
+</style>`);
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -13349,7 +13437,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='21b8adb1ab',OFF_N=177;
+const OFF_VER='307324603a',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
