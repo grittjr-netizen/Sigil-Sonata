@@ -13111,7 +13111,7 @@ function hoardMake(R,single){const P=[{t:'cos',v:'hat'},{t:'cos',v:'frame'},{t:'
   const H={p:single?[P[Math.floor(Math.random()*P.length)]]:P,mods:{...R.hmods},single:!!single,got:{hammer:0,perfect:0,tinsel:0,cos:[]},mult:1,closed:0,msg:'',lit:-1};
   return H}
 function hoardPresent(p,i,H){const look=['red','green','gold','blue','white'][p.c];
-  if(!p.open)return `<button class="hpres ${look}${H.lit===i?' lit':''}" onclick="hoardPick(${i})" aria-label="A wrapped present"><i class="rib"></i><i class="bow"></i>${H.lit===i?'<b class="hwarn">⚠️</b>':''}</button>`;
+  if(!p.open)return `<button class="hpres ${look}${H.lit===i?' lit':''}" onclick="hoardPick(${i})" aria-label="A wrapped present"><i class="hs"></i><i class="ht"></i><i class="hf"></i><i class="bow"></i>${H.lit===i?'<b class="hwarn">⚠️</b>':''}</button>`;
   const show={cos:()=>`🎁<small>${p.name||'Cosmetic'}</small>`,trap:()=>p.blocked?'🛡️<small>Trap blocked</small>':'💥<small>Trapped!</small>',hammer:()=>`🔨<small>${p.v} Mithril Hammer${p.v>1?'s':''}</small>`,
     perfect:()=>`💎<small>${p.v} Perfection Stone${p.v>1?'s':''}</small>`,mult:()=>`✖️<small>Loot ×${p.v}</small>`,tinsel:()=>`🎗️<small>${p.v} Tinsel</small>`}[p.t]();
   return `<div class="hpres open ${p.t}">${show}</div>`}
@@ -13185,15 +13185,23 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #hoardx .hxtally{font-size:13px;margin-top:6px;color:#e8e0cc;text-shadow:0 1px 3px #000}
 #hoardx .hxgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:640px;width:100%;margin:auto auto 0}
 #hoardx .hxgrid.one{grid-template-columns:minmax(0,160px);justify-content:center}
-#hoardx .hpres{position:relative;aspect-ratio:1;border:0;border-radius:10px;cursor:pointer;box-shadow:0 6px 14px #000a,inset 0 -8px 0 #0003;transition:transform .15s}
+/* the presents are boxes (the user: "make the presents three dimensional"): a front, a lit top and a shaded side, the ribbon
+   running over all three and a bow on the lid */
+#hoardx .hpres{position:relative;aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(0 6px 6px #000b);transition:transform .15s;--rb:#f6d77a}
 @media (hover:hover){#hoardx .hpres:hover{transform:translateY(-3px) rotate(-2deg)}}#hoardx .hpres:active{transform:scale(.95)}
-#hoardx .hpres.red{background:linear-gradient(135deg,#c8283a,#7c1020)}#hoardx .hpres.green{background:linear-gradient(135deg,#2e8a4a,#0f4a24)}#hoardx .hpres.gold{background:linear-gradient(135deg,#d9a73a,#7a5a14)}
-#hoardx .hpres.blue{background:linear-gradient(135deg,#3a6ac8,#18306a)}#hoardx .hpres.white{background:linear-gradient(135deg,#e8e4dc,#9c968c)}
-#hoardx .hpres .rib{position:absolute;inset:0 calc(50% - 5px);background:#f6d77a;box-shadow:0 0 0 1px #0002}#hoardx .hpres .rib,#hoardx .hpres .bow,#hoardx .hpres::before,#hoardx .hpres .hwarn{pointer-events:none}
-#hoardx .hpres::before{content:'';position:absolute;left:0;right:0;top:calc(50% - 5px);height:10px;background:#f6d77a}
-#hoardx .hpres .bow{position:absolute;left:50%;top:-6px;width:26px;height:16px;transform:translateX(-50%);background:radial-gradient(circle at 30% 50%,#ffe9a8 30%,transparent 32%),radial-gradient(circle at 70% 50%,#ffe9a8 30%,transparent 32%)}
+#hoardx .hpres.red{--c1:#e43a4c;--c2:#a0162a;--c3:#5e0a16}#hoardx .hpres.green{--c1:#3fa862;--c2:#17602e;--c3:#0a3a1a}#hoardx .hpres.gold{--c1:#f0c04c;--c2:#a87a1c;--c3:#5e420c;--rb:#d4283a}
+#hoardx .hpres.blue{--c1:#4f7fe0;--c2:#1f3c8a;--c3:#10204e}#hoardx .hpres.white{--c1:#fbf8f2;--c2:#c9c2b6;--c3:#8a8478;--rb:#d4283a}
+#hoardx .hpres .hf,#hoardx .hpres .ht,#hoardx .hpres .hs{position:absolute;pointer-events:none;
+  --rib:linear-gradient(90deg,#0000 calc(50% - 4px),var(--rb) calc(50% - 4px) calc(50% + 4px),#0000 0),linear-gradient(0deg,#0000 calc(50% - 4px),var(--rb) calc(50% - 4px) calc(50% + 4px),#0000 0)}
+#hoardx .hpres .hf{left:0;bottom:0;width:76%;height:76%;border-radius:2px;background:var(--rib),linear-gradient(160deg,var(--c1),var(--c2));box-shadow:inset 0 0 0 1px #0003,inset -4px -5px 9px #0003}
+#hoardx .hpres .ht{left:0;bottom:76%;width:76%;height:24%;transform-origin:0 100%;transform:skewX(-45deg);background:var(--rib),linear-gradient(90deg,#fff3,#fff1),var(--c1);box-shadow:inset 0 0 0 1px #0002}
+#hoardx .hpres .hs{left:76%;bottom:0;width:24%;height:76%;transform-origin:0 100%;transform:skewY(-45deg);background:linear-gradient(0deg,#0000 calc(50% - 4px),var(--rb) calc(50% - 4px) calc(50% + 4px),#0000 0),linear-gradient(90deg,#0002,#0005),var(--c3);box-shadow:inset 0 0 0 1px #0003}
+#hoardx .hpres .hs::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0000 calc(50% - 4px),#0003 calc(50% - 4px) calc(50% + 4px),#0000 0)}
+#hoardx .hpres .bow{position:absolute;left:50%;top:calc(12% - 10px);width:34px;height:20px;transform:translateX(-50%);pointer-events:none;
+  background:radial-gradient(circle at 50% 55%,var(--rb) 0 3.5px,#0000 4px),radial-gradient(ellipse 34% 42% at 27% 50%,#0000 0 38%,var(--rb) 40% 98%,#0000 100%),radial-gradient(ellipse 34% 42% at 73% 50%,#0000 0 38%,var(--rb) 40% 98%,#0000 100%);filter:drop-shadow(0 1px 1px #0008)}
+#hoardx .hpres::before{display:none}#hoardx .hpres .hwarn{pointer-events:none}
 #hoardx .hpres.lit{outline:3px solid #ff6a3c;box-shadow:0 0 22px #ff6a3c}#hoardx .hwarn{position:absolute;right:4px;bottom:2px;font-size:18px}
-#hoardx .hpres.open{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:rgba(12,16,26,.82);border:1px solid #ffd98a55;cursor:default;font-size:26px;text-align:center;padding:4px;animation:hxpop .35s ease-out}
+#hoardx .hpres.open{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:10px;filter:none;box-shadow:0 6px 14px #000a;background:rgba(12,16,26,.82);border:1px solid #ffd98a55;cursor:default;font-size:26px;text-align:center;padding:4px;animation:hxpop .35s ease-out}
 #hoardx .hpres.open::before{display:none}#hoardx .hpres.open small{font-size:10.5px;line-height:1.15;color:#f3eee6}#hoardx .hpres.open.trap{background:rgba(60,8,12,.85);border-color:#ff5a5a88}
 #hoardx .hxfoot{display:flex;justify-content:center;padding-top:6px}
 @keyframes hxpop{from{transform:scale(.6);opacity:.2}to{transform:none;opacity:1}}
@@ -13377,7 +13385,7 @@ const XF_ORN=[['t',22,'#ffd23f'],['t',78,'#c9d6e8'],['l',34,'#d4283a'],['l',66,'
 const XF_GIFT=[[14,'#d4283a','#ffd23f'],[30,'#1f8a46','#ffe9a8'],[70,'#ffd23f','#d4283a'],[86,'#3a6ac8','#fff2ea']];
 {const base=vanBits;vanBits=function(v){const r=base.apply(this,arguments);if(!v||v.frame!=='x_frame')return r;
   const orn=XF_ORN.map(([s,p,c],i)=>`<u class="xfo xfo-${s}" style="--p:${p}%;--c:${c};animation-delay:${(i*.43).toFixed(2)}s"></u>`).join('');
-  const gift=XF_GIFT.map(([p,c,rb])=>`<s class="xfg" style="--p:${p}%;--c:${c};--rb:${rb}"></s>`).join('');
+  const gift=XF_GIFT.map(([p,c,rb])=>`<s class="xfg" style="--p:${p}%;--c:${c};--rb:${rb}"><span class="xgt"></span><span class="xgs"></span></s>`).join('');
   return {cls:r.cls,html:r.html.replace(/(<span class="vf vf-x_frame"[^>]*>)/,`$1<em class="xfl"></em><em class="xfp"></em>`).replace(/<b><\/b><\/span>/,`<b></b>${orn}${gift}</span>`)}}}
 
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -13407,9 +13415,14 @@ html body .vf-x_frame .xfo::before{content:"";position:absolute;left:50%;top:-2p
 html body .vf-x_frame .xfo-t{top:1px;left:var(--p);transform:translateX(-50%)}html body .vf-x_frame .xfo-b{bottom:1px;left:var(--p);transform:translateX(-50%)}
 html body .vf-x_frame .xfo-l{left:0;top:var(--p);transform:translateY(-50%)}html body .vf-x_frame .xfo-r{right:0;top:var(--p);transform:translateY(-50%)}
 @keyframes xfGlint{0%,100%{filter:brightness(1)}50%{filter:brightness(1.6) drop-shadow(0 0 3px #fff)}}
-html body .vf-x_frame .xfg{position:absolute;bottom:2px;left:var(--p);width:9px;height:8px;transform:translateX(-50%);text-decoration:none;border-radius:1.5px;
+/* the frame's presents are little boxes too: a front, a lit lid and a shaded side, ribbon over all three */
+html body .vf-x_frame .xfg{position:absolute;bottom:2px;left:var(--p);width:9px;height:8px;transform:translateX(-62%);text-decoration:none;border-radius:1px;
   background:linear-gradient(90deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),linear-gradient(0deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),var(--c);box-shadow:0 1px 2px #000a}
-html body .vf-x_frame .xfg::before{content:"";position:absolute;left:50%;top:-3px;width:7px;height:3px;transform:translateX(-50%);background:radial-gradient(circle at 25% 60%,var(--rb) 45%,#0000 50%),radial-gradient(circle at 75% 60%,var(--rb) 45%,#0000 50%)}
+html body .vf-x_frame .xfg .xgt{position:absolute;left:0;bottom:100%;width:100%;height:3px;transform-origin:0 100%;transform:skewX(-45deg);
+  background:linear-gradient(90deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),linear-gradient(#fff6,#fff3),var(--c)}
+html body .vf-x_frame .xfg .xgs{position:absolute;left:100%;bottom:0;width:3px;height:100%;transform-origin:0 100%;transform:skewY(-45deg);
+  background:linear-gradient(0deg,#0000 38%,var(--rb) 38% 62%,#0000 62%),linear-gradient(#0006,#0006),var(--c)}
+html body .vf-x_frame .xfg::before{content:"";position:absolute;left:62%;top:-7px;width:9px;height:4px;transform:translateX(-50%);background:radial-gradient(circle at 25% 60%,var(--rb) 45%,#0000 50%),radial-gradient(circle at 75% 60%,var(--rb) 45%,#0000 50%)}
 html body .u .vf-x_frame .xfo,html body .mgrid .vf-x_frame .xfo{width:6px;height:6px}
 @media (prefers-reduced-motion:reduce){.vw.xw .xwflap,.vw.xw .xws,.vw.xw .xwh,html body .vf-x_frame .xfp,html body .vf-x_frame .xfo{animation:none}.vw.xw .xws{opacity:.8}}
 </style>`);
@@ -13437,7 +13450,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='307324603a',OFF_N=177;
+const OFF_VER='282c96465b',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
