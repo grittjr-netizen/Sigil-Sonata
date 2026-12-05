@@ -9905,9 +9905,9 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
      if(s3)Object.assign(s3,{eff:[{t:'atkUp',turns:2},{t:'spdUp',turns:2},{t:'cdDown',val:1}]});   /* Spotlight: no heal; Haste, and the team's cooldowns come round faster */
      passive(list,'Showstopper',{type:'showstop'},sl,aw);break}
    case 'veilwarden|water':{const [s1,s2,s3]=act;
-     if(s1){s1.eff=(s1.eff||[]).concat([{t:'block',ch:upc(s1,35,aw),turns:2}]);s1.scale='atkhp';s1.reshot=30}   /* Bow Draw: ATK damage × max HP/20,000, and a 30% chance to shoot again (2026-12-05) */
+     if(s1){s1.eff=(s1.eff||[]).concat([{t:'block',ch:upc(s1,35,aw),turns:2}]);s1.scale='atkhp';s1.reshot=30;s1.bow=true}   /* Bow Draw: ATK damage × max HP/20,000, and a 30% chance to shoot again (2026-12-05) */
      if(s2)s2.eff=(s2.eff||[]).concat([{t:'cdDown',val:1},{t:'reflect',val:30,turns:2}]);   /* Lullaby Bridge also cuts the team's cooldowns and gives Reflect */
-     if(s3){s3.scale='atkhp';s3.eff=(s3.eff||[]).filter(e=>e.t!=='atbDown'&&e.t!=='atbSteal').concat([{t:'silence',ch:50+(aw?15:0),turns:1}])}   /* Crescendo: ATK × max HP/20,000; no Attack Bar drain since 2026-12-05 */
+     if(s3){s3.scale='atkhp';s3.bow=true;s3.eff=(s3.eff||[]).filter(e=>e.t!=='atbDown'&&e.t!=='atbSteal').concat([{t:'silence',ch:50+(aw?15:0),turns:1}])}   /* Crescendo: ATK × max HP/20,000; no Attack Bar drain since 2026-12-05 */
      passive(list,'Kindled Strings',{type:'ignite',atb:20,x:2},sl,aw);break}   /* her hits ignite every Burn, at double strength (75_mechanics.js) */
    case 'colossus|nature':{if(act[0]){act[0].mult=+(act[0].mult*1.25).toFixed(2);   /* Plowshare hits harder: his second skill no longer deals damage */
        act[0].eff.forEach(e=>{if(e.t==='stun')e.ch=Math.min(100,e.ch+30)})}   /* and stuns 30% more often */
@@ -10300,6 +10300,104 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
 {const st=document.createElement('style');st.textContent=`html body .mcard.sw{box-shadow:0 0 0 2px #f2c46a,0 0 14px #f2c46a88}
  html body .swt{display:inline-block;font-size:11px;font-weight:800;color:#1b140e;background:linear-gradient(90deg,#f2c46a,#ffe7a8);border-radius:8px;padding:1px 6px;margin-right:6px;vertical-align:middle}
  html body .swpanel h4{color:#f2c46a}`;document.body.appendChild(st)}
+/* ---- 84_kaia_arrows.js ---- */
+/* ============ Kaia's arrows (2026-12-05) ============
+   The user: "make her attack look and sound more like an arrow", and "a crit sound with bass and whomp to it".
+   Skills with bow:true (Kaia's Bow Draw and Crescendo, 77_songkin.js) shoot arrows instead of the water orb and wave:
+   - Look: a drawn arrow (pale shaft, steel head, water-blue fletching) that tilts along its flight with a light streak
+     behind it. Bow Draw fires one per hit (the second shot fires another); Crescendo looses a volley that arcs onto
+     every enemy. On impact the arrow sticks for a moment and wood splinters fly; a crit adds a shock ring and a harder shake.
+   - Sound: kbow (the string creaks, twangs and the arrow whooshes off), karrow (a woody thunk and the shaft quivering),
+     karrowCrit (the arrow's crack over a deep bass drop and a heavy, low whomp). Each uses the game's own plank, punch
+     and soft-impact clips, with a generated version until they're decoded; all three are in ⚙ → Sound test. */
+{
+ /* ---- the arrow, drawn once into the particle textures ---- */
+ const draw=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));return c.toDataURL('image/png')};
+ VFXTEX.k_arrow=draw(256,256,x=>{const y=128;x.shadowColor='#8fe3ff';x.shadowBlur=10;
+   x.strokeStyle='#e9dcc0';x.lineWidth=5;x.lineCap='round';x.beginPath();x.moveTo(30,y);x.lineTo(206,y);x.stroke();   /* shaft */
+   x.shadowBlur=0;x.fillStyle='#3a2a1e';x.fillRect(26,y-4,8,8);                                                    /* nock */
+   [-1,1].forEach(sd=>{const g=x.createLinearGradient(40,y,40,y+sd*24);g.addColorStop(0,'#bff0ff');g.addColorStop(1,'#2f9fe0');
+     x.fillStyle=g;x.beginPath();x.moveTo(36,y);x.lineTo(50,y+sd*22);x.lineTo(92,y+sd*20);x.lineTo(80,y);x.closePath();x.fill();
+     x.strokeStyle='#ffffffaa';x.lineWidth=1.5;x.stroke()});                                                      /* fletching */
+   const hg=x.createLinearGradient(200,y-14,200,y+14);hg.addColorStop(0,'#ffffff');hg.addColorStop(.5,'#c9dbe6');hg.addColorStop(1,'#7d97a8');
+   x.shadowColor='#bdf3ff';x.shadowBlur=12;x.fillStyle=hg;x.beginPath();x.moveTo(250,y);x.lineTo(202,y-15);x.lineTo(212,y);x.lineTo(202,y+15);x.closePath();x.fill()});   /* head */
+ VFXTEX.k_streak=draw(256,64,x=>{const g=x.createLinearGradient(0,32,256,32);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.75,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,1)');
+   x.fillStyle=g;x.beginPath();x.moveTo(0,32);x.lineTo(256,28);x.lineTo(256,36);x.closePath();x.fill()});
+
+ const bowSk=s=>!!(s&&s.bow);
+ /* one arrow from p to q: tilts along its arc (up on the way, down on landing) */
+ function flyArrow(p,q,o){const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,arc=o.arc||14,th=Math.atan(Math.PI*arc/d)*Math.sign(dx||1);
+   const base={x:p.x,y:p.y,to:q,arc,life:o.fly,delay:o.arrive-o.fly,pe:'lin',ease:'lin',face:-th||1e-4,vr:2*th};
+   spr({...base,tex:'k_arrow',s0:o.size||118,a0:1,a1:1,add:false});
+   spr({...base,tex:'k_streak',col:'#9fe8ff',s0:(o.size||118)*1.3,a0:.75,a1:.15,delay:base.delay+22});
+   for(let i=1;i<=3;i++)spr({...base,tex:'flare_01',col:'#bff3ff',s0:16-i*3,a0:.6-i*.15,a1:0,delay:base.delay+i*26,face:0,vr:0})}
+ function bowRelease(u,delay){const p=uCenter(u);if(!p)return;const dir=u.side==='a'?1:-1;
+   spr({tex:'flare_01',col:'#bff3ff',x:p.x+dir*30,y:p.y,s0:30,s1:110,a0:1,a1:0,life:260,delay});
+   spr({tex:'circle_03',col:'#8fe3ff',x:p.x+dir*24,y:p.y,s0:24,s1:96,a0:.8,a1:0,life:300,delay})}
+ /* the arrow lands and sticks for a moment; a crit adds a shock ring and a harder shake */
+ function arrowLand(a,t,crit){if(!vfxOn())return;const q=uCenter(t),p=uCenter(a);if(!q)return;
+   const ang=p?Math.atan2(q.y-p.y,q.x-p.x):0,bx=q.x-Math.cos(ang)*26,by=q.y-Math.sin(ang)*26;
+   spr({tex:'k_arrow',x:bx,y:by,r:ang,s0:104,s1:100,a0:1,a1:0,life:520,hold:.55,add:false});
+   for(let i=0;i<7;i++){const a2=ang+Math.PI+rnd(-1,1),v=rnd(140,300);spr({tex:'dirt_01',col:'#cfa77a',x:q.x,y:q.y,vx:Math.cos(a2)*v,vy:Math.sin(a2)*v-60,g:800,s0:rnd(8,14),s1:4,a0:1,a1:0,life:rnd(300,460),r:rnd(0,6.28),vr:rnd(-9,9)})}
+   if(crit){spr({tex:'circle_03',col:'#9fe8ff',x:q.x,y:q.y,s0:40,s1:300,a0:.9,a1:0,life:420});spr({tex:'light_01',col:'#ffffff',x:q.x,y:q.y,s0:80,s1:260,a0:.8,a1:0,life:240});vfxShake(15)}}
+
+ /* ---- the shot: one arrow per hit; Crescendo's volley rains on every enemy ---- */
+ {const base=vfxCast;vfxCast=function(u,s,ts){if(!bowSk(s)||!vfxOn()||!ts||!ts.length||!uCenter(u))return base.apply(this,arguments);
+   const p=uCenter(u),vol=s.target==='allEnemies',cut=s.cd>0&&bigSkill(s)&&u.skills.indexOf(s)===bigIdx(u)&&(u.side==='a'||u.boss);
+   let lead=vol?430:250;const gap=150,hits=s.hits||1;if(cut){cutIn(u,s);lead+=620}
+   bowRelease(u,cut?520:0);
+   ts.forEach(t=>{const q=uCenter(t);if(!q)return;
+     for(let h=0;h<hits;h++){const arrive=lead+h*gap;
+       if(vol){flyArrow(p,q,{arrive,fly:400,arc:rnd(120,160)});
+         for(let k=0;k<2;k++)flyArrow(p,{x:q.x+rnd(-46,46),y:q.y+rnd(-30,30)},{arrive:arrive+rnd(-60,90),fly:420,arc:rnd(130,180),size:96})}
+       else flyArrow(p,q,{arrive,fly:170,arc:rnd(8,20)})}});
+   return {lead,gap,extra:Math.max(0,lead+(hits-1)*gap+260-720)}}}
+
+ /* ---- the sounds of her hits, and the arrow sticking, timed with the impact (B.fxLead) ---- */
+ {const base=hit;hit=function(a,t,s){if(!(B&&!B.sim&&t&&bowSk(s)))return base.apply(this,arguments);
+   const fx=vfxOn(),L=B.fxLead||0,id=B.id,o=sfx,map={hit:'karrow',crit:'karrowCrit'};
+   let crit=false;sfx=function(k){if(k==='crit')crit=true;return o.apply(this,[map[k]||k,...[].slice.call(arguments,1)])};
+   let r;try{r=base.apply(this,arguments)}finally{sfx=o}
+   if(fx&&r>0)setTimeout(()=>{if(B&&B.id===id&&!B.sim)arrowLand(a,t,crit)},Math.max(0,L)/((B&&B.speed)||1));
+   return r}}
+ /* the bow's release, as the cast starts (after a cut-in, when the arrow leaves) */
+ {const base=doSkill;doSkill=function(u,i,target){const s=u&&u.skills&&u.skills[i];
+   if(B&&!B.sim&&bowSk(s)&&s.mult){const cut=s.cd>0&&bigSkill(s)&&i===bigIdx(u)&&(u.side==='a'||u.boss)&&vfxOn();
+     if(cut){const id=B.id;setTimeout(()=>{if(B&&B.id===id)sfx('kbow')},520/((B&&B.speed)||1))}else sfx('kbow')}
+   return base.apply(this,arguments)}}
+
+ /* ---- the sounds ---- */
+ const PLANK=['impactPlank_medium_0','impactPlank_medium_2'],PUNCH_HV=['impactPunch_heavy_0','impactPunch_heavy_2','impactPunch_heavy_3'],SOFT=['impactSoft_heavy_0','impactSoft_heavy_1'];
+ const kClips=()=>!!(SFXBUF[PLANK[0]]&&SFXBUF[PUNCH_HV[0]]&&SFXBUF[SOFT[0]]);
+ /* the bow: the string creaks back, twangs on release, and the arrow whooshes away */
+ function kBowSnd(){const p=jit(1,.05);
+   sn(.1,.06,{f:1100*p,f2:1700*p,q:6,a:.06});                                       /* creak of the draw */
+   sv('triangle',220*p,.26,.2,{f2:168*p,a:.002,lp:2200,lp2:500,d:.07});            /* the string's twang */
+   sv('sine',440*p,.12,.06,{f2:330,d:.07});sn(.03,.1,{type:'highpass',f:3000,a:.004,d:.07});   /* its snap */
+   sn(.26,.22,{f:900*p,f2:4200*p,q:2.6,a:.09,d:.08,rv:.2})}                       /* the arrow's whoosh */
+ /* the hit: a woody thunk, the tip biting in, the shaft quivering */
+ function kArrowSnd(clips){const p=jit(1,.08);
+   sn(.035,.55,{type:'highpass',f:3800,a:.001});                                     /* tip */
+   if(clips)clip(pk(PLANK),1,{rate:jit(1.3,.05)});else sn(.08,1.2,{f:900*p,f2:400,q:1.6,d:.004});
+   sv('sine',150*p,.14,.9,{f2:68,d:.004});                                           /* thud */
+   sv('triangle',250*p,.34,.12,{d:.03,vib:30,lp:1300})}                              /* quiver */
+ /* the crit: the arrow's crack over a deep bass drop and a big, low whomp */
+ function kArrowCritSnd(clips){const p=jit(1,.05);
+   sn(.04,.5,{type:'highpass',f:3600,a:.001});sn(.09,.45,{f:4200*p,f2:1600,q:2.2});  /* crack */
+   if(clips){clip(pk(PLANK),.5,{rate:jit(1.1,.04)});clip(pk(PUNCH_HV),.5,{d:.004,rate:jit(.7,.03),rv:.3});clip(pk(SOFT),.55,{d:.01,rate:jit(.5,.03),rv:.5})}
+   else sn(.35,.8,{type:'lowpass',f:700,f2:90,d:.004,rv:.4});
+   sv('sine',125,.75,.6,{f2:32,gl:.28,a:.003,d:.004,rv:.3});                         /* the bass drop */
+   sv('sine',58,1.1,.42,{f2:30,a:.006,d:.01});                                       /* the sub floor */
+   sn(.5,.4,{type:'lowpass',f:520,f2:55,a:.008,d:.012,rv:.5});                       /* the whomp: a wall of low air */
+   sv('triangle',96,.5,.25,{f2:40,lp:260,d:.006});
+   sv('triangle',230*p,.42,.07,{d:.05,vib:26,lp:1200})}                              /* the shaft still quivers */
+ Object.assign(SYN,{kbow:kBowSnd,karrow:()=>kArrowSnd(false),karrowCrit:()=>kArrowCritSnd(false)});
+ ['kbow','karrow','karrowCrit'].forEach(k=>{SOUNDS[k]=()=>playSfx(k)});
+ Object.assign(SFXOPT,{
+  kbow:{l:'Kaia’s bow',o:[['synth','String, twang and whoosh (generated)',null]]},
+  karrow:{l:'Kaia’s arrow hit',o:[['wood','Woody thunk',()=>kClips()&&kArrowSnd(true)],['synth','Generated',null]]},
+  karrowCrit:{l:'Kaia’s arrow (critical)',o:[['whomp','Bass and whomp',()=>kClips()&&kArrowCritSnd(true)],['synth','Generated',null]]}});
+}
 /* ---- 86_final_verse.js ---- */
 /* ============ The Final Verse (2026-12-01) ============
    The song that plays when Conor, Carter, Josie, Emma and Kaia sing the First Verse at the Font (the Voice’s song, sung through Sonata’s children; Zach can’t sing it, being from outside): the user's own track, "full mix mashup B"
@@ -12733,7 +12831,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='b6fc7d1325',OFF_N=175;
+const OFF_VER='3825e13131',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
