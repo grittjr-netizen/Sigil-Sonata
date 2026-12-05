@@ -12351,7 +12351,7 @@ function wayTick(W){const R=W.R,f=R.floor;
   if(R.phase==='climb'&&!W.boss&&!R.encDone[f]&&R.lv>=wayStepLv(f))wayEncStart(W);
   else if(R.phase==='troll'&&!W.boss&&!W.stepAt)wayTrollGo(W);
   else if(R.phase==='choice'&&!W.sim&&!W.choiceUp)setTimeout(()=>wayChoiceShow(W),0)}
-function wayBossSpec(R,f,e){const bm=TWC.boss[f]||TWC.boss[10],mul=f===wayLast(R)?WAYMULT.last:e.t==='kill'?WAYMULT.kill:WAYMULT.nameless,k='wp'+f;
+function wayBossSpec(R,f,e){const bm=TWC.boss[f]||TWC.boss[10],mul=f===wayLast(R)?WAYMULT.last:e.t==='kill'?WAYMULT.kill:WAYMULT.nameless,k=e.t==='kill'?'wp:'+e.k:'wpn'+f;   /* keyed by the person, not the step: portraits are cached by key (2026-12-04 fix) */
   if(e.t==='kill'){const [fk,el]=e.k.split('|');const p=porFile(fk,el);if(p)TWPOR[k]=p.f}
   return {k,n:wayEncName(e),e:e.t==='kill'?'🗡️':'👤',hp:mul.hp/bm.hp,atk:mul.atk/bm.atk,spd:40}}
 function wayEncStart(W){const R=W.R,f=R.floor,e=wayEnc(R);W.mobs.length=0;W.shots.length=0;W.eshots.length=0;
@@ -12695,7 +12695,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='033d66fde1',OFF_N=175;
+const OFF_VER='066e760c27',OFF_N=175;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
