@@ -12953,7 +12953,7 @@ const CH=()=>S.choard||(S.choard={runs:0,wins:0,trollWins:0,run:null,hoard:null,
 const isHoard=W=>!!(W&&W.R&&W.R.mode==='hoard');
 const HOARD={levels:5,goal:f=>18+6*f,
   hpSec:[.5,.8,1.3,2,3],          /* a normal monster's HP: this many seconds of the team's damage as it entered, by level */
-  atkP:[.018,.024,.032,.042,.055],/* a normal monster's hit: this share of the leading echo's HP (after its DEF), by level */
+  atkP:[.018,.024,.032,.042,.055],/* a normal monster's hit: this share of a reference echo's HP (after its DEF), by level (hoardFixedAtk) */
   miniSec:30,miniAtk:.06,trollHp:1e14,trollAtk:.075,
   quake:[12,16],quakeStun:2.5,quakeDmg:.08,devour:[17,23],devourCut:.3,devourHeal:.1,devourGrow:6,slash:[9,13],slashDmg:.14,slashWarn:1.1,
   glyphCh:{2:.06,3:.25},modCh:{2:.03,3:.12},cosCh:.4,miniTin:[10,20],trollTin:[20,40],walk:1.8};
@@ -12993,11 +12993,17 @@ function hoardNewRun(mA,mB){const R=twNewRun({uid:mA.uid,fam:mA.fam,el:mA.el});
 function hoardTrollK(R){let p=0,n=0;for(const u of [R.uid,R.comp&&R.comp.uid]){const m=u&&getMon(u);if(m){try{p+=power(m);n++}catch(e){}}}
   const per=abyTarget(30)*1.25/ABY_TEAM,avg=n?p/n:per;return Math.max(.3,Math.min(8,1.7*Math.pow(per/Math.max(1,avg),3.5)))}
 const hoardTK=W=>W.R.trollK||1;
+/* fixed hits (the user, 2026-12-05: "make them fixed"): normal monsters and the mini boss no longer match the team's HP and
+   DEF. Their ATK is set against a reference echo at the Abyss floor-30 yardstick (about 100k Power; at Lv 60 6★ an echo's
+   HP is about 2.35× its Power and its DEF about 0.18×), so that echo takes the old shares (1.8% to 5.5% of max HP by level,
+   6% from the mini boss) and a tougher echo takes less, a frailer one more, as in the Abyss. */
+const HOARD_REF={hp:2.35,def:.18};
+function hoardFixedAtk(p){const Y=abyTarget(30)*1.25/ABY_TEAM,hp=Y*HOARD_REF.hp,D=Y*HOARD_REF.def,t=hp*p;return (t+Math.sqrt(t*t+t*D))/2}
 const hoardAtkFor=(R,p)=>{const t=(R.hp0||1000)*p,D=R.def0||100;return (t+Math.sqrt(t*t+t*D))/2};
 {const base=twSpawn;twSpawn=function(W,o={}){const m=base.apply(this,arguments);if(!isHoard(W))return m;const R=W.R,f=R.floor;
   if(o.x==null){const a=-Math.PI/2+twRand(-1.15,1.15),d=o.d||320;m.x=W.ex+Math.cos(a)*d;m.y=W.ey+Math.sin(a)*d}
   if(m.boss||!R.dps0)return m;
-  const kh=R.dps0*HOARD.hpSec[f-1]/twMobHp(f),ka=hoardAtkFor(R,HOARD.atkP[f-1])/twMobAtk(f);
+  const kh=R.dps0*HOARD.hpSec[f-1]/twMobHp(f),ka=hoardFixedAtk(HOARD.atkP[f-1])/twMobAtk(f);
   m.hp*=kh;m.maxHp*=kh;if(m.shield)m.shield*=kh;m.atk*=ka;return m}}
 /* the engine's own Tinsel and glyph drops stay off: here they come only from the bosses and the elites (below) */
 {const base=twDrop;twDrop=function(W,m,k,v){if(isHoard(W)&&(k==='tinsel'||k==='glyph')&&!W._hd)return;return base.apply(this,arguments)}}
@@ -13034,7 +13040,7 @@ function hoardNext(W){const R=W.R;W.walk=null;R.phase='climb';twFloor(W,1);R.k0=
   if(!W.sim){W.banner={t:3,txt:`Level ${R.floor}`,sub:twFloorSub(R,R.floor)};try{sound('buff')}catch(e){}twSave()}}
 function hoardMini(W){const R=W.R,T=TWMINI[R.mini]||TWMINI.krampus;R.phase='mini';
   const m=twSpawn(W,{boss:{k:R.mini,n:T.n,e:T.e,hp:1,atk:1,spd:40},d:300});m.x=W.ex;m.y=W.ey-300;
-  m.maxHp=m.hp=(R.dps0||1e4)*HOARD.miniSec;m.atk=hoardAtkFor(R,HOARD.miniAtk);W.boss=m;twEv(W,'boss');
+  m.maxHp=m.hp=(R.dps0||1e4)*HOARD.miniSec;m.atk=hoardFixedAtk(HOARD.miniAtk);W.boss=m;twEv(W,'boss');
   if(!W.sim){W.banner={t:2.8,txt:T.n,sub:'It guards the way deeper in'};twNote(W,`👹 ${T.n} blocks the path`,'#ff9a9a')}}
 function hoardTroll(W){const R=W.R;R.phase='troll';const m=twSpawn(W,{boss:{k:'troll',n:TWBOSS.troll.n,e:TWBOSS.troll.e,hp:1,atk:1,spd:36},d:320});
   m.x=W.ex;m.y=W.ey-320;m.maxHp=m.hp=HOARD.trollHp;R.trollK=hoardTrollK(R);m.atk=hoardAtkFor(R,HOARD.trollAtk*R.trollK);W.boss=m;
@@ -13730,7 +13736,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='39fb047450',OFF_N=177;
+const OFF_VER='a3ef9e99dd',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
