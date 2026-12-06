@@ -13694,6 +13694,26 @@ const UQ_ABIL={
  evergreen:{type:'def',n:'Evergreen Heart',i:'🌲',b:'Heals 10% of max HP at the start of each of its turns; healing past full becomes a Shield, with no cap',h:'heals 1.5% of max HP a second; past full it becomes a Shield (up to half its max HP)',x:'15% a turn; 2.5% a second'},
  freeze:{type:'def',n:'Deep Freeze',i:'❄️',b:'Every hit adds a stack of Chill (−5% SPD, attack bar −10%); at 5 stacks the target shatters for 15% of its max HP and is stunned',h:'every hit Chills; 5 stacks shatter a monster for 15% of its max HP and freeze it (2% on a boss)',x:'shatters at 4 stacks'}};
 for(const k in UQ_ABIL){const A=UQ_ABIL[k];A.d=`${A.b}. In the Hoard: ${A.h}. At +30: ${A.x}.`}
+/* the +30 wording (the user, 2026-12-06: "it says upon reaching lvl 30 the stat will be increased, but the actual number doesn't
+   show the increase ... make sure it reflects it in the actual descriptive text like increases to skills does"). The numbers
+   match the hooks (uq30 in battles here, u.up in the Hoard, 99o). A +30 piece shows these instead of b/h and the "At +30" line. */
+Object.assign(UQ_ABIL.bane,{b30:"Each hit has a 50% chance to also take 3% of a boss's max HP, whatever its DEF",h30:"each hit has a 15% chance to take 2% of a boss's max HP (the troll included)"});
+Object.assign(UQ_ABIL.chain,{b30:"Every hit lashes two more enemies for 40% of it: real hits, so they carry the skill's effects and your on-hit effects",h30:'every hit lashes the two nearest other monsters for 40%'});
+Object.assign(UQ_ABIL.slash,{b30:'Every 2nd attack also rakes every enemy for 35% of its biggest hit: pure damage, no effects',h30:'every 2nd skill sweeps a claw across the whole screen for 35%'});
+Object.assign(UQ_ABIL.quake,{b30:'At the start of each of its turns, a 25% chance to stun every enemy for 1 turn (it can be resisted)',h30:'every 6 seconds the ground shakes: monsters nearby are stunned for 1 second and take a hit'});
+Object.assign(UQ_ABIL.devour,{b30:'Heals for 12% of the damage it deals, and finishes off any enemy but a boss below 12% HP',h30:'finishes off monsters below 12% HP and heals 1% of max HP for each'});
+Object.assign(UQ_ABIL.haul,{b30:'A damaging skill has a 40% chance to strike a second time',h30:'40% chance a skill fires twice, and elites drop glyphs and modifiers 50% more often'});
+Object.assign(UQ_ABIL.star,{b30:'+20% damage for each buff on this echo',h30:'+20% damage for each Hoard modifier found this run'});
+Object.assign(UQ_ABIL.hide,{b30:'Immune to Stun, Seal, Slow and Chill',h30:"immune to the troll's Earthquake stun, and his Devour takes 50% less"});
+Object.assign(UQ_ABIL.ward,{b30:'A blow that would fell this echo leaves it at 1 HP with a Shield of 30% of its max HP; ready again 7 of its turns later',h30:'once per level it survives a fall at 1 HP with a 30% Shield, and the run starts with a Trap Ward for the hoard'});
+Object.assign(UQ_ABIL.lantern,{b30:"On its first turn, and every 3 turns after, it Marks the enemy with the highest ATK (takes 25% more damage) for 2 turns, and its hits can't be dodged",h30:'twice as many elites on every level, so more glyphs and modifiers'});
+Object.assign(UQ_ABIL.gifts,{b30:'Whenever an enemy falls, every ally heals 25% of their max HP',h30:"kills heal both echoes 2%; the troll's hoard holds a 16th present, and a fall gives 3 grabs instead of 2"});
+Object.assign(UQ_ABIL.sleigh,{b30:'Whenever an ally takes a turn, this echo gains 15% attack bar',h30:'skills come round 25% faster'});
+Object.assign(UQ_ABIL.evergreen,{b30:'Heals 15% of max HP at the start of each of its turns; healing past full becomes a Shield, with no cap',h30:'heals 2.5% of max HP a second; past full it becomes a Shield (up to half its max HP)'});
+Object.assign(UQ_ABIL.freeze,{b30:'Every hit adds a stack of Chill (−5% SPD, attack bar −10%); at 4 stacks the target shatters for 15% of its max HP and is stunned',h30:'every hit Chills; 4 stacks shatter a monster for 15% of its max HP and freeze it (2% on a boss)'});
+/* what a piece's ability does at its level */
+const uqDesc=g=>{const A=UQ_ABIL[g.uq.ab];return g.lv>=UQ_MAX&&A.b30?`${A.b30}. In the Hoard: ${A.h30}. <b class="uq30">✦ +30 bonus active</b>`:A.d};
+const uqDescTxt=g=>uqDesc(g).replace(/<[^>]+>/g,'');
 /* Snowfall pieces from before the rework became Deep Freeze (both defense) */
 Object.defineProperty(UQ_ABIL,'snow',{value:UQ_ABIL.freeze,enumerable:false});
 const uqKey=k=>k==='snow'?'freeze':k;
@@ -13749,7 +13769,7 @@ function uqEnhBody(g){const A=UQ_ABIL[g.uq.ab],c=g.lv<UQ_MAX?UQ_CH[g.lv]:0,cost=
     <p class="muted small" style="margin:8px 0 0">Each success adds 1–10 to one of its substats. A failed try costs gold but never lowers the level. At +30, Reforge, Realign and Perfect open. You have 🪙${fmt(S.gold)}.</p>`
    :'<p class="plus">Fully levelled: +30. Reforge, Realign and Perfect are now open (Reforge and Perfect tabs).</p>'}
    <div class="uqsubs">${g.subs.map(([k,v,n])=>`<div class="small">${statTxt(k,v)} <span class="muted">(${n||1} roll${(n||1)>1?'s':''})</span></div>`).join('')}</div>
-   <div class="uqab"><b>${A.i} ${A.n}</b><span class="small">${A.d}</span></div>
+   <div class="uqab"><b>${A.i} ${A.n}</b><span class="small">${uqDesc(g)}</span></div>
    <details class="small" style="margin-top:8px"><summary>Odds by level</summary><p class="muted small" style="margin:6px 0 0">${UQ_CH.map((p,l)=>`+${l}→${l+1}: ${p}%`).join(' · ')}</p></details></div>`}
 
 /* ---- the gear window: its own Enhance, no Reforge/Perfect, no chisels; set line and labels ---- */
@@ -13763,8 +13783,8 @@ function uqEnhBody(g){const A=UQ_ABIL[g.uq.ab],c=g.lv<UQ_MAX?UQ_CH[g.lv]:0,cost=
   if(ui.ftab==='enh')h=h.replace(/<div class="fmain">[\s\S]*$/,`<div class="fmain">${uqEnhBody(g)}</div></div></div>`);
   return uqLabel(h)}}
 {const base=glyphCard;glyphCard=function(g){const h=base.apply(this,arguments);if(!g||!g.uq)return uqLabel(h);const A=UQ_ABIL[g.uq.ab];
-  const i=h.lastIndexOf('</button>');return uqFx(uqLabel(h.slice(0,i)+`<div class="uqab"><b>${A.i} ${A.n}</b><span class="small">${A.d}</span></div>`+h.slice(i)).replace('class="glyph ra5','class="glyph ra5 uqg'))}}
-{const base=gearTip;gearTip=function(g){const t=base.apply(this,arguments);return g&&g.uq?uqLabel(t)+`\n${uqAbTxt(g)}: ${UQ_ABIL[g.uq.ab].d}`:t}}
+  const i=h.lastIndexOf('</button>');return uqFx(uqLabel(h.slice(0,i)+`<div class="uqab"><b>${A.i} ${A.n}</b><span class="small">${uqDesc(g)}</span></div>`+h.slice(i)).replace('class="glyph ra5','class="glyph ra5 uqg'))}}
+{const base=gearTip;gearTip=function(g){const t=base.apply(this,arguments);return g&&g.uq?uqLabel(t)+`\n${uqAbTxt(g)}: ${uqDescTxt(g)}`:t}}
 try{['uqo','uqd'].forEach(k=>Object.defineProperty(TL,k,{value:'Unique',enumerable:false}))}catch(e){}
 {const base=gearTile;gearTile=function(g){const h=base.apply(this,arguments);if(!g||!g.uq)return h;const A=UQ_ABIL[g.uq.ab];
   return uqFx(uqLabel(h.replace(/<span class="gtm">[^<]*<\/span>/,`<span class="gtm">${A.i} ${A.n}</span>`)))}}
@@ -13918,6 +13938,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .glyph.uqg .uqab,.uqenh .uqab{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.25);text-align:left}
 .uqenh .uqlv{font-size:28px;font-weight:800}.uqenh .uqlv span{font-size:14px;opacity:.6;margin-left:4px}
 .uqenh .uqsubs{margin-top:8px}
+.uq30{display:block;margin-top:3px;color:#fff;text-shadow:0 0 6px #bfe9ff,0 0 10px #ffd6f6;font-weight:800}
 @media (prefers-reduced-motion:reduce){.glyph.ra5,.gt.ra5,.dslot.ra5,.eqs.ra5,.rtext5,.uqfx *,.uqfx *::before,.uqfx *::after{animation:none!important}}
 </style>`);
 /* the Gear tab's rarity filter only knew rarities 0–4: Unique pieces always show (bulk sell already stops at Legendary) */
@@ -14112,7 +14133,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='165af801f4',OFF_N=177;
+const OFF_VER='1ea80ca9d6',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
