@@ -9909,7 +9909,7 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
    case 'veilwarden|water':{const [s1,s2,s3]=act;
      if(s1){s1.eff=(s1.eff||[]).concat([{t:'block',ch:upc(s1,35,aw),turns:2}]);s1.scale='atkhp';s1.reshot=30;s1.bow=true}   /* Bow Draw: ATK damage × max HP/20,000, and a 30% chance to shoot again (2026-12-05) */
      if(s2)s2.eff=(s2.eff||[]).concat([{t:'cdDown',val:1},{t:'reflect',val:30,turns:2}]);   /* Lullaby Bridge also cuts the team's cooldowns and gives Reflect */
-     if(s3){s3.scale='atkhp';s3.bow=true;s3.eff=(s3.eff||[]).filter(e=>e.t!=='atbDown'&&e.t!=='atbSteal').concat([{t:'silence',ch:50+(aw?15:0),turns:1}])}   /* Crescendo: ATK × max HP/20,000; no Attack Bar drain since 2026-12-05 */
+     if(s3){s3.scale='atkhp';s3.bow=true;s3.target='allEnemies';s3.rainN=[2,5];s3.eff=[{t:'chill'},{t:'slow',ch:100,turns:2},{t:'silence',ch:65,turns:1}]}   /* Crescendo (2026-12-06, the user): ATK × max HP/20,000 on every enemy, 2–5 hits sharing the old single hit's damage; every hit Chills and Slows, and Silences 65% (99q_kaia.js) */
      passive(list,'Kindled Strings',{type:'ignite',atb:20,x:2},sl,aw);break}   /* her hits ignite every Burn, at double strength (75_mechanics.js) */
    case 'colossus|nature':{if(act[0]){act[0].mult=+(act[0].mult*1.25).toFixed(2);   /* Plowshare hits harder: his second skill no longer deals damage */
        act[0].eff.forEach(e=>{if(e.t==='stun')e.ch=Math.min(100,e.ch+30)})}   /* and stuns 30% more often */
@@ -12109,15 +12109,15 @@ function twRaw(a,n,d,label){if(!B||!n||n.dead||!(d>=1))return 0;d=Math.round(d);
   n.hp-=d;floatT(n,label+' '+dmgN(tot),'crit');anim(n,'hit');if(a&&a.side!==n.side)bstat(a,'dmg',tot);if(B.trial&&n.side==='e')trialDmg(n,d);
   try{if(B.duel&&typeof D!=='undefined'&&D&&D.phase==='fight'&&a&&a.side!==n.side&&(n===B.da||n===B.de)){D.dmg[a.side]+=d;dTally()}}catch(e){}
   if(n.hp<=0)kill(n);return tot}
-function twSpdM(u){const m=Math.max(.1,(1-.05*((u._chill&&u._chill.n)||0))*(1+Math.min(100,u._dash||0)/100));u.spd=u.spd*m/(u._spdM||1);u._spdM=m}
+function twSpdM(u){const m=Math.max(.1,(1-.05*CHILL.x(u)*((u._chill&&u._chill.n)||0))*(1+Math.min(100,u._dash||0)/100));u.spd=u.spd*m/(u._spdM||1);u._spdM=m}
 function twDefM(u){const m=1-Math.min(50,u._nut||0)/100;u.def=u.def*m/(u._defM||1);u._defM=m}
 function twShield(u,amt,turns){if(!u||u.dead||!(amt>0))return;u.shield=Math.round((u.shield||0)+amt);u.buffs.shield={turns:Math.max(turns||2,(u.buffs.shield&&u.buffs.shield.turns)||0)};statusFx(u,'shield')}
 /* ---- Chill (the user, 2026-12-05): one status, from Frostbite and the Unique Deep Freeze. Each stack: −5% SPD and the attack bar
    pushed back 10%. At 5 stacks (4 for a +30 Deep Freeze) it shatters: 15% of max HP (10% on a Colossus), whatever the DEF, and a
    stun. Stacks melt 2 of the target's turns after the last one landed. Immunity (and a +30 Troll's Hide) keeps it off. ---- */
-const CHILL={turns:2,dmg:.15,need:a=>5,immune:t=>false,noStun:t=>false};
+const CHILL={turns:2,dmg:.15,need:a=>5,immune:t=>false,noStun:t=>false,x:t=>1};   /* x: how strongly each stack works on t (Kaia's Kindled Strings doubles it, 99q) */
 function chillAdd(a,t,n){if(!B||!t||t.dead||!a||t.side===a.side)return;if(t.buffs.immune||CHILL.immune(t)){floatT(t,'Immune','res');return}
-  const c=t._chill||(t._chill={n:0,turns:0});c.n+=n||1;c.turns=CHILL.turns;t.atb=Math.max(0,(t.atb||0)-100*(n||1));
+  const c=t._chill||(t._chill={n:0,turns:0});c.n+=n||1;c.turns=CHILL.turns;t.atb=Math.max(0,(t.atb||0)-100*CHILL.x(t)*(n||1));
   if(c.n>=CHILL.need(a)){c.n=0;twSpdM(t);floatT(t,'❄️ Shatter!','crit');twRaw(a,t,t.maxHp*(t.titan?.1:CHILL.dmg),'❄️');
     if(!t.dead&&!t.buffs.immune&&!CHILL.noStun(t)){putDebuff(t,'stun',1);statusFx(t,'stun')}return}
   twSpdM(t);floatT(t,`🥶 Chill ×${c.n}`,'fx')}
@@ -12154,7 +12154,7 @@ const TWG_OVH=[u=>twGv(u,'evergreen')>0];
   if(sb&&!t.dead&&!t._sbLow&&t.hp<t.maxHp*.5){t._sbLow=1;twShield(t,t.maxHp*sb/100,3);floatT(t,'⛄ Snowdrift','heal')}
   if(d>0&&foe&&!a.dead){
     const fb=twGv(a,'frostbite');if(fb&&!t.dead&&R()*100<fb)chillAdd(a,t,1);
-    const nc=twGv(a,'nut');if(nc&&!t.dead&&(t._nut||0)<50){t._nut=Math.min(50,(t._nut||0)+nc);twDefM(t);floatT(t,`🥜 DEF −${t._nut}%`,'fx')}
+    const nc=twGv(a,'nut');if(nc&&!t.dead&&(t._nut||0)<50){t._nut=Math.min(50,(t._nut||0)+nc*CHILL.x(t));twDefM(t);floatT(t,`🥜 DEF −${t._nut}%`,'fx')}
     const mt=twGv(a,'mistletoe');if(mt&&(B._crit||0)>c0){const L=alive(a.side==='a'?B.allies:B.enemies).sort((x,y)=>x.hp/x.maxHp-y.hp/y.maxHp)[0];if(L)heal(L,Math.round(d*mt/100),a)}
     const rd=twGv(a,'reindeer');if(rd&&up&&t.dead&&(a._dash||0)<100){a._dash=Math.min(100,(a._dash||0)+rd);twSpdM(a);floatT(a,`🦌 SPD +${a._dash}%`,'heal')}
     /* Krampus's Chain (the user, 2026-12-05): the first lash at the glyph's chance; then each lash has a TWG_CHAIN_MORE chance to lash one
@@ -14055,6 +14055,38 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 /* an echo with cosmetics but no gear can still open the window (its button was greyed out with no gear) */
 {const base=mgStrip;mgStrip=function(){const h=base.apply(this,arguments);try{if(MG&&cosEnhRows([MG.uid]).length)return h.replace(/<button class="btn sm" disabled (onclick="if\(mgChanged\(\)\)mgApply\(\);openBulkEnh\(\[\d+\]\)")/,'<button class="btn sm" $1')}catch(e){}return h}}
+/* ---- 99q_kaia.js ---- */
+/* ============ Kaia: Crescendo and Kindled Strings (2026-12-06, the user) ============
+   Crescendo (skill 3): "it should hit all enemies between 2-5 times. Total damage should still be inline with current single
+   hit. Each [hit] applies chill and slow at 100% and silence at 65%."
+   - Each cast rolls 2–5 hits (s.rainN, set in 77_songkin.js). A skill's hits share its power (doSkill hits for mult/hits), so
+     the total is the old single hit's, however many land.
+   - Its effects go on with every hit that lands instead of once after the last: a stack of Chill (97_tower_glyphs.js), Slow
+     (100%, resisted like any effect) and a 65% Silence.
+   Kindled Strings (passive): "Doubles the effect of damage over time and stacked [effects] (like chill), and ignites burn on hit.
+   Attack bar continues to increase per enemy ignited."
+   - Damage over time on her enemies counts double while she fights: Burn already did (75_mechanics.js), now Shock does too.
+   - Stacked effects work twice as hard on her enemies: each Chill stack takes 10% SPD and 20% attack bar instead of 5% and 10%
+     (CHILL.x), and Nutcracker breaks DEF twice as fast (still to −50%). A shatter still needs 5 stacks.
+   - Her hits still ignite the target's Burn, and her attack bar still fills 20% for each enemy she ignites (75_mechanics.js). */
+CHILL.x=t=>(t&&typeof igniterOn==='function'&&igniterOn(t))?2:1;
+/* Chill as a skill effect */
+{const base=applyEff;applyEff=function(src,t,e,sk){if(e&&e.t==='chill'){if(t&&!t.dead&&src&&src.side!==t.side)chillAdd(src,t,1);return}return base.apply(this,arguments)}}
+Object.assign(EFFN,{chill:'Chill'});try{Object.assign(EFFD,{chill:'−5% SPD and −10% attack bar per stack; 5 stacks shatter for 15% of max HP and stun'})}catch(e){}
+/* Shock doubles too while she fights */
+{const base=addShock;addShock=function(n,v,a){if(n&&B&&typeof igniterOn==='function'&&igniterOn(n))v*=2;return base.call(this,n,v,a)}}
+/* Crescendo: 2–5 hits, each carrying the effects */
+{const base=doSkill;doSkill=function(u,i,target){const s=u&&u.skills&&u.skills[i];if(!B||!s||!s.rainN)return base.apply(this,arguments);
+  const h0=s.hits,e0=s.eff,prev=B._kRain;s.hits=rint(s.rainN[0],s.rainN[1]);s.eff=[];B._kRain={s,eff:e0};
+  if(!B.sim)floatT(u,`🎻 ×${s.hits}`,'fx');
+  try{return base.apply(this,arguments)}finally{s.hits=h0;s.eff=e0;B._kRain=prev}}}
+{const base=hit;hit=function(a,t,s,m){const K=B&&B._kRain;const d=base.apply(this,arguments);
+  if(K&&(s===K.s||(s&&s.rainN))&&d>0&&a&&t&&!t.dead&&!a.dead&&t.side!==a.side)K.eff.forEach(e=>applyEff(a,t,e,K.s));
+  return d}}
+/* the words */
+{const base=descSkill;descSkill=function(s){if(!s||!s.rainN)return base(s);const t=base({...s,eff:[]});
+  return t+` Strikes every enemy ${s.rainN[0]}–${s.rainN[1]} times (the hits share its damage); every hit adds a stack of Chill, Slows (100%) and has a 65% chance to Silence.`}}
+{const base=passiveText;passiveText=function(p){if(p&&p.type==='ignite')return `Passive. Damage over time on her enemies counts double while she fights (Burn takes 12% max HP a stack each turn; Shock hits twice as hard), and stacked effects work twice as hard (each Chill stack takes 10% SPD and 20% attack bar; Nutcracker breaks DEF twice as fast). Every hit she lands ignites all of the target’s Burn: every tick it has left goes off at once, at double strength. Her Attack Bar fills by ${p.atb||20}% for each enemy she ignites.`;return base.apply(this,arguments)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -14079,7 +14111,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='0898389470',OFF_N=177;
+const OFF_VER='92e9c1cb08',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
