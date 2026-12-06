@@ -12065,37 +12065,85 @@ function twWayFog(x,w,h,ex,ey,r0,th,cx,cy,sc,topH){const k=3,fw=Math.max(1,Math.
   return ok}}
 /* ---- 97_tower_glyphs.js ---- */
 /* ============ Tower-exclusive glyphs (2026-12-03, the user's design) ============
-   Six glyphs found only in the Christmas Tower of Pain, for the main game's gear. Their power is fixed: no tiers to climb,
+   Glyphs found only in the Christmas Tower of Pain and the Hoard (six, reworked and joined by five more on 2026-12-05), for the main game's gear. Their power is fixed: no tiers to climb,
    no combining. They're stored at tier 21 (TWG_TIER), which the combine code already refuses (it stops at XX) and which
    shows as ✦. collectEnch already puts each one on the unit as u.ench.tw_<key> (its fixed value; two copies add up, each
    capped below). Drops: 95_tower_core.js (twGlyphDrop). */
 const TWG_TIER=21;
 const TWG_CHAIN_MORE=40;   /* Krampus's Chain: each lash's chance to lash one more enemy (the user, 2026-12-05) */
 const TWG={
- evergreen:{name:'Evergreen',i:'🎄',fixed:5,max:10,cat:'def',desc:v=>`Heals ${v}% of max HP at the start of each of its turns`},
- silentnight:{name:'Silent Night',i:'🔔',fixed:1,max:1,cat:'def',desc:()=>`Once a battle, a blow that would fell this echo leaves it at 1 HP and Immune for a turn`},
- snowbound:{name:'Snowbound',i:'⛄',fixed:25,max:50,cat:'def',desc:v=>`${v}% less damage from skills that hit the whole team`},
- candle:{name:'Last Candle',i:'🕯️',fixed:35,max:70,cat:'off',desc:v=>`+${v}% damage while this echo is below half HP`},
- frostbite:{name:'Frostbite',i:'🥶',fixed:25,max:50,cat:'eff',desc:v=>`${v}% chance on hit to Slow the target and push its turn bar back 20%`},
- krampus:{name:"Krampus's Chain",i:'⛓️',fixed:30,max:60,cat:'eff',desc:v=>`${v}% chance on hit to lash another enemy: a full hit of the same skill at half power, with its effects and on-hit effects. Each lash has a ${TWG_CHAIN_MORE}% chance to lash one more, again and again`}};
+ evergreen:{name:'Evergreen',i:'🎄',fixed:10,max:20,cat:'def',desc:v=>`Heals ${v}% of max HP at the start of each of its turns. Healing past full HP becomes a Shield, with no cap`},
+ silentnight:{name:'Silent Night',i:'🔔',fixed:1,max:1,cat:'def',desc:()=>`Once a battle, a blow that would fell this echo leaves it at 1 HP, and the whole team is cleansed and Immune for a turn`},
+ snowbound:{name:'Snowbound',i:'⛄',fixed:25,max:50,cat:'def',desc:v=>`${v}% less damage from skills that hit the whole team, and a snowdrift Shield of ${v}% of max HP at the start of battle and again the first time it drops below half HP`},
+ candle:{name:'Last Candle',i:'🕯️',fixed:7,max:14,cat:'off',desc:v=>`+${v}% damage for every 10% of HP this echo is missing (up to +${v*9}%)`},
+ frostbite:{name:'Frostbite',i:'🥶',fixed:25,max:50,cat:'eff',desc:v=>`${v}% chance on hit to add a stack of Chill (−5% SPD and −10% attack bar each; 5 stacks shatter for 15% of max HP and stun)`},
+ krampus:{name:"Krampus's Chain",i:'⛓️',fixed:30,max:60,cat:'eff',desc:v=>`${v}% chance on hit to lash another enemy: a full hit of the same skill at half power, with its effects and on-hit effects. Each lash has a ${TWG_CHAIN_MORE}% chance to lash one more, again and again`},
+ /* new (the user, 2026-12-05) */
+ mistletoe:{name:'Mistletoe',i:'🌿',fixed:10,max:20,cat:'def',desc:v=>`Critical hits heal the ally with the lowest HP for ${v}% of the damage`},
+ yule:{name:'Yule Log',i:'🪵',fixed:20,max:40,cat:'off',desc:v=>`Every Burn it lands adds a log to the fire: at 5, the target explodes for ${v}% of its max HP`},
+ nut:{name:'Nutcracker',i:'🥜',fixed:10,max:20,cat:'eff',desc:v=>`Each hit lowers the target's DEF by ${v}%, stacking to −50% for the rest of the battle`},
+ coal:{name:'Coal in the Stocking',i:'🧦',fixed:30,max:60,cat:'def',desc:v=>`When this echo falls, it explodes: every enemy takes ${v}% of its max HP`},
+ reindeer:{name:'Reindeer Dash',i:'🦌',fixed:20,max:40,cat:'off',desc:v=>`+${v}% SPD for each enemy it fells, up to +100% for the rest of the battle`}};
 for(const k in TWG){const G=TWG[k];GLYPHT['tw_'+k]={name:G.name,i:G.i,excl:true,tower:true,fixed:G.fixed,vals:[G.fixed,G.fixed,G.fixed,G.fixed,G.fixed],
   desc:v=>G.desc(v)+' · Christmas exclusive, fixed power'};if(G.cat==='off')GCAT_OFF.add('tw_'+k);else if(G.cat==='def')GCAT_DEF.add('tw_'+k)}
 {const base=glyphVal;glyphVal=function(r){const T=r&&GLYPHT[r.type];if(T&&T.fixed!=null)return T.fixed;return base.apply(this,arguments)}}
 {const base=roman;roman=function(n){return Math.floor(n)===TWG_TIER?'✦':base.apply(this,arguments)}}
 const twGv=(u,k)=>u&&u.ench&&u.ench['tw_'+k]?Math.min(TWG[k].max,u.ench['tw_'+k]):0;
 
-/* Evergreen: a heal at the start of each turn (the same moment Bulwark rolls) */
-{const base=bulwarkProc;bulwarkProc=function(u){base.apply(this,arguments);const v=twGv(u,'evergreen');if(v&&!u.dead&&u.hp<u.maxHp)heal(u,Math.round(u.maxHp*v/100),u)}}
-/* Silent Night: once a battle, survive the killing blow */
-{const base=kill;kill=function(u){if(u&&!u.dead&&!u.titan&&!u._twSN&&twGv(u,'silentnight')&&!(B&&B.duel)){u._twSN=1;u.hp=1;u.buffs.immune={turns:1};
-    floatT(u,'🔔 Silent Night','heal');statusFx(u,'immune');return}return base.apply(this,arguments)}}
-/* Last Candle, Snowbound, Frostbite and Krampus's Chain ride on each hit */
-{const base=hit;hit=function(a,t,s,m){if(!B||!a||!t)return base.apply(this,arguments);const m0=m;
-  const lc=twGv(a,'candle');if(lc&&a.hp<a.maxHp*.5)m*=1+lc/100;
+/* ---- shared pieces (2026-12-05 rework): raw damage, SPD and DEF multipliers that compose with enrage, Shields ---- */
+function twRaw(a,n,d,label){if(!B||!n||n.dead||!(d>=1))return 0;d=Math.round(d);const tot=d;
+  if(n.shield>0){const ab=Math.min(n.shield,d);n.shield-=ab;d-=ab;if(n.shield<=0){n.shield=0;delete n.buffs.shield}}
+  n.hp-=d;floatT(n,label+' '+dmgN(tot),'crit');anim(n,'hit');if(a&&a.side!==n.side)bstat(a,'dmg',tot);if(B.trial&&n.side==='e')trialDmg(n,d);
+  try{if(B.duel&&typeof D!=='undefined'&&D&&D.phase==='fight'&&a&&a.side!==n.side&&(n===B.da||n===B.de)){D.dmg[a.side]+=d;dTally()}}catch(e){}
+  if(n.hp<=0)kill(n);return tot}
+function twSpdM(u){const m=Math.max(.1,(1-.05*((u._chill&&u._chill.n)||0))*(1+Math.min(100,u._dash||0)/100));u.spd=u.spd*m/(u._spdM||1);u._spdM=m}
+function twDefM(u){const m=1-Math.min(50,u._nut||0)/100;u.def=u.def*m/(u._defM||1);u._defM=m}
+function twShield(u,amt,turns){if(!u||u.dead||!(amt>0))return;u.shield=Math.round((u.shield||0)+amt);u.buffs.shield={turns:Math.max(turns||2,(u.buffs.shield&&u.buffs.shield.turns)||0)};statusFx(u,'shield')}
+/* ---- Chill (the user, 2026-12-05): one status, from Frostbite and the Unique Deep Freeze. Each stack: −5% SPD and the attack bar
+   pushed back 10%. At 5 stacks (4 for a +30 Deep Freeze) it shatters: 15% of max HP (10% on a Colossus), whatever the DEF, and a
+   stun. Stacks melt 2 of the target's turns after the last one landed. Immunity (and a +30 Troll's Hide) keeps it off. ---- */
+const CHILL={turns:2,dmg:.15,need:a=>5,immune:t=>false,noStun:t=>false};
+function chillAdd(a,t,n){if(!B||!t||t.dead||!a||t.side===a.side)return;if(t.buffs.immune||CHILL.immune(t)){floatT(t,'Immune','res');return}
+  const c=t._chill||(t._chill={n:0,turns:0});c.n+=n||1;c.turns=CHILL.turns;t.atb=Math.max(0,(t.atb||0)-100*(n||1));
+  if(c.n>=CHILL.need(a)){c.n=0;twSpdM(t);floatT(t,'❄️ Shatter!','crit');twRaw(a,t,t.maxHp*(t.titan?.1:CHILL.dmg),'❄️');
+    if(!t.dead&&!t.buffs.immune&&!CHILL.noStun(t)){putDebuff(t,'stun',1);statusFx(t,'stun')}return}
+  twSpdM(t);floatT(t,`🥶 Chill ×${c.n}`,'fx')}
+{const base=endTurn;endTurn=function(u){const r=base.apply(this,arguments);if(u&&u._chill&&u._chill.n>0&&--u._chill.turns<=0){u._chill.n=0;twSpdM(u)}return r}}
+/* crits, seen as they're announced (hit() keeps its crit roll to itself) */
+{const base=floatT;floatT=function(u,t){if(B&&typeof t==='string'&&t.startsWith('CRIT '))B._crit=(B._crit||0)+1;return base.apply(this,arguments)}}
+/* healing past full becomes a Shield, no cap: Evergreen, and anything else that adds a test here (the Unique Evergreen Heart) */
+const TWG_OVH=[u=>twGv(u,'evergreen')>0];
+{const base=heal;heal=function(u,amt,src){if(!B||!u||u.dead||!(amt>0))return base.apply(this,arguments);const room=u.maxHp-u.hp;base.apply(this,arguments);
+  const over=Math.round(amt-Math.max(0,room));if(over>0&&TWG_OVH.some(f=>f(u))){twShield(u,over,2);floatT(u,'🛡 +'+dmgN(over),'heal')}}}
+
+/* Evergreen: a heal at the start of each turn (the same moment Bulwark rolls), even at full HP: the rest becomes a Shield.
+   Snowbound: a snowdrift Shield on its first turn */
+{const base=bulwarkProc;bulwarkProc=function(u){base.apply(this,arguments);if(!u||u.dead)return;const v=twGv(u,'evergreen');if(v)heal(u,Math.round(u.maxHp*v/100),u);
+  const sb=twGv(u,'snowbound');if(sb&&!u._sbS){u._sbS=1;twShield(u,u.maxHp*sb/100,3);floatT(u,'⛄ Snowdrift','heal')}}}
+/* Silent Night: once a battle, survive the killing blow; the team is cleansed and Immune for a turn.
+   Coal in the Stocking: falling sets it off */
+{const base=kill;kill=function(u){if(u&&!u.dead&&!u.titan&&!u._twSN&&twGv(u,'silentnight')&&!(B&&B.duel)){u._twSN=1;u.hp=1;
+    floatT(u,'🔔 Silent Night','heal');alive(u.side==='a'?B.allies:B.enemies).forEach(x=>{x.debuffs={};if(x._chill&&x._chill.n){x._chill.n=0;twSpdM(x)}x.buffs.immune={turns:1};statusFx(x,'immune')});return}
+  const was=u&&!u.dead;const r=base.apply(this,arguments);
+  if(B&&was&&u.dead){const cv=twGv(u,'coal');if(cv){const fs=alive(foesOf(u));if(fs.length){floatT(u,'🧦 Coal!','crit');fs.forEach(f=>twRaw(u,f,u.maxHp*cv/100,'🧦'))}}}
+  return r}}
+/* Yule Log: every Burn it lands adds a log; the fifth explodes */
+{const base=applyEff;applyEff=function(src,t,e,sk){const yv=e&&e.t==='burn'&&src&&t&&src.side!==t.side?twGv(src,'yule'):0;if(!yv)return base.apply(this,arguments);
+  const b0=JSON.stringify(t.debuffs.burn||null);const r=base.apply(this,arguments);
+  if(!t.dead&&JSON.stringify(t.debuffs.burn||null)!==b0){t._yule=(t._yule||0)+1;if(t._yule>=5){t._yule=0;floatT(t,'🪵 Yule Log!','crit');twRaw(src,t,t.maxHp*(t.titan?2/3:1)*yv/100,'🪵')}else floatT(t,`🪵 ×${t._yule}`,'fx')}
+  return r}}
+/* Last Candle, Snowbound, Frostbite, Nutcracker, Mistletoe, Reindeer Dash and Krampus's Chain ride on each hit */
+{const base=hit;hit=function(a,t,s,m){if(!B||!a||!t)return base.apply(this,arguments);const m0=m,foe=t.side!==a.side;
+  const lc=twGv(a,'candle');if(lc&&foe){const miss=Math.min(9,Math.floor((1-a.hp/a.maxHp)*10+1e-9));if(miss>0)m*=1+lc*miss/100}
   const sb=twGv(t,'snowbound');if(sb&&s&&/^all/i.test(s.target||''))m*=1-sb/100;
+  const c0=B._crit||0,up=!t.dead;
   const d=base.call(this,a,t,s,m);
-  if(d>0&&t.side!==a.side&&!a.dead){
-    const fb=twGv(a,'frostbite');if(fb&&!t.dead&&R()*100<fb){applyEff(a,t,{t:'slow',turns:2});t.atb=Math.max(0,(t.atb||0)-200);floatT(t,'🥶 Frostbite','fx')}
+  if(sb&&!t.dead&&!t._sbLow&&t.hp<t.maxHp*.5){t._sbLow=1;twShield(t,t.maxHp*sb/100,3);floatT(t,'⛄ Snowdrift','heal')}
+  if(d>0&&foe&&!a.dead){
+    const fb=twGv(a,'frostbite');if(fb&&!t.dead&&R()*100<fb)chillAdd(a,t,1);
+    const nc=twGv(a,'nut');if(nc&&!t.dead&&(t._nut||0)<50){t._nut=Math.min(50,(t._nut||0)+nc);twDefM(t);floatT(t,`🥜 DEF −${t._nut}%`,'fx')}
+    const mt=twGv(a,'mistletoe');if(mt&&(B._crit||0)>c0){const L=alive(a.side==='a'?B.allies:B.enemies).sort((x,y)=>x.hp/x.maxHp-y.hp/y.maxHp)[0];if(L)heal(L,Math.round(d*mt/100),a)}
+    const rd=twGv(a,'reindeer');if(rd&&up&&t.dead&&(a._dash||0)<100){a._dash=Math.min(100,(a._dash||0)+rd);twSpdM(a);floatT(a,`🦌 SPD +${a._dash}%`,'heal')}
     /* Krampus's Chain (the user, 2026-12-05): the first lash at the glyph's chance; then each lash has a TWG_CHAIN_MORE chance to lash one
        more enemy, again and again, never the same one twice. Every lash is a real hit ("considered an on hit down the chain"): the same
        skill at half power against that enemy, so it can crit, sets off on-hit glyphs and passives, and carries the skill's own effects
@@ -13585,17 +13633,27 @@ const UQ_POOL=['hpP','atkP','defP','spd','cr','cd','res','acc'];
 const UQ_CH=[100,100,95,90,85,80,75,70,65,60,55,50,45,40,36,32,28,25,22,19,16,14,12,10,8,7,6,5,4,3];
 const UQ_MAX=30,UQ_DROP=.05;
 const uqCost=g=>2500*(g.lv+1);
+/* Each ability works in battles AND in the Christmas Hoard (2026-12-05 rework, the user's numbers), and grows at +30.
+   b: battles · h: the Hoard · x: what +30 adds. Battle hooks below; Hoard hooks in 99o_unique_hoard.js. */
 const UQ_ABIL={
- bane:{type:'off',n:"Giant's Bane",i:'🪓',d:"Each hit has a 10% chance to also take 2% of a boss's max HP, ignoring DEF."},
- slash:{type:'off',n:"Troll's Slash",i:'🗡️',d:'Single-target skills have a 20% chance to also rake every other enemy for 40% of the damage.'},
- devour:{type:'off',n:'Devour',i:'🦷',d:'15% chance on hit to bite again for 30% of the damage, healing this echo for the bite.'},
- quake:{type:'off',n:'Earthquake',i:'🌋',d:'12% chance on hit to shake the ground: every enemy takes 25% of the hit and loses 15% attack bar.'},
- haul:{type:'off',n:'Double Haul',i:'✨',d:'12% chance a damaging skill strikes a second time.'},
- hide:{type:'def',n:"Troll's Hide",i:'🗿',d:'Immune to Stun and Seal.'},
- ward:{type:'def',n:'Trap Ward',i:'🛡️',d:'Once a battle, a blow that would fell this echo leaves it at 1 HP with a Shield of 20% of its max HP.'},
- lantern:{type:'def',n:'Lantern',i:'🏮',d:"On its first turn it Marks the enemy with the highest ATK (takes 25% more damage) for 2 turns, and its hits can't be dodged."},
- gifts:{type:'def',n:'Gifts of the Hoard',i:'🎁',d:'Whenever an enemy falls, every ally heals 6% of their max HP.'},
- snow:{type:'def',n:'Snowfall',i:'❄️',d:'At the start of each of its turns, a 25% chance to Slow every enemy for 1 turn.'}};
+ bane:{type:'off',n:"Giant's Bane",i:'🪓',b:"Each hit has a 50% chance to also take 2% of a boss's max HP, whatever its DEF",h:"each hit has a 10% chance to take 2% of a boss's max HP (the troll included)",x:'3% of max HP; 15% in the Hoard'},
+ chain:{type:'off',n:"Krampus's Lash",i:'⛓️',b:"Every hit lashes a second enemy for 40% of it: a real hit, so it carries the skill's effects and your on-hit effects",h:'every hit lashes the nearest other monster for 40%',x:'lashes a third enemy too'},
+ slash:{type:'off',n:"Troll's Slash",i:'🗡️',b:'Every 3rd attack also rakes every enemy for 35% of its biggest hit: pure damage, no effects',h:'every 3rd skill sweeps a claw across the whole screen for 35%',x:'every 2nd attack'},
+ quake:{type:'off',n:'Earthquake',i:'🌋',b:'At the start of each of its turns, a 15% chance to stun every enemy for 1 turn (it can be resisted)',h:'every 8 seconds the ground shakes: monsters nearby are stunned for 1 second and take a hit',x:'25% chance; every 6 seconds in the Hoard'},
+ devour:{type:'off',n:'Devour',i:'🦷',b:'Heals for 8% of the damage it deals, and finishes off any enemy but a boss below 8% HP',h:'finishes off monsters below 10% HP and heals 1% of max HP for each',x:'12% healing and below 12% HP'},
+ haul:{type:'off',n:'Double Haul',i:'✨',b:'A damaging skill has a 30% chance to strike a second time',h:'30% chance a skill fires twice, and elites drop glyphs and modifiers 50% more often',x:'40% chance'},
+ star:{type:'off',n:'Star Topper',i:'⭐',b:'+15% damage for each buff on this echo',h:'+15% damage for each Hoard modifier found this run',x:'+20% per buff'},
+ hide:{type:'def',n:"Troll's Hide",i:'🗿',b:'Immune to Stun and Seal',h:"immune to the troll's Earthquake stun, and his Devour takes 30% less",x:'also immune to Slow and Chill; Devour takes 50% less'},
+ ward:{type:'def',n:'Trap Ward',i:'🛡️',b:'A blow that would fell this echo leaves it at 1 HP with a Shield of 20% of its max HP; ready again 10 of its turns later',h:'once per level it survives a fall the same way, and the run starts with a Trap Ward for the hoard',x:'a 30% Shield, ready again after 7 turns'},
+ lantern:{type:'def',n:'Lantern of the Deep',i:'🏮',b:"On its first turn it Marks the enemy with the highest ATK (takes 25% more damage) for 2 turns, and its hits can't be dodged",h:'50% more elites on every level, so more glyphs and modifiers',x:'Marks again every 3 turns; twice the elites'},
+ gifts:{type:'def',n:'Gifts of the Hoard',i:'🎁',b:'Whenever an enemy falls, every ally heals 20% of their max HP',h:"kills heal both echoes 1%; the troll's hoard holds a 16th present, and a fall gives 3 grabs instead of 2",x:'25% healing; 2% per kill'},
+ sleigh:{type:'def',n:'Sleigh Bells',i:'🛷',b:'Whenever an ally takes a turn, this echo gains 10% attack bar',h:'skills come round 15% faster',x:'15% attack bar; 25% faster'},
+ evergreen:{type:'def',n:'Evergreen Heart',i:'🌲',b:'Heals 10% of max HP at the start of each of its turns; healing past full becomes a Shield, with no cap',h:'heals 1.5% of max HP a second; past full it becomes a Shield (up to half its max HP)',x:'15% a turn; 2.5% a second'},
+ freeze:{type:'def',n:'Deep Freeze',i:'❄️',b:'Every hit adds a stack of Chill (−5% SPD, attack bar −10%); at 5 stacks the target shatters for 15% of its max HP and is stunned',h:'every hit Chills; 5 stacks shatter a monster for 15% of its max HP and freeze it (2% on a boss)',x:'shatters at 4 stacks'}};
+for(const k in UQ_ABIL){const A=UQ_ABIL[k];A.d=`${A.b}. In the Hoard: ${A.h}. At +30: ${A.x}.`}
+/* Snowfall pieces from before the rework became Deep Freeze (both defense) */
+Object.defineProperty(UQ_ABIL,'snow',{value:UQ_ABIL.freeze,enumerable:false});
+const uqKey=k=>k==='snow'?'freeze':k;
 const UQ_TYPE={off:{n:'Offense',i:'⚔'},def:{n:'Defense',i:'🛡'}};
 /* the border's light (the user's reference, 2026-12-05: the selected dragon icon in their video): two white starburst flares
    with long thin rays travel round the border half a lap apart, each trailing a short pink-and-cyan prism streak, while
@@ -13692,34 +13750,63 @@ const uqOn=m=>m&&m.gl?m.gl.map(id=>id&&gById(id)).filter(g=>g&&g.uq):[];
 /* automatic equipping (optimizers, loadouts): if an echo ever ends up with two, the higher-level one stays */
 {const base=persist;persist=function(){try{if(S&&S.glyphs)for(const g of S.glyphs)if(g.uq&&g.slot===5){const w=g.eq&&getMon(g.eq);if(w&&w.gl[4]===g.id){w.gl[4]=0;g.eq=0}g.slot=4}}catch(e){}try{if(S&&S.mons)for(const m of S.mons){const u=uqOn(m);if(u.length>1){u.sort((a,b)=>b.lv-a.lv).slice(1).forEach(g=>{m.gl[g.slot-1]=0;g.eq=0})}}}catch(e){}return base.apply(this,arguments)}}
 
-/* ---- the abilities in battle ---- */
-{const base=collectEnch;collectEnch=function(m){const e=base.apply(this,arguments);const u=uqOn(m)[0];if(u)e.uq=u.uq.ab;return e}}
+/* ---- the abilities in battle (2026-12-05 rework) ---- */
+{const base=collectEnch;collectEnch=function(m){const e=base.apply(this,arguments);const u=uqOn(m)[0];if(u){e.uq=uqKey(u.uq.ab);e.uq30=u.lv>=UQ_MAX?1:0}return e}}
 const uqAb=u=>u&&u.ench&&u.ench.uq;
-function uqRaw(a,n,d,label){if(!n||n.dead||d<1)return;d=Math.round(d);n.hp-=d;floatT(n,label+' '+dmgN(d),'crit');anim(n,'hit');bstat(a,'dmg',d);if(B.trial&&n.side==='e')trialDmg(n,d);if(n.hp<=0)kill(n)}
+const uq30=u=>!!(u&&u.ench&&u.ench.uq30);
+const uqRaw=(a,n,d,label)=>twRaw(a,n,d,label);
+/* Deep Freeze feeds the shared Chill (97_tower_glyphs.js); a +30 Troll's Hide keeps Chill off, any Troll's Hide keeps its stun off */
+CHILL.need=a=>uqAb(a)==='freeze'&&uq30(a)?4:5;
+CHILL.immune=t=>uqAb(t)==='hide'&&uq30(t);
+CHILL.noStun=t=>uqAb(t)==='hide';
+TWG_OVH.push(u=>uqAb(u)==='evergreen');
 {const base=hit;hit=function(a,t,s,m){if(!B||!a||!t||B._uqx)return base.apply(this,arguments);
-  const lant=uqAb(a)==='lantern'&&t.ench&&t.ench.phantom,ph=lant?t.ench.phantom:0;if(lant)t.ench.phantom=0;
-  let d;try{d=base.apply(this,arguments)}finally{if(lant)t.ench.phantom=ph}
-  const ab=uqAb(a);if(!ab||!(d>0)||t.side===a.side||a.dead)return d;B._uqx=1;
+  const ab0=uqAb(a);
+  if(ab0==='star'&&t.side!==a.side){const nb=Object.keys(a.buffs||{}).length;if(nb)m*=1+nb*(uq30(a)?.2:.15)}
+  const lant=ab0==='lantern'&&t.ench&&t.ench.phantom,ph=lant?t.ench.phantom:0;if(lant)t.ench.phantom=0;
+  const up=!t.dead;let d;try{d=base.call(this,a,t,s,m)}finally{if(lant)t.ench.phantom=ph}
+  const ab=uqAb(a);if(!ab||!(d>0)||t.side===a.side||a.dead)return d;
+  if(B._uqSl&&B._uqSl.u===a)B._uqSl.max=Math.max(B._uqSl.max,d);
+  B._uqx=1;
   try{const foes=alive(t.side==='a'?B.allies:B.enemies);
-    if(ab==='bane'&&t.boss&&!t.dead&&R()<.10)uqRaw(a,t,t.maxHp*.02,'🪓');
-    else if(ab==='slash'&&s&&s.target==='enemy'&&R()<.20){const o=foes.filter(n=>n!==t);if(o.length){floatT(a,"🗡️ Troll's Slash",'fx');o.forEach(n=>uqRaw(a,n,d*.4,'🗡️'))}}
-    else if(ab==='devour'&&!t.dead&&R()<.15){const b=d*.3;uqRaw(a,t,b,'🦷');heal(a,Math.round(b),a)}
-    else if(ab==='quake'&&R()<.12){floatT(a,'🌋 Earthquake','fx');foes.forEach(n=>{uqRaw(a,n,d*.25,'🌋');if(!n.dead)n.atb=Math.max(0,(n.atb||0)-150)})}}
-  finally{B._uqx=0}return d}}
-{const base=doSkill;doSkill=function(u,i,target){const r=base.apply(this,arguments);
-  if(B&&!B.over&&uqAb(u)==='haul'&&!B._uqh&&!B._reshot&&!u.dead){const s=u.skills[i];if(s&&s.mult>0&&s.target!=='ally'&&s.target!=='allAllies'&&s.target!=='self'&&R()<.12){
+    if(ab==='bane'&&t.boss&&!t.dead&&R()<.5)uqRaw(a,t,t.maxHp*(uq30(a)?.03:.02),'🪓');
+    else if(ab==='devour'){heal(a,Math.round(d*(uq30(a)?.12:.08)),a);const cut=uq30(a)?.12:.08;
+      if(!t.dead&&!t.boss&&!t.titan&&!B.duel&&t.hp<t.maxHp*cut){floatT(t,'🦷 Devoured','crit');t.hp=0;kill(t);if(t.dead)bstat(a,'kills',1)}}
+    else if(ab==='freeze'&&!t.dead)chillAdd(a,t,1)}
+  finally{B._uqx=0}
+  /* Krampus's Lash: a real hit (so it runs through hit() again, with the skill's effects), never lashing from a lash */
+  if(ab==='chain'&&!B._uqc&&!B.countering){const o=foes0(a,t);if(o.length){B._uqc=1;try{for(const n of o.slice(0,uq30(a)?2:1)){if(n.dead)continue;floatT(n,'⛓️ Lash','fx');
+      const x=hit(a,n,s,m*.4);if(x>0&&!n.dead&&s&&s.eff)s.eff.forEach(e=>applyEff(a,n,e,s))}}finally{B._uqc=0}}}
+  return d}}
+const foes0=(a,t)=>{const L=alive(t.side==='a'?B.allies:B.enemies).filter(n=>n!==t);for(let i=L.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[L[i],L[j]]=[L[j],L[i]]}return L};
+const uqDmgSkill=s=>s&&s.mult>0&&s.target!=='ally'&&s.target!=='allAllies'&&s.target!=='self';
+{const base=doSkill;doSkill=function(u,i,target){const ab=uqAb(u),s=u&&u.skills&&u.skills[i],dmg=B&&!B.over&&uqDmgSkill(s);
+  /* Troll's Slash: count this echo's attacks; every 3rd (2nd at +30) rakes every enemy for 35% of the biggest hit it dealt */
+  const sl=dmg&&ab==='slash'&&!B._uqh&&!B._reshot?{u,max:0}:null,prev=B&&B._uqSl;if(sl)B._uqSl=sl;
+  let r;try{r=base.apply(this,arguments)}finally{if(sl)B._uqSl=prev}
+  if(sl&&!u.dead&&!B.over){u._uqSlN=(u._uqSlN||0)+1;if(u._uqSlN>=(uq30(u)?2:3)&&sl.max>0){u._uqSlN=0;const fs=alive(foesOf(u));if(fs.length){floatT(u,"🗡️ Troll's Slash",'fx');try{sfx('crit')}catch(e){}fs.forEach(n=>uqRaw(u,n,sl.max*.35,'🗡️'))}}}
+  if(B&&!B.over&&ab==='haul'&&!B._uqh&&!B._reshot&&!u.dead&&dmg&&R()<(uq30(u)?.4:.3)){
     const foes=alive(foesOf(u)).filter(f=>typeof inPlay!=='function'||inPlay(f));if(foes.length){const t2=target&&!target.dead&&target.side!==u.side?target:pickFoe(u,foes);
-      B._uqh=1;floatT(u,'✨ Double Haul','fx');try{base(u,i,t2)}finally{B._uqh=0}}}}return r}}
-{const base=applyEff;applyEff=function(src,t,e,sk){if(t&&e&&(e.t==='stun'||e.t==='seal')&&uqAb(t)==='hide'&&src&&src.side!==t.side){floatT(t,'🗿 Immune','res');return}return base.apply(this,arguments)}}
+      B._uqh=1;floatT(u,'✨ Double Haul','fx');try{base(u,i,t2)}finally{B._uqh=0}}}
+  return r}}
+{const base=applyEff;applyEff=function(src,t,e,sk){if(t&&e&&src&&src.side!==t.side&&uqAb(t)==='hide'&&(e.t==='stun'||e.t==='seal'||(uq30(t)&&e.t==='slow'))){floatT(t,'🗿 Immune','res');return}return base.apply(this,arguments)}}
 {const base=kill;kill=function(u){
-  if(u&&!u.dead&&!u.titan&&!u._uqW&&uqAb(u)==='ward'&&!(B&&B.duel)){u._uqW=1;u.hp=1;u.shield=Math.max(u.shield||0,Math.round(u.maxHp*.2));u.buffs.shield={turns:Math.max(2,(u.buffs.shield&&u.buffs.shield.turns)||0)};
-    floatT(u,'🛡️ Trap Ward','heal');statusFx(u,'shield');return}
+  /* Trap Ward: ready again 10 of its own turns after it saves it (7 at +30) */
+  if(u&&!u.dead&&!u.titan&&uqAb(u)==='ward'&&!(u._uqWcd>0)&&!(B&&B.duel)){u._uqWcd=uq30(u)?7:10;u.hp=1;twShield(u,u.maxHp*(uq30(u)?.3:.2),2);
+    floatT(u,'🛡️ Trap Ward','heal');return}
   const was=u&&!u.dead;const r=base.apply(this,arguments);
-  if(B&&was&&u.dead){const mates=u.side==='e'?B.allies:B.enemies;mates.filter(x=>!x.dead&&uqAb(x)==='gifts').forEach(g=>{floatT(g,'🎁 Gifts of the Hoard','heal');alive(mates).forEach(x=>heal(x,Math.round(x.maxHp*.06),g))})}
+  if(B&&was&&u.dead){const mates=u.side==='e'?B.allies:B.enemies;mates.filter(x=>!x.dead&&uqAb(x)==='gifts').forEach(g=>{floatT(g,'🎁 Gifts of the Hoard','heal');alive(mates).forEach(x=>heal(x,Math.round(x.maxHp*(uq30(g)?.25:.2)),g))})}
   return r}}
 {const base=bulwarkProc;bulwarkProc=function(u){base.apply(this,arguments);if(!B||!u||u.dead)return;const ab=uqAb(u);
-  if(ab==='lantern'&&!u._uqL){u._uqL=1;const f=alive(foesOf(u)).sort((a,b)=>b.atk-a.atk)[0];if(f){f.debuffs.mark={turns:2};floatT(f,'🏮 Marked','fx');statusFx(f,'mark')}}
-  if(ab==='snow'&&R()<.25){const fs=alive(foesOf(u));if(fs.length){floatT(u,'❄️ Snowfall','fx');fs.forEach(f=>applyEff(u,f,{t:'slow',turns:1}))}}}}
+  if(ab==='ward'&&u._uqWcd>0)u._uqWcd--;
+  if(ab==='lantern'){u._uqLn=(u._uqLn||0)+1;if(u._uqLn===1||(uq30(u)&&(u._uqLn-1)%3===0)){const f=alive(foesOf(u)).sort((a,b)=>b.atk-a.atk)[0];if(f){f.debuffs.mark={turns:2};floatT(f,'🏮 Marked','fx');statusFx(f,'mark')}}}
+  if(ab==='quake'&&R()<(uq30(u)?.25:.15)){const fs=alive(foesOf(u));if(fs.length){floatT(u,'🌋 Earthquake','fx');try{sfx('explode')}catch(e){}fs.forEach(f=>applyEff(u,f,{t:'stun',turns:1}))}}
+  if(ab==='evergreen')heal(u,Math.round(u.maxHp*(uq30(u)?.15:.1)),u)}}
+/* Sleigh Bells: every other ally's turn rings it forward */
+{const base=endTurn;endTurn=function(u){const r=base.apply(this,arguments);if(B&&u&&!B.over){const L=u.side==='a'?B.allies:B.enemies;
+  for(const x of L)if(x!==u&&!x.dead&&uqAb(x)==='sleigh')x.atb=(x.atb||0)+(uq30(x)?150:100)}return r}}
+/* old saves: Snowfall pieces are Deep Freeze now */
+{const base=persist;persist=function(){try{if(S&&S.glyphs)for(const g of S.glyphs)if(g.uq&&g.uq.ab==='snow')g.uq.ab='freeze'}catch(e){}return base.apply(this,arguments)}}
 
 /* ---- the drop: 5% whenever the Christmas Troll falls (Hoard, Way, Tower) ---- */
 {const base=twBossDown;twBossDown=function(W,m,q){const r=base.apply(this,arguments);
@@ -13792,6 +13879,108 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 /* the Gear tab's rarity filter only knew rarities 0–4: Unique pieces always show (bulk sell already stops at Legendary) */
 {const base=GFS;GFS=function(){const f=base.apply(this,arguments);if(f&&Array.isArray(f.rar)&&!f.rar.includes(5))f.rar.push(5);return f}}
+/* ---- 99o_unique_hoard.js ---- */
+/* ============ Unique abilities in the Christmas Hoard (2026-12-05, the user: "benefits both the Christmas Hoard gameplay as
+   well as the rest of the game") ============
+   The battle halves are in 99n_unique_gear.js; these are the arena halves (UQ_ABIL[k].h), for the two echoes of a Hoard run.
+   Who has what: uqArenaOf(uid) reads the echo's Unique piece. A packet (twPacket) carries its caster's ability (P.uq) and uid
+   (P.cuid), so a shot that lands after the cast still belongs to the echo that fired it (the companion casts by borrowing
+   the hero's slot, 95_tower_core.js twCompCast).
+   Healing is queued (W._uqHQ) and paid out at the top level of each step, never while the companion is borrowing the slot.
+   Shields (Evergreen Heart, Trap Ward) are W._ush for the hero and C._ush for the companion, soaked up in twHurt/twHurtC/twHurtPct. */
+const uqArenaOf=uid=>{const m=uid&&typeof getMon==='function'&&getMon(uid);const g=m&&uqOn(m)[0];return g?{ab:uqKey(g.uq.ab),up:g.lv>=UQ_MAX,uid}:null};
+const uqW=W=>{if(!isHoard(W))return null;const c=W._uqC||(W._uqC={}),id=W.R.uid;if(!(id in c))c[id]=uqArenaOf(id);return c[id]};
+const uqHeroId=W=>W._heroUid||W.R.uid;
+/* the run's two echoes with this ability (hero first) */
+const uqTeam=(W,ab)=>{if(!isHoard(W))return [];const c=W._uqC||(W._uqC={});return [uqHeroId(W),W.R.comp&&W.R.comp.uid].filter(Boolean).map(id=>(id in c)?c[id]:(c[id]=uqArenaOf(id))).filter(u=>u&&u.ab===ab)};
+const uqRunHas=(R,ab)=>[R.uid,R.comp&&R.comp.uid].map(uqArenaOf).find(u=>u&&u.ab===ab)||null;
+const uqBaseDmg=st=>{const sc=st.main;return (sc==='hp'?st.hp*.07:(sc==='def'||sc==='atkdef')?st.def:sc==='atkhp'?st.atk*st.hp/20000:st.atk)*(st.dmg||1)};
+const uqHeal=(W,uid,p)=>{(W._uqHQ||(W._uqHQ=[])).push([uid,p])};
+const uqArFx=(W,x,y,col,txt)=>{if(!W.sim){W.fx.push({k:'ring',x,y,age:0,dur:.5,col,r0:12,r1:60});if(txt)W.nums.push({x,y:y-40,txt,age:0,col,big:1})}};
+
+/* ---- the packet: whose it is; Star Topper ---- */
+{const base=twPacket;twPacket=function(W,i,D){const P=base.apply(this,arguments);if(!P||!isHoard(W))return P;const u=uqW(W);P.cuid=W.R.uid;if(!u)return P;P.uq=u;
+  if(u.ab==='star'){const n=Object.values(W.R.hmods||{}).reduce((a,v)=>a+(v||0),0);if(n)P.dmg*=1+n*(u.up?.2:.15)}
+  return P}}
+
+/* ---- each hit: Giant's Bane, Krampus's Lash, Devour, Deep Freeze ---- */
+{const base=twHit;twHit=function(W,m,P,mul=1,hs){const u=P&&P.uq;if(!u||!m||!W.mobs.includes(m))return base.apply(this,arguments);
+  const hp0=m.maxHp;base.apply(this,arguments);const live=()=>W.mobs.includes(m);
+  if(u.ab==='bane'&&m.boss&&live()&&Math.random()<(u.up?.15:.10)){const d=hp0*.02;uqArFx(W,m.x,m.y,'#ffb347','🪓 '+twN(d));twDamage(W,m,d,false,P.greed)}
+  else if(u.ab==='devour'&&live()&&!m.boss&&m.hp<m.maxHp*(u.up?.12:.10)){uqArFx(W,m.x,m.y,'#ff7a7a','🦷');twDamage(W,m,m.hp+1,false,P.greed);uqHeal(W,P.cuid,.01)}
+  else if(u.ab==='freeze'&&live()){m._ch=(m._chT>W.t?m._ch||0:0)+1;m._chT=W.t+2;m.chill=Math.max(m.chill||0,2);
+    if(m._ch>=(u.up?4:5)){m._ch=0;const d=m.maxHp*(m.boss?.02:.15);uqArFx(W,m.x,m.y,'#bfe9ff','❄️ '+twN(d));twDamage(W,m,d,false,P.greed);if(live())m.frz=Math.max(m.frz||0,1)}}
+  if(u.ab==='chain'&&!P.uqLash){const done=new Set(hs||[]);done.add(m);
+    for(let k=0;k<(u.up?2:1);k++){const n=twNearest(W,m.x,m.y,done,170);if(!n)break;done.add(n.m);
+      if(!W.sim)W.fx.push({k:'line',x:m.x,y:m.y,x2:n.m.x,y2:n.m.y,age:0,dur:.25,col:'#d8c08a'});twHit(W,n.m,{...P,aoe:0,chain:0,uqLash:1},mul*.4)}}}}
+
+/* ---- each cast: Double Haul fires again; Troll's Slash sweeps every 3rd (2nd) ---- */
+{const base=twCast;twCast=function(W,i,D){const ok=base.apply(this,arguments);if(!ok||!isHoard(W)||W._uqCast)return ok;const u=uqW(W);if(!u)return ok;
+  if(u.ab==='haul'&&Math.random()<(u.up?.4:.3)){W._uqCast=1;try{base.apply(this,arguments)}finally{W._uqCast=0}}
+  if(u.ab==='slash'){const c=W._uqSN||(W._uqSN={});c[u.uid]=(c[u.uid]||0)+1;
+    if(c[u.uid]>=(u.up?2:3)){c[u.uid]=0;const d=twPacket(W,i,D).dmg*.35,y=W.ey-30;
+      if(!W.sim){W.fx.push({k:'line',x:W.ex-460,y,x2:W.ex+460,y2:y,age:0,dur:.35,col:'#fff1c9',w:10});W.fx.push({k:'line',x:W.ex-460,y:y+22,x2:W.ex+460,y2:y+22,age:0,dur:.35,col:'#ffd27a',w:6})}
+      W.mobs.slice().forEach(m=>{if(Math.hypot(m.x-W.ex,m.y-W.ey)<=520)twDamage(W,m,d*twRand(.9,1.1),false,false)})}}
+  return ok}}
+
+/* ---- stats: Sleigh Bells (faster skills), Evergreen Heart (regeneration) ---- */
+{const base=twStats;twStats=function(R,fm){const o=base.apply(this,arguments);if(!R||R.mode!=='hoard'||!R.uid)return o;const u=uqArenaOf(R.uid);if(!u)return o;
+  if(u.ab==='sleigh')return {...o,spd:Math.min(400,o.spd*(u.up?1.25:1.15))};
+  if(u.ab==='evergreen')return {...o,regen:o.regen+(u.up?.025:.015)};
+  return o}}
+
+/* ---- Lantern of the Deep: more elites on every level ---- */
+{const base=twSetFloor;twSetFloor=function(W){base.apply(this,arguments);if(!isHoard(W))return;const L=uqRunHas(W.R,'lantern');if(L)W.fm={...W.fm,mrar:(W.fm.mrar||1)*(L.up?2:1.5)}}}
+
+/* ---- kills: Gifts of the Hoard heals; Double Haul's elites drop more ---- */
+{const base=twKill;twKill=function(W,m,greed){const was=isHoard(W)&&m&&W.mobs.includes(m),elite=was&&!m.boss&&(m.rar||0)>=2,rr=m&&m.rar;base.apply(this,arguments);
+  if(!was||W.mobs.includes(m))return;
+  for(const g of uqTeam(W,'gifts')){const p=g.up?.02:.01;uqHeal(W,uqHeroId(W),p);if(W.R.comp)uqHeal(W,W.R.comp.uid,p)}
+  if(elite&&uqTeam(W,'haul').length){if(Math.random()<HOARD.glyphCh[rr]*.5)hoardDrop(W,m,'glyph',twGlyphKey());if(Math.random()<HOARD.modCh[rr]*.5)hoardMod(W,'Double Haul',m)}}}
+
+/* ---- each step: queued healing, Evergreen Heart's Shield, Earthquake ---- */
+{const base=twStep;twStep=function(W,dt){if(!isHoard(W)||W.pause||W.over)return base.apply(this,arguments);W._heroUid=W.R.uid;
+  base.apply(this,arguments);if(W.over)return;const R=W.R,C=W.comp,me=uqHeroId(W);
+  if(W._uqHQ&&W._uqHQ.length){for(const [id,p] of W._uqHQ){if(id===me)W.hp=Math.min(W.st.hp,W.hp+W.st.hp*p);else if(C&&!C.dead&&R.comp&&id===R.comp.uid)C.hp=Math.min(C.st.hp,C.hp+C.st.hp*p)}W._uqHQ.length=0}
+  if(R.phase==='walk')return;
+  const who=[[me,null],[R.comp&&R.comp.uid,C]];
+  for(const [id,c] of who){if(!id||(c&&c.dead))continue;const cc=W._uqC||(W._uqC={}),u=(id in cc)?cc[id]:(cc[id]=uqArenaOf(id));if(!u)continue;const st=c?c.st:W.st;
+    if(u.ab==='evergreen'){const full=c?c.hp>=st.hp-1e-6:W.hp>=st.hp-1e-6;if(full){const k=c||W;k._ush=Math.min(st.hp*.5,(k._ush||0)+st.hp*(u.up?.025:.015)*dt)}}
+    if(u.ab==='quake'){const Q=W._uqQ||(W._uqQ={});if(Q[id]==null)Q[id]=W.t+(u.up?6:8);
+      if(W.t>=Q[id]&&!(c?c.stunT>0:W.stunT>0)){Q[id]=W.t+(u.up?6:8);const x=c?c.x:W.ex,y=c?c.y:W.ey,d=uqBaseDmg(st);let n=0;
+        W.mobs.slice().forEach(m=>{if(Math.hypot(m.x-x,m.y-y)<=200+m.r){n++;m.stun=Math.max(m.stun||0,1);twDamage(W,m,d*twRand(.9,1.1),false,false)}});
+        if(!W.sim){W.fx.push({k:'ring',x,y,age:0,dur:.6,col:'#c9b08a',r0:20,r1:200});if(n)twNote(W,'🌋 Earthquake','#e0c48a');W.quakeT=Math.max(W.quakeT||0,.25)}}}}}}
+
+/* ---- Shields soak up hits first; Trap Ward catches a fall once per level ---- */
+const uqSoak=(k,hp0)=>{if(k.hp>hp0){k._ush=k.hp-hp0;k.hp=hp0}else k._ush=0};
+function uqCompWard(W,C){const R=W.R,u=R.comp&&uqArenaOf(R.comp.uid);if(!u||u.ab!=='ward')return;const F=R._wardF||(R._wardF={});if(F[R.comp.uid]===R.floor)return;
+  F[R.comp.uid]=R.floor;C.dead=false;C.hp=1;C._ush=C.st.hp*(u.up?.3:.2);uqArFx(W,C.x,C.y,'#9fd8ff','🛡️ Trap Ward');if(!W.sim)twNote(W,`🛡️ Trap Ward: ${twName({fk:C.fk,el:C.el})} holds on`,'#9fd8ff')}
+{const base=twEnd;twEnd=function(W,why){if(why==='dead'&&isHoard(W)&&!W.over){const R=W.R,id=uqHeroId(W),u=uqArenaOf(id);
+    if(u&&u.ab==='ward'){const F=R._wardF||(R._wardF={});if(F[id]!==R.floor){F[id]=R.floor;W.hp=1;W._ush=W.st.hp*(u.up?.3:.2);W._wardJust=1;uqArFx(W,W.ex,W.ey,'#9fd8ff','🛡️ Trap Ward');if(!W.sim)twNote(W,`🛡️ Trap Ward: ${twName(R)} holds on`,'#9fd8ff');return}}}
+  return base.apply(this,arguments)}}
+{const base=twHurt;twHurt=function(W,a,src){if(!isHoard(W)||!(W._ush>0))return base.apply(this,arguments);const hp0=W.hp;W.hp+=W._ush;W._wardJust=0;base.apply(this,arguments);if(W._wardJust){W._wardJust=0;return}uqSoak(W,hp0)}}
+{const base=twHurtC;twHurtC=function(W,a,src){const C=W.comp;if(!isHoard(W)||!C||C.dead)return base.apply(this,arguments);const sh=C._ush||0,hp0=C.hp;C.hp+=sh;base.apply(this,arguments);
+  if(C.dead){C._ush=0;uqCompWard(W,C)}else if(sh)uqSoak(C,hp0)}}
+{const base=twHurtPct;twHurtPct=function(W,C,p,big){if(!isHoard(W))return base.apply(this,arguments);
+  /* Troll's Hide: his Devour (the "big" bite) takes less */
+  const id=C?(W.R.comp&&W.R.comp.uid):uqHeroId(W),u=id&&uqArenaOf(id);if(big&&u&&u.ab==='hide')p*=u.up?.5:.7;
+  if(C){if(C.dead)return base.call(this,W,C,p,big);const sh=C._ush||0,hp0=C.hp;C.hp+=sh;base.call(this,W,C,p,big);if(C.dead){C._ush=0;uqCompWard(W,C)}else if(sh)uqSoak(C,hp0);return}
+  const sh=W._ush||0,hp0=W.hp;W.hp+=sh;W._wardJust=0;base.call(this,W,C,p,big);if(W._wardJust){W._wardJust=0;return}if(sh)uqSoak(W,hp0)}}
+/* Troll's Hide: no stun from his Earthquake */
+{const base=hoardTrollMoves;hoardTrollMoves=function(W,dt){const s0=W.stunT||0,c0=W.comp?W.comp.stunT||0:0;base.apply(this,arguments);
+  const R=W.R,h=uqArenaOf(uqHeroId(W)),c=R.comp&&uqArenaOf(R.comp.uid);
+  if(h&&h.ab==='hide'&&W.stunT>s0){W.stunT=s0;if(!W.sim)W.nums.push({x:W.ex,y:W.ey-50,txt:'🗿 IMMUNE',age:0,col:'#9fd8ff',big:1})}
+  if(c&&c.ab==='hide'&&W.comp&&W.comp.stunT>c0){W.comp.stunT=c0;if(!W.sim)W.nums.push({x:W.comp.x,y:W.comp.y-50,txt:'🗿 IMMUNE',age:0,col:'#9fd8ff',big:1})}}}
+
+/* ---- the run and the hoard: Trap Ward brings a ward; Gifts of the Hoard adds a 16th present, or a 3rd grab after a fall ---- */
+{const base=hoardNewRun;hoardNewRun=function(mA,mB){const R=base.apply(this,arguments);if(uqRunHas(R,'ward'))R.hmods.ward=(R.hmods.ward||0)+1;return R}}
+{const base=hoardMake;hoardMake=function(R,single){const H=base.apply(this,arguments);if(!R||!uqRunHas(R,'gifts')||H.single)return H;
+  if(H.fell)H.grabs=3;else{const p=Math.random()<.5?{t:'tinsel',v:rint(13,19)}:{t:'notes',v:rint(10,15)};p.c=Math.floor(Math.random()*GIFT_LOOKS.length);p.open=0;H.p.splice(Math.floor(Math.random()*(H.p.length+1)),0,p);H.gifts=1}
+  return H}}
+{const base=hoardScreen;hoardScreen=function(){base.apply(this,arguments);const H=CH().hoard,d=document.getElementById('hoardx');if(!H||!d||d.hidden)return;
+  const p=d.querySelector('.hxhead p');if(!p)return;
+  if(H.p.length===16)p.innerHTML=p.innerHTML.replace('Fifteen stolen presents','Sixteen stolen presents (🎁 Gifts of the Hoard brought one more)');
+  if(H.fell&&!H.closed&&H.grabs+(H.p.filter(x=>x.open).length)===3)p.innerHTML=p.innerHTML.replace('<b>up to two</b>','<b>up to three</b> (🎁 Gifts of the Hoard)')}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -13816,7 +14005,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='209081c3c1',OFF_N=177;
+const OFF_VER='5fa0b6d5ad',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
