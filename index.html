@@ -12986,12 +12986,13 @@ function hoardNewRun(mA,mB){const R=twNewRun({uid:mA.uid,fam:mA.fam,el:mA.el});
 /* monsters come from ahead and the sides (the view looks down the path), and scale to the team as it entered */
 /* the troll is measured against the Abyss (the user, 2026-12-05: "the troll should be able to beat teams that are not able to
    make it past lvl 30 of the abyss"): floor 30's enemy team Power (abyTarget(30)×1.25) split over a full Abyss team is the
-   yardstick per echo. k = 1.7 × (yardstick / the pair's average Power)^3.5, from 0.3 to 8. Tuned by simulating whole runs (2026-12-05): at 90% of the
+   yardstick per echo. k = 2.2 × (yardstick / the pair's average Power)^3.5, from 0.3 to 8 (raised from 1.7 on 2026-12-05, the user: "about 50/50" for a 100k pair;
+   simulated: 70k pairs reach him 18/20 and never win, 100k win 10/20, 120k 14/20, 150k 16/20). Tuned by simulating whole runs (2026-12-05): at 90% of the
    yardstick the troll won 10 of 12, at 100% the team won 10 of 12 (with Giant's Bane), at 110% the team won 12 of 12; without Bane
    no team can dent his 100T HP.
    k scales his attacks, Earthquake, Slash and Devour (each capped so no one move is an outright kill). Fixed when he appears. */
 function hoardTrollK(R){let p=0,n=0;for(const u of [R.uid,R.comp&&R.comp.uid]){const m=u&&getMon(u);if(m){try{p+=power(m);n++}catch(e){}}}
-  const per=abyTarget(30)*1.25/ABY_TEAM,avg=n?p/n:per;return Math.max(.3,Math.min(8,1.7*Math.pow(per/Math.max(1,avg),3.5)))}
+  const per=abyTarget(30)*1.25/ABY_TEAM,avg=n?p/n:per;return Math.max(.3,Math.min(8,2.2*Math.pow(per/Math.max(1,avg),3.5)))}
 const hoardTK=W=>W.R.trollK||1;
 /* fixed hits (the user, 2026-12-05: "make them fixed"): normal monsters and the mini boss no longer match the team's HP and
    DEF. Their ATK is set against a reference echo at the Abyss floor-30 yardstick (about 100k Power; at Lv 60 6★ an echo's
@@ -14032,7 +14033,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='a32b1c9ced',OFF_N=177;
+const OFF_VER='d621c9b16a',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
