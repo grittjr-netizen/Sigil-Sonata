@@ -13132,12 +13132,13 @@ MUS_AREAS.includes('hoard')||MUS_AREAS.push('hoard');
 /* ---- the troll's hoard: 15 wrapped presents ---- */
 const HCOS={hat:['santa','antlers'],frame:['frame'],aura:['snow']};
 function hoardMake(R,single){const P=[{t:'cos',v:'hat'},{t:'cos',v:'frame'},{t:'cos',v:'aura'},{t:'trap'},{t:'trap'},{t:'trap'},
-    {t:'hammer',v:rint(1,5)},{t:'perfect',v:rint(1,5)},{t:'mult',v:rint(2,5)}];for(let i=0;i<6;i++)P.push({t:'tinsel',v:rint(10,15)});
+    {t:'hammer',v:rint(1,5)},{t:'perfect',v:rint(1,5)},{t:'mult',v:rint(2,5)}];/* the six loot presents are split evenly (the user, 2026-12-05): three Tinsel, 25% more than before (13–19), and three Resonant Notes (10–15) */
+    for(let i=0;i<3;i++)P.push({t:'tinsel',v:rint(13,19)});for(let i=0;i<3;i++)P.push({t:'notes',v:rint(10,15)});
   for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}P.forEach(p=>{p.c=Math.floor(Math.random()*GIFT_LOOKS.length);p.open=0});
   /* falling to the troll (the user, 2026-12-05): five presents from the hoard (any five of the fifteen, already shuffled), and only
      two grabs before he comes back and ends the run */
   const fell=single==='fell';if(fell)single=false;
-  const H={p:single?[P[Math.floor(Math.random()*P.length)]]:fell?P.slice(0,5):P,mods:{...R.hmods},single:!!single,fell:fell?1:0,grabs:fell?2:0,got:{hammer:0,perfect:0,tinsel:0,cos:[]},mult:1,closed:0,msg:'',lit:-1,lits:[],
+  const H={p:single?[P[Math.floor(Math.random()*P.length)]]:fell?P.slice(0,5):P,mods:{...R.hmods},single:!!single,fell:fell?1:0,grabs:fell?2:0,got:{hammer:0,perfect:0,tinsel:0,notes:0,cos:[]},mult:1,closed:0,msg:'',lit:-1,lits:[],
     /* what the troll himself dropped this run (cosmetic, Unique gear): shown on the hoard screen and in the loot (the user, 2026-12-05) */
     fromTroll:{cos:((R.haul&&R.haul.cosN)||[]).slice(),uq:((R.haul&&R.haul.uq)||[]).slice()}};
   return H}
@@ -13150,7 +13151,7 @@ function hoardPresent(p,i,H){const look=['red','green','gold','blue','white'][p.
   if(!p.open&&!missed)return `<button class="hpres ${look}${hoardLit(H,i)?' lit':''}" onclick="hoardPick(${i})" aria-label="A wrapped present">${giftSVG('hg'+i,GIFT_LOOKS[p.c%GIFT_LOOKS.length])}${hoardLit(H,i)?'<b class="hwarn">⚠️</b>':''}</button>`;
   const cosN={hat:'Santa Hat or Antlers',frame:'Christmas Frame',aura:'Snowfall'};
   const show={cos:()=>`🎁<small>${p.name||cosN[p.v]||'Cosmetic'}</small>`,trap:()=>p.blocked?'🛡️<small>Trap blocked</small>':missed?'💥<small>A trap</small>':'💥<small>Trapped!</small>',hammer:()=>`🔨<small>${p.v} Mithril Hammer${p.v>1?'s':''}</small>`,
-    perfect:()=>`💎<small>${p.v} Perfection Stone${p.v>1?'s':''}</small>`,mult:()=>`✖️<small>Loot ×${p.v}</small>`,tinsel:()=>`🎗️<small>${p.v} Tinsel</small>`}[p.t]();
+    perfect:()=>`💎<small>${p.v} Perfection Stone${p.v>1?'s':''}</small>`,mult:()=>`✖️<small>Loot ×${p.v}</small>`,tinsel:()=>`🎗️<small>${p.v} Tinsel</small>`,notes:()=>`♪<small>${p.v} Resonant Notes</small>`}[p.t]();
   return `<div class="hpres open ${p.t}${missed?' missed':''}"${missed?` style="animation-delay:${(i*.06).toFixed(2)}s"`:''}>${show}${missed?'<em>Missed</em>':''}</div>`}
 const hoardTLn=t=>String(t).replace(/\s*\(Christmas cosmetic:[^)]*\)/,'');
 function hoardTrollLoot(H){const T=H.fromTroll;if(!T||!(T.cos.length||T.uq.length))return '';
@@ -13160,7 +13161,7 @@ function hoardScreen(){const H=CH().hoard;let d=document.getElementById('hoardx'
   if(!d){d=document.createElement('div');d.id='hoardx';document.body.appendChild(d)}d.hidden=false;document.body.classList.add('twon');
   const done=H.closed||H.p.every(p=>p.open||(p.t==='trap'&&H.lit>=0&&false))||H.p.filter(p=>!p.open&&p.t!=='trap').length===0;
   const m=Math.max(1,H.mult||1)*Math.pow(2,H.mods.dbl||0),g=H.got;
-  const tally=[g.hammer?`🔨 ${g.hammer}`:'',g.perfect?`💎 ${g.perfect}`:'',g.tinsel?`🎗️ ${g.tinsel}`:''].filter(Boolean).join(' · ');
+  const tally=[g.hammer?`🔨 ${g.hammer}`:'',g.perfect?`💎 ${g.perfect}`:'',g.tinsel?`🎗️ ${g.tinsel}`:'',g.notes?`♪ ${g.notes}`:''].filter(Boolean).join(' · ');
   const mods=Object.keys(HMODS).filter(k=>H.mods[k]).map(k=>`<span class="hmod" title="${HMODS[k].d}">${HMODS[k].i} ${HMODS[k].n} ×${H.mods[k]}</span>`).join('');
   d.innerHTML=`<div class="hxin"><div class="hxhead"><h3>${H.single?'One present fell from his sack':H.fell?(H.trollBack?'The troll is back':'While the troll gloats…'):'The Troll’s Hoard'}</h3>
      <p>${H.single?'You fell to the troll, but one of his presents tumbled into the snow beside you. Open it.':H.fell?(H.closed?'He drags you out of his cave. The run is over: keep what you grabbed.':`You fell to the troll, but while he gloats his hoard lies open behind him. Five of his presents lie in reach. Grab <b>up to two</b> before he comes back. Any of them could be a trap.`):'Fifteen stolen presents. Three are trapped: open one and the hoard slams shut. Take your pick, one at a time, and leave whenever you like.'}</p>
@@ -13175,7 +13176,7 @@ function hoardPick(i){const C=CH(),H=C.hoard;if(!H||H.closed)return;const p=H.p[
     else{H.closed=1;H.msg='💥 It was trapped! The hoard slams shut.';try{sound('explode')}catch(e){}}}
   else if(p.t==='cos'){const k=pick(HCOS[p.v]),L=[];xcosGive(k,L);p.name=XCOS[k].name;H.got.cos.push(XCOS[k].name);H.msg=`🎁 ${L[0]}`;try{sound('lootLeg')}catch(e){}}
   else if(p.t==='mult'){H.mult=p.v;H.msg=`✖️ Everything from the hoard counts ×${p.v} (except the cosmetics).`;try{sound('lootEpic')}catch(e){}}
-  else{H.got[p.t]+=p.v;try{sound('lootEpic')}catch(e){}}
+  else{H.got[p.t]=(H.got[p.t]||0)+p.v;try{sound('lootEpic')}catch(e){}}
   if(H.single)H.closed=1;
   if(H.fell&&!H.closed&&--H.grabs<=0){H.closed=1;H.trollBack=1;H.msg=(H.msg?H.msg+' ':'')+'👹 Then the troll is back, and the run is over.';try{sound('crit')}catch(e){}}
   persist();hoardScreen()}
@@ -13183,10 +13184,10 @@ function hoardLantern(){const H=CH().hoard;if(!H||!H.mods.lantern||H.closed)retu
   if(!traps.length)return;H.mods.lantern--;H.used=1;(H.lits=H.lits||[]).push(pick(traps));const n=H.lits.length+(H.lit>=0&&!H.lits.includes(H.lit)?1:0);
   H.msg=n>1?`🏮 Another lantern: ${n} trapped presents are showing.`:'🏮 The lantern shows you one trapped present.';persist();hoardScreen()}
 function hoardFinish(){const C=CH(),H=C.hoard;if(!H)return;const m=Math.max(1,H.mult||1)*Math.pow(2,H.mods.dbl||0),g=H.got,it=items(),T=TWS();
-  const ham=g.hammer*m,per=g.perfect*m,tin=g.tinsel*m;it.hammer+=ham;it.perfect+=per;T.tinsel=(T.tinsel||0)+tin;
-  const TL=H.fromTroll||{cos:[],uq:[]};C.last={...(C.last||{}),hoard:{ham,per,tin,cos:g.cos,m,single:H.single,fell:H.fell,closed:H.closed,tcos:TL.cos.map(hoardTLn),tuq:TL.uq}};C.hoard=null;persist();
+  const ham=g.hammer*m,per=g.perfect*m,tin=g.tinsel*m,nts=(g.notes||0)*m;it.hammer+=ham;it.perfect+=per;T.tinsel=(T.tinsel||0)+tin;S.notes=(S.notes||0)+nts;
+  const TL=H.fromTroll||{cos:[],uq:[]};C.last={...(C.last||{}),hoard:{ham,per,tin,nts,cos:g.cos,m,single:H.single,fell:H.fell,closed:H.closed,tcos:TL.cos.map(hoardTLn),tuq:TL.uq}};C.hoard=null;persist();
   const d=document.getElementById('hoardx');if(d)d.hidden=true;document.body.classList.remove('twon');
-  RUNRES={win:true,title:'The Troll’s Hoard',lines:[...TL.cos.map(c=>`🎁 ${hoardTLn(c)} (the troll dropped it; wear it from an echo's Cosmetics)`),...TL.uq.map(u=>`🌈 Unique gear: ${u} (in your gear bag)`),ham?`🔨 ${ham} Mithril Hammer${ham>1?'s':''}`:'',per?`💎 ${per} Perfection Stone${per>1?'s':''}`:'',tin?`🎗️ ${tin} Tinsel`:'',...g.cos.map(n=>`🎁 ${n} (wear it from an echo's Cosmetics)`),m>1?`✖️ Everything counted ×${m}`:''].filter(Boolean)};
+  RUNRES={win:true,title:'The Troll’s Hoard',lines:[...TL.cos.map(c=>`🎁 ${hoardTLn(c)} (the troll dropped it; wear it from an echo's Cosmetics)`),...TL.uq.map(u=>`🌈 Unique gear: ${u} (in your gear bag)`),ham?`🔨 ${ham} Mithril Hammer${ham>1?'s':''}`:'',per?`💎 ${per} Perfection Stone${per>1?'s':''}`:'',tin?`🎗️ ${tin} Tinsel`:'',nts?`♪ ${nts} Resonant Notes (raise an echo's Resonance)`:'',...g.cos.map(n=>`🎁 ${n} (wear it from an echo's Cosmetics)`),m>1?`✖️ Everything counted ×${m}`:''].filter(Boolean)};
   if(!RUNRES.lines.length)RUNRES.lines=['Nothing this time. The troll will be back.'];try{MUSIC.sync()}catch(e){}openHoard()}
 
 /* ---- the portal and its window ---- */
@@ -13204,12 +13205,12 @@ function hoardView(){const C=CH(),r=C.run,res=resHTML();
   if(r){return `${head}${res}<p style="text-align:center"><b>${esc(twName(r))}</b>${r.comp?` and <b>${esc(twName({fk:r.comp.fk,el:r.comp.el}))}</b>`:''} ${r.comp?'are':'is'} on <b>level ${r.floor} of ${HOARD.levels}</b> · Lv ${r.lv}</p>
      <div class="row" style="justify-content:flex-end;gap:6px"><button class="btn sm danger" onclick="hoardEnd(this)">End run</button><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" onclick="hoardBegin()">Resume</button></div>`}
   const L=hoardList(),n=ui.hoardN||24,sel=(ui.hoardSel||[]).filter(u=>getMon(u));ui.hoardSel=sel;
-  const last=C.last&&C.last.hoard?`<p>🎁 Last hoard: ${[C.last.hoard.ham?`🔨 ${C.last.hoard.ham}`:'',C.last.hoard.per?`💎 ${C.last.hoard.per}`:'',C.last.hoard.tin?`🎗️ ${C.last.hoard.tin}`:'',...(C.last.hoard.cos||[]),...(C.last.hoard.tcos||[]),...(C.last.hoard.tuq||[]).map(u=>'🌈 '+u)].filter(Boolean).join(' · ')||'nothing'}</p>`:C.last&&C.last.why==='dead'?`<p>The forest closed in on level ${C.last.level}.</p>`:'';
+  const last=C.last&&C.last.hoard?`<p>🎁 Last hoard: ${[C.last.hoard.ham?`🔨 ${C.last.hoard.ham}`:'',C.last.hoard.per?`💎 ${C.last.hoard.per}`:'',C.last.hoard.tin?`🎗️ ${C.last.hoard.tin}`:'',C.last.hoard.nts?`♪ ${C.last.hoard.nts}`:'',...(C.last.hoard.cos||[]),...(C.last.hoard.tcos||[]),...(C.last.hoard.tuq||[]).map(u=>'🌈 '+u)].filter(Boolean).join(' · ')||'nothing'}</p>`:C.last&&C.last.why==='dead'?`<p>The forest closed in on level ${C.last.level}.</p>`:'';
   return `${head}${res}${last}
    <ul class="small duelrules"><li><b>Two echoes</b> walk in with their gear, glyphs and stars from the main game, and grow on top as they fight: level-ups, skill picks from gift boxes, modifiers and charms.</li>
     <li>Five levels of the forest, each cleared by beating its monsters. A mini boss guards the end of level 3. <b>The Christmas Troll</b> waits at the end of level 5: <b>100 trillion HP</b>, an <b>Earthquake</b> that stuns, and <b>Devour</b>, which bites an echo and heals him.</li>
     <li>Elite monsters can drop <b>glyphs</b>. The mini boss and the troll drop <b>Tinsel</b> and a <b>hoard modifier</b> (🛡️ Trap Ward, ✨ Double Haul, 🏮 Lantern); the troll may also drop a Christmas cosmetic.</li>
-    <li>Beat the troll and open his hoard: <b>15 presents</b>, one at a time: the three Christmas cosmetics, Mithril Hammers, Perfection Stones, a loot multiplier, Tinsel, and <b>3 traps</b> that slam it shut. Fall to him and five of his presents lie in reach: grab <b>up to two</b> before he comes back and ends the run.</li></ul>
+    <li>Beat the troll and open his hoard: <b>15 presents</b>, one at a time: the three Christmas cosmetics, Mithril Hammers, Perfection Stones, a loot multiplier, Tinsel and ♪ Resonant Notes, and <b>3 traps</b> that slam it shut. Fall to him and five of his presents lie in reach: grab <b>up to two</b> before he comes back and ends the run.</li></ul>
    <h4 style="margin:12px 0 4px">Who goes into the forest? <span class="muted small">(${sel.length}/2)</span></h4>
    <div class="twpick">${L.slice(0,n).map(m=>`<button class="twpk el-${m.el} ${sel.includes(m.uid)?'sel':''}" onclick="hoardPick2(${m.uid})">${art(m.fam,m.el)}<b>${esc(monName(m))}</b><small>${'★'.repeat(Math.min(6,m.grade||1))} · Lv ${m.level}</small></button>`).join('')}</div>${moreBtn(Math.min(n,L.length),L.length,'hoardN',24)}
    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" ${sel.length?'':'disabled'} onclick="hoardBegin()">Enter the forest</button></div>`}
@@ -14033,7 +14034,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='d621c9b16a',OFF_N=177;
+const OFF_VER='b0ce257e5d',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
