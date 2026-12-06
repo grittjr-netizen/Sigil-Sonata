@@ -4180,7 +4180,8 @@ function vfxCast(u,s,ts){const none={lead:0,gap:0,extra:0};if(!vfxOn()||!ts.leng
       spr({tex:'circle_03',col,x:(x0+x1)/2,y:ys,s0:60,s1:Math.max(260,x1-x0),a0:.9,a1:0,life:520,delay:lead-60})}}
   const extra=Math.max(0,lead+(s.hits-1)*gap+260-720);return {lead,gap,extra}}
 /* the moment a hit connects (runs after B.fxLead via the deferral wrapper) */
-function vfxHit(a,t,s,crit,gl,h){if(!vfxOn())return;const q=uCenter(t);if(!q)return;const col=ELC[a.el]||'#fff',sty=skStyle(a,s);
+function vfxHit(a,t,s,crit,gl,h){if(!vfxOn())return;if(s&&s.rainN&&h>0)return;   /* Kaia's Crescendo: only each target's first hit flashes (2026-12-06, lag) */
+  const q=uCenter(t);if(!q)return;const col=ELC[a.el]||'#fff',sty=skStyle(a,s);
   if(sty==='melee'){const tex=FAM[a.fk]&&['attack'].includes(FAM[a.fk].arch)&&h%2===1?'scratch_01':['slash_01','slash_03','slash_04'][h%3];
     spr({tex,x:q.x,y:q.y,r:rnd(-1.2,1.2)+(h%2?Math.PI:0),s0:120,s1:200,a0:1,a1:0,life:300});spr({tex,col,x:q.x,y:q.y,r:rnd(-1,1),s0:110,s1:170,a0:.85,a1:0,life:340})}
   else{const imp={fire:'fire_01',water:'circle_02',nature:'dirt_01',light:'star_09',shadow:'smoke_04'}[a.el]||'star_09';
@@ -10155,8 +10156,9 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
      ts.forEach(t=>{const q=uCenter(t);if(!q)return;
        /* the one that strikes, straight down, then the rest of the rain around it */
        flyArrow({x:q.x+rnd(-24,24),y:q.y-460},q,{arrive:lead,fly:240,drops:2});
-       for(let k=0;k<6;k++){const at=lead+rnd(-160,200),off={x:q.x+rnd(-70,70),y:q.y+rnd(-20,40)};
-         flyArrow({x:off.x+rnd(-30,30),y:off.y-460},off,{arrive:at,fly:240,size:96,drops:1});
+       /* 2026-12-06 (the user: "very laggy"): 3 extra arrows a target, not 6, and no droplets on them (Crescendo hits 2–5 times now) */
+       for(let k=0;k<(s.rainN?3:6);k++){const at=lead+rnd(-160,200),off={x:q.x+rnd(-70,70),y:q.y+rnd(-20,40)};
+         flyArrow({x:off.x+rnd(-30,30),y:off.y-460},off,{arrive:at,fly:240,size:96,drops:s.rainN?0:1});
          if(vfxOn()){const id=B.id;setTimeout(()=>{if(B&&B.id===id&&vfxOn())splash(off,false,{})},at/spd())}}})}
    else ts.forEach(t=>{const q=uCenter(t);if(!q)return;for(let h=0;h<hits;h++)flyArrow(p,q,{arrive:lead+h*gap,fly:200,arc:rnd(8,20)})});
    return {lead,gap,extra:Math.max(0,lead+(hits-1)*gap+260-720)}}}
@@ -10164,9 +10166,12 @@ function swScene(uid,first){const m=getMon(uid);if(!m)return;const k=m.fam+'|'+m
  /* ---- her hits: her own sounds every time (glancing ones too), and the splash, timed with the impact (B.fxLead) ---- */
  {const base=hit;hit=function(a,t,s){if(!(B&&!B.sim&&t&&bowSk(s)))return base.apply(this,arguments);
    const fx=vfxOn(),L=B.fxLead||0,id=B.id,o=sfx,map={hit:'karrow',glance:'karrow',crit:'karrowCrit'};
-   let crit=false;sfx=function(k){if(k==='crit')crit=true;return o.apply(this,[map[k]||k,...[].slice.call(arguments,1)])};
-   let r;try{r=base.apply(this,arguments)}finally{sfx=o}
-   if(fx&&r>0)setTimeout(()=>{if(B&&B.id===id&&!B.sim)arrowLand(a,t,crit)},Math.max(0,L)/spd());
+   /* a multi-hit rain (Crescendo): only the first hit on each target splashes and sounds (2026-12-06, lag) */
+   const quiet=!!(s.rainN&&(B.fxH||0)>0);
+   let crit=false;sfx=function(k){if(k==='crit')crit=true;if(quiet)return;return o.apply(this,[map[k]||k,...[].slice.call(arguments,1)])};
+   const ix=impactFx;if(quiet)impactFx=function(){};
+   let r;try{r=base.apply(this,arguments)}finally{sfx=o;if(quiet)impactFx=ix}
+   if(fx&&r>0&&!quiet)setTimeout(()=>{if(B&&B.id===id&&!B.sim)arrowLand(a,t,crit)},Math.max(0,L)/spd());
    return r}}
  /* the bow's release, as the cast starts (after a cut-in, when the arrow leaves) */
  {const base=doSkill;doSkill=function(u,i,target){const s=u&&u.skills&&u.skills[i];
@@ -14103,7 +14108,11 @@ Object.assign(EFFN,{chill:'Chill'});try{Object.assign(EFFD,{chill:'−5% SPD and
   if(!B.sim)floatT(u,`🎻 ×${s.hits}`,'fx');
   try{return base.apply(this,arguments)}finally{s.hits=h0;s.eff=e0;B._kRain=prev}}}
 {const base=hit;hit=function(a,t,s,m){const K=B&&B._kRain;const d=base.apply(this,arguments);
-  if(K&&(s===K.s||(s&&s.rainN))&&d>0&&a&&t&&!t.dead&&!a.dead&&t.side!==a.side)K.eff.forEach(e=>applyEff(a,t,e,K.s));
+  if(K&&(s===K.s||(s&&s.rainN))&&d>0&&a&&t&&!t.dead&&!a.dead&&t.side!==a.side){
+    /* after a target's first hit, its effects land quietly: no sound, no status flash, and only a Shatter gets a pop-up (2026-12-06, lag) */
+    if(B.sim||!(B.fxH>0))K.eff.forEach(e=>applyEff(a,t,e,K.s));
+    else{const f0=floatT,s0=sfx,x0=statusFx;floatT=function(u,txt){if(typeof txt==='string'&&(txt.indexOf('Shatter')>=0||txt.startsWith('❄️')))return f0.apply(this,arguments)};sfx=function(){};statusFx=function(){};
+      try{K.eff.forEach(e=>applyEff(a,t,e,K.s))}finally{floatT=f0;sfx=s0;statusFx=x0}}}
   return d}}
 /* the words: short (the user, 2026-12-06: "you do not need to explain everything ... make the description of skill 3 and the
    passive concise") */
@@ -14134,7 +14143,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='e4928ca82d',OFF_N=177;
+const OFF_VER='df6d2f49c5',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
