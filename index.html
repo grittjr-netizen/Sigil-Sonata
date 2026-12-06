@@ -13985,6 +13985,38 @@ function uqCompWard(W,C){const R=W.R,u=R.comp&&uqArenaOf(R.comp.uid);if(!u||u.ab
   const p=d.querySelector('.hxhead p');if(!p)return;
   if(H.p.length===16)p.innerHTML=p.innerHTML.replace('Fifteen stolen presents','Sixteen stolen presents (🎁 Gifts of the Hoard brought one more)');
   if(H.fell&&!H.closed&&H.grabs+(H.p.filter(x=>x.open).length)===3)p.innerHTML=p.innerHTML.replace('<b>up to two</b>','<b>up to three</b> (🎁 Gifts of the Hoard)')}}
+/* ---- 99p_cos_enhance.js ---- */
+/* ============ Level worn cosmetics from the Enhance window (2026-12-05, the user) ============
+   "When leveling up cosmetics, I want to be able to do it from the enhance menu. Currently the only way to do it is by clicking
+   into it and seeing all the available cosmetic items for that slot, then find the one that's equipped."
+   The "⬆ Enhance its gear" / "⬆ Enhance team gear" window (openBulkEnh) gains a Cosmetics section under the gear: every cosmetic
+   its echoes wear, each with its own level-up button. Christmas cosmetics level per copy with 🎗️ Tinsel (xcUp, 99a); Glory Store
+   cosmetics level per type with gold (upVan), so a type two echoes share shows once. Both buttons redraw the window. */
+const CE_KINDS=['hat','wing','frame','aura'];
+function cosEnhRows(uids){const rows=[],seen=new Set();
+  for(const uid of uids){const m=getMon(uid);if(!m)continue;
+    for(const kind of CE_KINDS){const xid=m.xc&&m.xc[kind],c=xid&&xcById(xid),k=m.van&&m.van[kind],V=k&&VAN[k];
+      if(c){rows.push({who:[m],html:`<b>${XCOS[c.k].i} ${esc(XCOS[c.k].name)}</b><span class="small plus">Lv ${c.lv} · ${xcStatTxt(c)}</span>`,btn:xcUpBtn(c)});continue}
+      if(!V||V.stat==='xmas')continue;
+      const old=rows.find(r=>r.k===k);if(old){old.who.push(m);continue}if(seen.has(k))continue;seen.add(k);
+      rows.push({k,who:[m],html:`<b>${esc(V.name)}</b><span class="small plus">Lv ${vanLv(k)} · +${vanPctOf(k)}% base ${STATN[V.stat]}</span>`,btn:vanUpBtn(k)})}}
+  return rows}
+function cosEnhSection(uids){const rows=cosEnhRows(uids);if(!rows.length)return '';const many=uids.length>1;
+  return `<div class="cosenh"><h4>✨ Cosmetics they wear <span class="muted small">🪙${shortN(S.gold)} · 🎗️${fmt(xcTin())}</span></h4>
+   ${rows.map(r=>`<div class="cosrow"><div class="cosl">${r.html}${many?`<span class="muted small">${r.who.map(m=>esc(monName(m))).join(', ')}</span>`:''}</div>${r.btn}</div>`).join('')}
+   <p class="muted small" style="margin:6px 0 0">Christmas cosmetics level with 🎗️ Tinsel, one copy at a time; Glory Store cosmetics level with gold, for every echo wearing that type.</p></div>`}
+{const base=openBulkEnh;openBulkEnh=function(uids){const om=openModal;
+  openModal=function(fn){return om.call(this,function(){return fn.apply(this,arguments)+cosEnhSection(uids)})};
+  try{return base.apply(this,arguments)}finally{openModal=om}}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.cosenh{margin-top:14px;padding-top:10px;border-top:1px solid #ffffff1f}
+.cosenh h4{margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cosrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff10}
+.cosl{display:flex;flex-direction:column;gap:1px;min-width:0}
+.cosrow .btn{flex:none;white-space:nowrap}
+</style>`);
+/* an echo with cosmetics but no gear can still open the window (its button was greyed out with no gear) */
+{const base=mgStrip;mgStrip=function(){const h=base.apply(this,arguments);try{if(MG&&cosEnhRows([MG.uid]).length)return h.replace(/<button class="btn sm" disabled (onclick="if\(mgChanged\(\)\)mgApply\(\);openBulkEnh\(\[\d+\]\)")/,'<button class="btn sm" $1')}catch(e){}return h}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -14009,7 +14041,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='33bf49e8e7',OFF_N=177;
+const OFF_VER='eb76f74a55',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
