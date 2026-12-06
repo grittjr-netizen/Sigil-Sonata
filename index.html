@@ -12308,6 +12308,14 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .vblank{pointer-events:none;background:#0d0b12!important;border:1px solid #ffffff22!important;aspect-ratio:1/1.2;position:relative;display:block}
 .vblank .vbsq{position:absolute;inset:16%;border-radius:8px;background:#ffffff08;border:1px dashed #ffffff1c}
 </style>`);
+/* the Enhance tab's Cosmetics header shows what's left to level with (the user, 2026-12-06: "next to the header of Cosmetics, it
+   should show the number of Tinsel and gold remaining") */
+{const base=monDetail;monDetail=function(){const h=base.apply(this,arguments);if(typeof h!=='string'||h.indexOf('<h4 class="msh">Cosmetics</h4>')<0)return h;
+  return h.replace('<h4 class="msh">Cosmetics</h4>',`<h4 class="msh mshcos"><span>Cosmetics</span><span class="mshv" title="Gold and Tinsel left">🪙 ${shortN(S.gold)} · 🎗️ ${fmt(xcTin())}</span></h4>`)}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.msh.mshcos{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.msh.mshcos .mshv{font-family:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text,#e8e2d4);white-space:nowrap}
+</style>`);
 /* ---- 99b_way_climb.js ---- */
 /* ============ The Way as a climb (2026-12-04, the user's design) ============
    The Way plays like the Christmas Tower of Pain: the same real-time arena and build (skills, modifiers, charms, coal
@@ -14062,7 +14070,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='a46b16c30f',OFF_N=177;
+const OFF_VER='7c38d032fb',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
