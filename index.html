@@ -12249,18 +12249,27 @@ function xcUp(id){const c=xcById(id);if(!c)return;const cost=xcCost(c),T=TWS();i
   T.tinsel-=cost;c.lv++;persist();sound('up4');toast(`${XCOS[c.k].name} is now Lv ${c.lv}: ${xcStatTxt(c)}.`);refresh()}
 const xcUpBtn=c=>`<button class="btn sm" ${xcTin()>=xcCost(c)?'':'disabled'} onclick="xcUp(${c.id})" title="Next level: +${xcPct(c)+2}% each">⬆ Lv ${c.lv+1} · 🎗️${xcCost(c)}</button>`;
 
-/* the Cosmetics section of an echo's page: Hat joins Wings, Frame and Particles */
+/* the Cosmetics section of an echo's page: Hat joins Wings, Frame and Particles.
+   Each slot levels its cosmetic right there, and a 🎨 icon opens the picker (the user, 2026-12-06: "from the cosmetics I have
+   equipped, I should be able to upgrade right there. Also, there should be another icon near that that allows me tap to choose"). */
 vanSlots=function(m){return `<div class="vslots">${['hat','wing','frame','aura'].map(kind=>{const k=m.van&&m.van[kind],V=k&&VAN[k],c=m.xc&&m.xc[kind]?xcById(m.xc[kind]):null;
-  const line=c&&V&&k==='x_'+c.k?`Lv ${c.lv} · ${xcStatTxt(c)}`:V&&V.stat!=='xmas'?`Lv ${vanLv(k)} · +${vanPctOf(k)}% base ${STATN[V.stat]}`:'';
-  return `<button class="vslot ${V?'on':''}" onclick="openVanPick(${m.uid},'${kind}')"><span class="muted small">${VKIND[kind]}</span><b>${V?esc(V.name):'Empty'}</b><span class="small ${V?'plus':'muted'}">${line||'tap to choose'}</span></button>`}).join('')}</div>`};
+  const xm=c&&V&&k==='x_'+c.k,gl=V&&V.stat!=='xmas';
+  const line=xm?`Lv ${c.lv} · ${xcStatTxt(c)}`:gl?`Lv ${vanLv(k)} · +${vanPctOf(k)}% base ${STATN[V.stat]}`:'';
+  const pick=`openVanPick(${m.uid},'${kind}')`,up=xm?xcUpBtn(c):gl?vanUpBtn(k):'';
+  return `<div class="vslot ${V?'on':''}"><div class="vsh"><span class="muted small">${VKIND[kind]}</span><button class="vpick" onclick="${pick}" title="Choose ${VKIND[kind]}" aria-label="Choose ${VKIND[kind]}">🎨</button></div>
+   <b>${V?esc(V.name):'Empty'}</b>${line?`<span class="small plus">${line}</span>`:''}
+   <div class="vsup">${up||(V?'':`<button class="btn sm" onclick="${pick}">🎨 Choose</button>`)}</div></div>`}).join('')}</div>`};
+/* the picker: only the cosmetic this echo already wears is shown on its face; every other one stands alone on a blank square
+   (the user, 2026-12-06) */
+const vanBlank=(kind,k)=>{const V=vanBits({[kind]:k});return `<div class="mcard vprev vblank${V.cls}" aria-hidden="true"><span class="vbsq"></span>${V.html}</div>`};
 openVanPick=function(uid,kind){openModal(()=>{const m=getMon(uid);if(!m)return '<p>This echo is gone.</p>';const cur=m.van&&m.van[kind],curX=m.xc&&m.xc[kind];
   const list=Object.entries(VAN).filter(([k,V])=>V.kind===kind&&V.stat!=='xmas'&&(VOWN()[k]||0)>0);
   const xs=XC().list.filter(c=>XCOS[c.k].kind===kind).sort((a,b)=>(b.lv-a.lv)||(a.id-b.id));
   const norm=list.map(([k,V])=>{const free=vanFree(k)+(cur===k?1:0);
-     return `<div class="card vitem">${mcard(m,{van:Object.assign({},m.van||{},{[kind]:k}),pw:false,cls:'vprev'})}<div><b>${V.name}</b><div class="muted small">Lv ${vanLv(k)} · +${vanPctOf(k)}% base ${STATN[V.stat]} · ${free} of ${VOWN()[k]} free</div><div style="margin:4px 0">${vanUpBtn(k)}</div>
+     return `<div class="card vitem">${cur===k?mcard(m,{van:Object.assign({},m.van||{},{[kind]:k}),pw:false,cls:'vprev'}):vanBlank(kind,k)}<div><b>${V.name}</b><div class="muted small">Lv ${vanLv(k)} · +${vanPctOf(k)}% base ${STATN[V.stat]} · ${free} of ${VOWN()[k]} free</div><div style="margin:4px 0">${vanUpBtn(k)}</div>
       ${cur===k?`<button class="btn sm" onclick="setVan(${uid},'${kind}',null)">Remove</button>`:`<button class="btn sm gold" ${free>0?'':'disabled'} onclick="setVan(${uid},'${kind}','${k}')">${free>0?'Equip':'All in use'}</button>`}</div></div>`}).join('');
   const xmas=xs.map(c=>{const X=XCOS[c.k],w=xcWearer(c.id),mine=curX===c.id;
-     return `<div class="card vitem xcitem">${mcard(m,{van:Object.assign({},m.van||{},{[kind]:'x_'+c.k}),pw:false,cls:'vprev'})}<div><b>${X.i} ${X.name}</b><div class="small plus">Lv ${c.lv} · ${xcStatTxt(c)}</div>
+     return `<div class="card vitem xcitem">${mine?mcard(m,{van:Object.assign({},m.van||{},{[kind]:'x_'+c.k}),pw:false,cls:'vprev'}):vanBlank(kind,'x_'+c.k)}<div><b>${X.i} ${X.name}</b><div class="small plus">Lv ${c.lv} · ${xcStatTxt(c)}</div>
       <div class="muted small">${mine?'Worn by this echo':w?`Worn by ${esc(monName(w))}: equipping moves it here`:'Free'}</div><div style="margin:4px 0">${xcUpBtn(c)}</div>
       ${mine?`<button class="btn sm" onclick="xcRemove(${uid},'${kind}')">Remove</button>`:`<button class="btn sm gold" onclick="xcEquip(${uid},${c.id})">Equip</button>`}</div></div>`}).join('');
   const none=kind==='hat'?'No hats yet. The Christmas Troll drops the Santa Hat and the Reindeer Antlers. He’s been seen near the top of the Way.':`You don't own any ${VKIND[kind]} yet. Buy them with Glory in the Coliseum's Glory Store.`;
@@ -12287,6 +12296,18 @@ html body .vp-fall i{bottom:auto;top:-8%;width:9px;height:9px;border-radius:0;ba
 html body .vp-fall i:nth-child(2n){width:7px;height:7px}html body .vp-fall i:nth-child(3n){width:11px;height:11px}
 @keyframes vpFall{0%{transform:translate(0,0) rotate(0deg);opacity:0}12%{opacity:1}85%{opacity:.95}100%{transform:translate(-10px,900%) rotate(200deg);opacity:0}}
 html body .xcitem{border-color:#d4283a66}`;document.body.appendChild(st)}
+
+document.head.insertAdjacentHTML('beforeend',`<style>
+.vslots.vslots{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:640px){.vslots.vslots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vslot{cursor:default}
+.vslot .vsh{display:flex;justify-content:space-between;align-items:center;width:100%}
+.vslot .vpick{border:1px solid #ffffff30;background:#ffffff10;border-radius:8px;font-size:15px;line-height:1;padding:4px 6px;cursor:pointer;color:inherit}
+.vslot .vpick:hover{border-color:var(--gold-deep)}
+.vslot .vsup{margin-top:4px;width:100%}.vslot .vsup .btn{width:100%;white-space:nowrap}
+.vblank{pointer-events:none;background:#0d0b12!important;border:1px solid #ffffff22!important;aspect-ratio:1/1.2;position:relative;display:block}
+.vblank .vbsq{position:absolute;inset:16%;border-radius:8px;background:#ffffff08;border:1px dashed #ffffff1c}
+</style>`);
 /* ---- 99b_way_climb.js ---- */
 /* ============ The Way as a climb (2026-12-04, the user's design) ============
    The Way plays like the Christmas Tower of Pain: the same real-time arena and build (skills, modifiers, charms, coal
@@ -14041,7 +14062,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='eb76f74a55',OFF_N=177;
+const OFF_VER='a46b16c30f',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
