@@ -9926,6 +9926,7 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
      const [s1,s2,s3]=act;if(s1){s1.mult=+(s1.mult*1.2).toFixed(2);s1.eff=(s1.eff||[]).concat([{t:'steal',ch:50+(aw?15:0),val:1}])}
      if(s2){s2.mult=+(s2.mult*1.2).toFixed(2);s2.pre=(s2.pre||[]).concat([{t:'heal',val:15+2*((s2.lv||1)-1)},{t:'regen',turns:2}])}
      if(s3){s3.target='allEnemies';s3.mult=+(s3.mult*.62).toFixed(2)}   /* Wild Verdict: the whole wild turns on the enemy line */
+     [s1,s2,s3].forEach(x=>{if(x&&x.mult)x.scale='spd'});   /* her attacks scale with SPD, like Emma's: ATK × SPD/100 (the user, 2026-12-06) */
      passive(list,'The Cranes Answer',{type:'rally',val:60,grow:5,awv:10},sl,aw);break}
    /* Nurse Bel (not a Song-kin): a field healer on the Ashura Front */
    case 'veilwarden|light':{const [s1,s2,s3]=act,n=x=>((x&&x.lv)||1)-1;
@@ -14214,7 +14215,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='18eed244fc',OFF_N=177;
+const OFF_VER='6b3d51f9a2',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
