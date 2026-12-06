@@ -13727,7 +13727,7 @@ const isTroll=m=>!!(m&&m.T&&m.T.k==='troll');
    per stone (picking k of n slots from the pool: C(P−k, n−k) / C(P, n)). */
 const RFT_N={hp:'HP',hpP:'HP %',atk:'ATK',atkP:'ATK %',def:'DEF',defP:'DEF %',spd:'SPD',cr:'Crit Rate',cd:'Crit Dmg',res:'Resistance',acc:'Accuracy'};
 const rftWant=gid=>((ui.rfWant||(ui.rfWant={}))[gid]||(ui.rfWant[gid]=[]));
-const rftPool=g=>Object.keys(SUBR).filter(k=>k!==g.main);
+const rftPool=g=>g.uq&&typeof UQ_POOL!=='undefined'?UQ_POOL.slice():Object.keys(SUBR).filter(k=>k!==g.main);   /* Unique gear rolls from its own pool (99n) */
 const rftC=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r};
 const rftOdds=(g,k)=>{const P=rftPool(g).length,n=g.subs.length;return rftC(P-k,n-k)/rftC(P,n)};
 const rftHas=(g,want)=>want.every(k=>g.subs.some(sb=>sb[0]===k));
@@ -13768,8 +13768,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 /* ============ Unique gear (2026-12-05, the user's design) ============
    · A new tier above Legendary: rarity 5 "Unique", 6★. Dropped by the Christmas Troll (5% whenever he falls: the Hoard, the Way,
      the Tower), and nowhere else.
-   · Offense or defense. It fits only the slots whose glyph sockets are all one kind: offense pieces go in Arms (slot 2, ⚔ only),
-     defense pieces in Chest or Legs (slots 4 and 5, 🛡 only). One per echo.
+   · Offense or defense, 50/50. Offense pieces go in Arms (slot 2, ⚔ sockets only), defense pieces in Chest (slot 4, 🛡 only)
+     (the user: "it should only be arms and chest"). One per echo.
    · No main stat (main is the hidden 'uqo'/'uqd', shown as "⚔ Offense Unique"/"🛡 Defense Unique"). Four substats from
      HP%/ATK%/DEF%/SPD/Crit Rate/Crit Dmg/Resistance/Accuracy, each 1–10 at +0; every level adds 1–10 to one of them.
    · Levels to +30. The chance falls from 100% to 3% at +29 → +30 (UQ_CH); a failed try costs gold and never lowers it.
@@ -13777,7 +13777,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
    · No set of its own, but it counts as a piece of every set its echo wears (monStats wrapper adds the step-up bonuses).
    · An embedded ability from the Christmas Hoard, rolled at random from its type's five (UQ_ABIL; battle hooks below).
    · Look: a thick white prismatic border turning like the Christmas Frame's light, with rainbow reflections sweeping across.
-   Reforge, Realign, Perfect and Socket Chisels/Hammers don't work on it: it grows only by levelling. */
+   Reforge, Realign and Perfect open only once it is +30 (the user: "the cost is paid for through the level ups"): they
+   cost their stones as usual, and they keep every roll the levels paid for (34: the four starting rolls and thirty level-ups):
+   Reforge picks four new substats and deals all 34 rolls among them, Realign keeps the substats and re-deals the rolls, Perfect
+   raises a substat to 10 per roll it holds. Socket Chisels and Hammers never work on it. */
 RARN[5]='Unique';
 Object.defineProperty(SETS,'unique',{value:{name:'Unique',i:'✦',t:{2:{},4:{},6:{}}},enumerable:false});
 [['uqo','§UQO§'],['uqd','§UQD§']].forEach(([k,n])=>{Object.defineProperty(MAIN,k,{value:[0,0],enumerable:false});Object.defineProperty(STATN,k,{value:n,enumerable:false})});
@@ -13800,7 +13803,7 @@ const UQ_TYPE={off:{n:'Offense',i:'⚔'},def:{n:'Defense',i:'🛡'}};
 const uqLabel=s=>typeof s==='string'&&s.indexOf('§UQ')>=0?s.replace(/§UQO§ \+1%?/g,'⚔ Offense Unique · no main stat').replace(/§UQD§ \+1%?/g,'🛡 Defense Unique · no main stat').replace(/§UQO§/g,'⚔ Offense Unique').replace(/§UQD§/g,'🛡 Defense Unique'):s;
 
 /* ---- making one ---- */
-function makeUnique(type){type=type||(Math.random()<.5?'off':'def');const slot=type==='off'?2:(Math.random()<.5?4:5),pool=UQ_POOL.slice(),subs=[];
+function makeUnique(type){type=type||(Math.random()<.5?'off':'def');const slot=type==='off'?2:4,pool=UQ_POOL.slice(),subs=[];
   for(let i=0;i<4;i++){const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0];subs.push([k,rint(1,10),1])}
   const ab=pick(Object.keys(UQ_ABIL).filter(k=>UQ_ABIL[k].type===type));
   return {id:S.nid++,set:'unique',slot,grade:6,rar:5,lv:0,main:type==='off'?'uqo':'uqd',subs,eq:0,sock:5,gs:Array(5).fill(null),uq:{type,ab}}}
@@ -13810,7 +13813,23 @@ const uqAbTxt=g=>{const A=UQ_ABIL[g.uq.ab];return `${A.i} ${A.n}`};
 /* ---- sockets: three of its type, then two wild ---- */
 {const base=wildSock;wildSock=(g,i)=>g&&g.uq?i>=3:base(g,i)}
 {const base=rerollSockets;rerollSockets=function(id){const g=gById(id);if(g&&g.uq)return toast('Unique gear keeps its five sockets.');return base.apply(this,arguments)}}
-['reforgeGlyph','realignGlyph','perfectSub'].forEach(fn=>{const base=window[fn];if(typeof base!=='function')return;window[fn]=function(id){const g=gById(id);if(g&&g.uq)return toast('Unique gear grows only by levelling.');return base.apply(this,arguments)}});
+const uqFull=g=>g&&g.uq&&g.lv>=UQ_MAX;
+const uqRolls=g=>g.subs.reduce((a,s)=>a+(s[2]||1),0);
+function uqDeal(keys,T){const n=keys.length,rolls=keys.map(()=>1);for(let i=0;i<T-n;i++)rolls[Math.floor(Math.random()*n)]++;
+  return keys.map((k,i)=>{let v=0;for(let r=0;r<rolls[i];r++)v+=rint(1,10);return [k,v,rolls[i]]})}
+{const base=reforgeGlyph;reforgeGlyph=function(id){const g=gById(id);if(!g||!g.uq)return base.apply(this,arguments);
+  if(!uqFull(g))return toast('Unique gear can be reforged once it is +30.');if(!(items().reroll>0))return;
+  const pool=UQ_POOL.slice(),keys=[];for(let i=0;i<4;i++)keys.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  const subs=uqDeal(keys,uqRolls(g));if(!g.prevSubs)g.prevSubs=g.subs.map(x=>x.slice());g.subs=subs;items().reroll--;persist();toast('Substats rerolled, keeping all its rolls. Keep them or restore the previous set.');refresh()}}
+{const base=realignGlyph;realignGlyph=function(id){const g=gById(id);if(!g||!g.uq)return base.apply(this,arguments);
+  if(!uqFull(g))return toast('Unique gear can be realigned once it is +30.');if(!(items().realign>0))return;
+  const subs=uqDeal(g.subs.map(s=>s[0]),uqRolls(g));if(!g.prevSubs)g.prevSubs=g.subs.map(x=>x.slice());g.subs=subs;items().realign--;persist();toast('Rolls redistributed. Keep them or restore the previous set.');refresh()}}
+const uqSubMax=s=>(s[2]||1)*10;
+{const base=perfectSub;perfectSub=function(id,i){const g=gById(id);if(!g||!g.uq)return base.apply(this,arguments);
+  if(!uqFull(g))return toast('Unique gear can be perfected once it is +30.');if(!(items().perfect>0))return;const sb=g.subs[i];if(!sb)return;
+  const mx=uqSubMax(sb);if(mx<=sb[1])return toast('That substat is already at its maximum.');sb[1]=mx;items().perfect--;persist();toast(`${STATN[sb[0]]} raised to +${mx}${PCT.has(sb[0])?'%':''}.`);refresh()}}
+function uqPerfectBody(g){return `<p class="muted small" style="margin-top:0">A Perfection Stone raises one substat to the best its rolls could reach: 10 for every roll it holds.</p>
+  ${g.subs.map((sb,i)=>{const mx=uqSubMax(sb);return `<div class="subrow"><span>${statTxt(sb[0],sb[1])}</span><span class="muted small">max +${mx}${PCT.has(sb[0])?'%':''} (${sb[2]||1} roll${(sb[2]||1)>1?'s':''})</span><button class="btn sm" ${items().perfect&&mx>sb[1]?'':'disabled'} onclick="perfectSub(${g.id},${i})">${mx>sb[1]?`💎 Perfect (${items().perfect})`:'At max'}</button></div>`}).join('')}`}
 
 /* ---- levelling: to +30, falling odds, each success adds 1–10 to one substat ---- */
 {const base=upOnce;upOnce=function(g){if(!g||!g.uq){const r=base.apply(this,arguments);upOnce.last=base.last;return r}upOnce.last=null;const cost=uqCost(g);if(S.gold<cost||g.lv>=UQ_MAX)return null;S.gold-=cost;
@@ -13824,16 +13843,18 @@ function uqEnhBody(g){const A=UQ_ABIL[g.uq.ab],c=g.lv<UQ_MAX?UQ_CH[g.lv]:0,cost=
   return `<div class="uqenh"><div class="uqlv">+${g.lv}<span>/ ${UQ_MAX}</span></div>
    ${g.lv<UQ_MAX?`<p class="small" style="margin:6px 0">Next: <b>+${g.lv+1}</b> · chance <b>${c}%</b> · 🪙${fmt(cost)} a try</p>
     <div class="row"><button class="btn gold" ${S.gold>=cost?'':'disabled'} onclick="uqTry(${g.id},1)">Try once</button><button class="btn sm" ${S.gold>=cost?'':'disabled'} onclick="uqTry(${g.id},10)">Up to 10 tries</button><button class="btn sm" ${S.gold>=cost?'':'disabled'} onclick="uqTry(${g.id},0)">Until it levels</button></div>
-    <p class="muted small" style="margin:8px 0 0">Each success adds 1–10 to one of its substats. A failed try costs gold but never lowers the level. You have 🪙${fmt(S.gold)}.</p>`
-   :'<p class="plus">Fully levelled: +30.</p>'}
+    <p class="muted small" style="margin:8px 0 0">Each success adds 1–10 to one of its substats. A failed try costs gold but never lowers the level. At +30, Reforge, Realign and Perfect open. You have 🪙${fmt(S.gold)}.</p>`
+   :'<p class="plus">Fully levelled: +30. Reforge, Realign and Perfect are now open (Reforge and Perfect tabs).</p>'}
    <div class="uqsubs">${g.subs.map(([k,v,n])=>`<div class="small">${statTxt(k,v)} <span class="muted">(${n||1} roll${(n||1)>1?'s':''})</span></div>`).join('')}</div>
    <div class="uqab"><b>${A.i} ${A.n}</b><span class="small">${A.d}</span></div>
    <details class="small" style="margin-top:8px"><summary>Odds by level</summary><p class="muted small" style="margin:6px 0 0">${UQ_CH.map((p,l)=>`+${l}→${l+1}: ${p}%`).join(' · ')}</p></details></div>`}
 
 /* ---- the gear window: its own Enhance, no Reforge/Perfect, no chisels; set line and labels ---- */
 {const base=forgeView;forgeView=function(gid){const g=gById(gid);if(!g||!g.uq)return base.apply(this,arguments);
-  if(ui.ftab==='reforge'||ui.ftab==='perfect')ui.ftab='enh';let h=base.apply(this,arguments);
-  h=h.replace(/<button class="[^"]*" onclick="ui\.ftab='(?:reforge|perfect)'[^>]*>[\s\S]*?<\/button>/g,'');
+  const full=uqFull(g);if(!full&&(ui.ftab==='reforge'||ui.ftab==='perfect'))ui.ftab='enh';let h=base.apply(this,arguments);
+  if(!full)h=h.replace(/<button class="[^"]*" onclick="ui\.ftab='(?:reforge|perfect)'[^>]*>[\s\S]*?<\/button>/g,'');
+  if(full&&ui.ftab==='perfect')h=h.replace(/<div class="fmain">[\s\S]*$/,`<div class="fmain">${uqPerfectBody(g)}</div></div></div>`);
+  if(full&&ui.ftab==='reforge')h=h.replace(/Reforge rerolls which substats it has\./,'Reforge picks four new substats and deals all of its rolls among them.');
   h=h.replace(/<div class="chisel">[\s\S]*?<\/div>/g,'').replace(/<p class="muted small" style="margin:6px 0 0">Either can lower the count;[\s\S]*?<\/p>/,'<p class="muted small" style="margin:6px 0 0">The first three sockets take '+UQ_TYPE[g.uq.type].i+' '+UQ_TYPE[g.uq.type].n+' glyphs; the last two are wild.</p>');
   h=h.replace(/<span class="stiers">(?:<span>[^<]*<\/span>)*<\/span>/,'<span class="stiers"><span>No set of its own: counts as a piece of every set its echo wears.</span></span>');
   if(ui.ftab==='enh')h=h.replace(/<div class="fmain">[\s\S]*$/,`<div class="fmain">${uqEnhBody(g)}</div></div></div>`);
@@ -13867,7 +13888,7 @@ const uqOn=m=>m&&m.gl?m.gl.map(id=>id&&gById(id)).filter(g=>g&&g.uq):[];
 {const base=mgPut;mgPut=function(gid){const g=gById(gid);if(g&&g.uq&&MG&&MG.plan.some((id,i)=>id&&i!==g.slot-1&&(gById(id)||{}).uq))return toast('An echo can wear only one Unique piece.');return base.apply(this,arguments)}}
 {const base=equip;equip=function(uid,gid){const m=getMon(uid),g=gById(gid);if(m&&g&&g.uq&&uqOn(m).some(x=>x.slot!==g.slot))return toast('An echo can wear only one Unique piece.');return base.apply(this,arguments)}}
 /* automatic equipping (optimizers, loadouts): if an echo ever ends up with two, the higher-level one stays */
-{const base=persist;persist=function(){try{if(S&&S.mons)for(const m of S.mons){const u=uqOn(m);if(u.length>1){u.sort((a,b)=>b.lv-a.lv).slice(1).forEach(g=>{m.gl[g.slot-1]=0;g.eq=0})}}}catch(e){}return base.apply(this,arguments)}}
+{const base=persist;persist=function(){try{if(S&&S.glyphs)for(const g of S.glyphs)if(g.uq&&g.slot===5){const w=g.eq&&getMon(g.eq);if(w&&w.gl[4]===g.id){w.gl[4]=0;g.eq=0}g.slot=4}}catch(e){}try{if(S&&S.mons)for(const m of S.mons){const u=uqOn(m);if(u.length>1){u.sort((a,b)=>b.lv-a.lv).slice(1).forEach(g=>{m.gl[g.slot-1]=0;g.eq=0})}}}catch(e){}return base.apply(this,arguments)}}
 
 /* ---- the abilities in battle ---- */
 {const base=collectEnch;collectEnch=function(m){const e=base.apply(this,arguments);const u=uqOn(m)[0];if(u)e.uq=u.uq.ab;return e}}
@@ -13951,7 +13972,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='430a403211',OFF_N=177;
+const OFF_VER='d57048fda6',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
