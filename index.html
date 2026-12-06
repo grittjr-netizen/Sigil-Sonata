@@ -13800,8 +13800,10 @@ const UQ_ABIL={
  gifts:{type:'def',n:'Gifts of the Hoard',i:'🎁',d:'Whenever an enemy falls, every ally heals 6% of their max HP.'},
  snow:{type:'def',n:'Snowfall',i:'❄️',d:'At the start of each of its turns, a 25% chance to Slow every enemy for 1 turn.'}};
 const UQ_TYPE={off:{n:'Offense',i:'⚔'},def:{n:'Defense',i:'🛡'}};
-/* two prism-coloured fire trails chasing round the border (the user: "more shine ... two trails almost like a prism colored fire") */
-const UQ_FX='<span class="uqfx" aria-hidden="true"><i></i><i></i><i></i></span>';
+/* the border's light (the user's reference, 2026-12-05: the selected dragon icon in their video): two white starburst flares
+   with long thin rays travel round the border half a lap apart, each trailing a short pink-and-cyan prism streak, while
+   glitter twinkles along the edges */
+const UQ_FX='<span class="uqfx" aria-hidden="true"><i class="uqgl"></i><b class="uqfl"><u></u><s></s></b><b class="uqfl f2"><u></u><s></s></b></span>';
 const uqFx=h=>h.replace(/^(\s*<(?:button|div)[^>]*>)/,'$1'+UQ_FX);
 const uqLabel=s=>typeof s==='string'&&s.indexOf('§UQ')>=0?s.replace(/§UQO§ \+1%?/g,'⚔ Offense Unique · no main stat').replace(/§UQD§ \+1%?/g,'🛡 Defense Unique · no main stat').replace(/§UQO§/g,'⚔ Offense Unique').replace(/§UQD§/g,'🛡 Defense Unique'):s;
 
@@ -13937,36 +13939,59 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rtext5{background:linear-gradient(90deg,#fff,#ffc8ec,#bfe8ff,#fff6c0,#c9ffd9,#fff);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;animation:uqText 3s linear infinite}
 @keyframes uqText{to{background-position:-200% 0}}
 /* the thick white prismatic border, turning, with a rainbow reflection sweeping across */
-.glyph.ra5,.gt.ra5:not(.empty),.dslot.ra5,.eqs.ra5{border:3px solid transparent!important;
+.glyph.ra5,.gt.ra5:not(.empty),.dslot.ra5,.eqs.ra5{border:4px solid transparent!important;
   background:linear-gradient(115deg,transparent 30%,rgba(255,140,215,.22) 40%,rgba(140,215,255,.24) 50%,rgba(255,245,160,.22) 60%,transparent 70%) 0 0/280% 100% padding-box,
    linear-gradient(160deg,#241c30,#15121d) padding-box,
-   conic-gradient(from var(--uqa),#ffffff,#ffd1ee,#ffffff,#bfe9ff,#ffffff,#fffbd1,#ffffff,#c9ffd9,#ffffff,#e6d1ff,#ffffff) border-box!important;
+   conic-gradient(from var(--uqa),#ffffff,#ffffff,#ffe3f6,#ffffff,#ffffff,#dff4ff,#ffffff,#ffffff,#fffbe6,#ffffff,#ffffff,#efe3ff,#ffffff) border-box!important;
   animation:uqSpin 4s linear infinite,uqSheen 3.4s ease-in-out infinite;box-shadow:0 0 16px -3px rgba(255,255,255,.75),0 0 28px -8px #bfe9ff,inset 0 0 18px -8px rgba(255,255,255,.5)!important}
 @keyframes uqSpin{to{--uqa:360deg}}
 @property --uqb{syntax:'<angle>';inherits:false;initial-value:0deg}
-.glyph.ra5,.gt.ra5:not(.empty),.dslot.ra5{position:relative}
+.glyph.ra5,.gt.ra5:not(.empty),.dslot.ra5{position:relative;--fs:1}
+.gt.ra5,.dslot.ra5{--fs:.32}
+.gt.ra5 .uqfx .uqfl,.dslot.ra5 .uqfx .uqfl{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px #bfe9ff);opacity:.9}
+.gt.ra5 .uqfx .uqfl u,.dslot.ra5 .uqfx .uqfl u{filter:blur(.4px)}
+/* small tiles and gear slots: the same light, scaled down so the tile stays readable */
+.gt.ra5:not(.empty),.dslot.ra5{animation:uqSpin 4s linear infinite,uqSheen 3.4s ease-in-out infinite,uqBloomS 2.2s ease-in-out infinite!important}
+@keyframes uqBloomS{0%,100%{box-shadow:0 0 8px 0 rgba(255,255,255,.7),0 0 14px 2px rgba(190,225,255,.35)}50%{box-shadow:0 0 12px 1px rgba(255,255,255,.9),0 0 20px 3px rgba(255,190,235,.4)}}
+.gt.ra5 .uqfx .uqgl,.dslot.ra5 .uqfx .uqgl{padding:4px}
 .uqfx{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3}
-/* the trails: two comets half a lap apart, a white-hot head and a rainbow tail, masked to the border ring */
-.uqfx i{position:absolute;inset:-4px;border-radius:inherit;padding:7px;
-  background:conic-gradient(from var(--uqb),#0000 0deg 70deg,#ff2e6300 76deg,#ff2e63 100deg,#ff8a1f 118deg,#ffe14d 134deg,#3dff8b 148deg,#3dc8ff 160deg,#9b6bff 170deg,#ffffff 179deg,#0000 181deg 250deg,#ff2e6300 256deg,#ff2e63 280deg,#ff8a1f 298deg,#ffe14d 314deg,#3dff8b 328deg,#3dc8ff 340deg,#9b6bff 350deg,#ffffff 359deg,#0000 360deg);
+/* glitter twinkling along the edges, masked to the border ring */
+.uqfx .uqgl{position:absolute;inset:-2px;border-radius:inherit;padding:6px;
+  background:radial-gradient(circle at 12% 2%,#fff 0 1.2px,#0000 2.6px),radial-gradient(circle at 38% 1%,#cfefff 0 1px,#0000 2.2px),radial-gradient(circle at 71% 3%,#fff 0 1.4px,#0000 2.8px),
+   radial-gradient(circle at 98% 22%,#ffd6f6 0 1.2px,#0000 2.6px),radial-gradient(circle at 99% 57%,#fff 0 1px,#0000 2.2px),radial-gradient(circle at 97% 88%,#cfefff 0 1.4px,#0000 2.8px),
+   radial-gradient(circle at 80% 98%,#fff 0 1.2px,#0000 2.6px),radial-gradient(circle at 46% 99%,#ffd6f6 0 1px,#0000 2.2px),radial-gradient(circle at 15% 97%,#fff 0 1.4px,#0000 2.8px),
+   radial-gradient(circle at 1% 70%,#cfefff 0 1.2px,#0000 2.6px),radial-gradient(circle at 2% 35%,#fff 0 1px,#0000 2.2px);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
-  animation:uqTrail 2.4s linear infinite}
-/* the flame: the same trails, blurred wider and flickering */
-.uqfx i:nth-child(2){padding:16px;inset:-10px;filter:blur(9px) saturate(2) brightness(1.6);animation:uqTrail 2.4s linear infinite,uqFlick .14s steps(2,end) infinite alternate}
-/* the heat shimmer: a softer, slower ghost a little behind */
-.uqfx i:nth-child(3){padding:3px;inset:-1px;filter:blur(2px);opacity:.55;animation:uqTrail 2.4s linear infinite;animation-delay:-.12s}
-@keyframes uqTrail{to{--uqb:360deg}}
-@keyframes uqFlick{0%{opacity:.7;transform:scale(1)}100%{opacity:1;transform:scale(1.012)}}
+  animation:uqGlit 1.3s ease-in-out infinite alternate;filter:drop-shadow(0 0 2px #fff)}
+@keyframes uqGlit{0%{opacity:.35}50%{opacity:1}100%{opacity:.55;filter:drop-shadow(0 0 3px #fff) hue-rotate(40deg)}}
+/* the flares: a white-hot core, long thin rays in a cross and shorter diagonals, travelling round the border */
+.uqfx .uqfl{position:absolute;left:0;top:0;width:calc(24px*var(--fs));height:calc(24px*var(--fs));margin:calc(-12px*var(--fs)) 0 0 calc(-12px*var(--fs));border-radius:50%;
+  background:radial-gradient(circle,#fff 0 22%,rgba(255,255,255,.8) 34%,rgba(200,235,255,.35) 55%,#0000 72%);
+  filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 12px #bfe9ff) drop-shadow(0 0 18px #ffd6f6);animation:uqRound 3.6s linear infinite}
+.uqfx .uqfl.f2{animation-delay:-1.8s}
+.uqfx .uqfl::before,.uqfx .uqfl::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);animation:uqRay .9s ease-in-out infinite alternate}
+.uqfx .uqfl::before{width:calc(190px*var(--fs));height:calc(3px*var(--fs) + .5px);background:linear-gradient(90deg,#0000,rgba(255,255,255,.95) 50%,#0000)}
+.uqfx .uqfl::after{width:calc(3px*var(--fs) + .5px);height:calc(150px*var(--fs));background:linear-gradient(180deg,#0000,rgba(255,255,255,.95) 50%,#0000)}
+.uqfx .uqfl s{position:absolute;left:50%;top:50%;width:calc(95px*var(--fs));height:calc(2px*var(--fs) + .5px);transform:translate(-50%,-50%) rotate(45deg);
+  background:linear-gradient(90deg,#0000,rgba(255,240,252,.9) 50%,#0000);box-shadow:0 0 3px #ffd6f6}
+.uqfx .uqfl s::after{content:'';position:absolute;inset:0;transform:rotate(90deg);background:inherit;box-shadow:0 0 3px #bfe9ff}
+/* the prism streak behind each flare, turned to trail along whichever edge it is on */
+.uqfx .uqfl u{position:absolute;right:50%;top:50%;width:calc(120px*var(--fs));height:calc(8px*var(--fs) + 1px);transform-origin:100% 50%;transform:translateY(-50%) rotate(var(--tr,0deg));border-radius:99px;
+  background:linear-gradient(90deg,#0000,rgba(120,220,255,.75) 30%,rgba(190,150,255,.8) 55%,rgba(255,140,225,.9) 75%,rgba(255,255,255,1));filter:blur(.8px) drop-shadow(0 0 4px #ff9be6);animation:uqTail 3.6s steps(1,end) infinite;animation-delay:inherit}
+@keyframes uqRound{0%{left:0;top:0}25%{left:100%;top:0}50%{left:100%;top:100%}75%{left:0;top:100%}100%{left:0;top:0}}
+@keyframes uqTail{0%{--tr:0deg}25%{--tr:90deg}50%{--tr:180deg}75%{--tr:270deg}}
+@property --tr{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes uqRay{0%{opacity:.55;scale:.65}100%{opacity:1;scale:1.15}}
 /* more shine: a pulsing white bloom with prism tints */
 .glyph.ra5,.gt.ra5:not(.empty),.dslot.ra5{animation:uqSpin 4s linear infinite,uqSheen 3.4s ease-in-out infinite,uqBloom 2.2s ease-in-out infinite!important}
-@keyframes uqBloom{0%,100%{box-shadow:0 0 14px 1px rgba(255,255,255,.75),0 0 26px 4px rgba(190,225,255,.45),inset 0 0 16px -6px rgba(255,255,255,.6)}
+@keyframes uqBloom{0%,100%{box-shadow:0 0 14px 1px rgba(255,255,255,.75),0 0 26px 4px rgba(190,225,255,.45),inset 0 0 16px -6px rgba(255,255,255,.6),inset 8px -8px 18px -10px rgba(120,220,255,.6),inset -8px 8px 18px -10px rgba(255,150,225,.6)}
   33%{box-shadow:0 0 20px 3px rgba(255,255,255,.95),0 0 36px 8px rgba(255,190,235,.5),inset 0 0 18px -6px rgba(255,255,255,.7)}
   66%{box-shadow:0 0 18px 2px rgba(255,255,255,.9),0 0 34px 7px rgba(200,255,215,.45),inset 0 0 18px -6px rgba(255,255,255,.7)}}
 @keyframes uqSheen{0%{background-position:130% 0,0 0,0 0}65%,100%{background-position:-130% 0,0 0,0 0}}
 .glyph.uqg .uqab,.uqenh .uqab{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.25);text-align:left}
 .uqenh .uqlv{font-size:28px;font-weight:800}.uqenh .uqlv span{font-size:14px;opacity:.6;margin-left:4px}
 .uqenh .uqsubs{margin-top:8px}
-@media (prefers-reduced-motion:reduce){.glyph.ra5,.gt.ra5,.dslot.ra5,.eqs.ra5,.rtext5,.uqfx i{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.glyph.ra5,.gt.ra5,.dslot.ra5,.eqs.ra5,.rtext5,.uqfx *,.uqfx *::before,.uqfx *::after{animation:none!important}}
 </style>`);
 /* the Gear tab's rarity filter only knew rarities 0–4: Unique pieces always show (bulk sell already stops at Legendary) */
 {const base=GFS;GFS=function(){const f=base.apply(this,arguments);if(f&&Array.isArray(f.rar)&&!f.rar.includes(5))f.rar.push(5);return f}}
@@ -13994,7 +14019,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='283d9ad332',OFF_N=177;
+const OFF_VER='79c20b1caf',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
