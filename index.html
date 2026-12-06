@@ -1486,7 +1486,9 @@ function monStats(m){
   {const mk=abyMarks();if(mk){pct.hp+=mk;pct.atk+=mk;pct.def+=mk}if(abyPerk(10))add.res+=5;if(abyPerk(30))add.cd+=10;if(abyPerk(40))add.acc+=10;if(abyPerk(75))add.spd+=5}
   const total={hp:Math.round(base.hp*(1+pct.hp/100)+add.hp),atk:Math.round(base.atk*(1+pct.atk/100)+add.atk),def:Math.round(base.def*(1+pct.def/100)+add.def),
     spd:Math.round(base.spd*(1+pct.spd/100)+add.spd),cr:Math.min(100,base.cr+add.cr),cd:base.cd+add.cd,res:Math.min(100,base.res+add.res),acc:Math.min(100,base.acc+add.acc)};
-  return {base,total,sets,leech};
+  /* raw: Crit Rate, Resistance and Accuracy before the 100% cap, for the echo page's Gear column (2026-12-06, the user) */
+  const raw={cr:base.cr+add.cr,res:base.res+add.res,acc:base.acc+add.acc};
+  return {base,total,sets,leech,raw};
 }
 const power=m=>{const t=monStats(m).total;return Math.round(t.hp/10+t.atk*1.4+t.def*1.2+t.spd*6+t.cr*4+t.cd*2)};
 
@@ -10307,7 +10309,10 @@ document.addEventListener('visibilitychange',()=>{const el=FINALE.el;if(!el||!FI
    return `<div class="popbg" onclick="ui.mpop=null;drawModal()"></div><div class="pop mpop" role="dialog" aria-modal="true"><button class="iconbtn x" onclick="ui.mpop=null;drawModal()" aria-label="Close">✕</button>${body}</div>`}
  monDetail=function(uid){const m=getMon(uid);if(!m||isFod(m))return prev(uid);
   const f=FAM[m.fam],st=monStats(m),mx=maxLv(m.grade),need=xpNeed(m.level),tab=['stats','enh','skills','gear'].includes(ui.mtab)?ui.mtab:'stats';
-  const row=(k,l,p)=>{const b=st.base[k],t=st.total[k],d=t-b;return `<tr><td>${l}</td><td>${fmt(b)}${p?'%':''}</td><td class="plus">${d?'+'+fmt(d)+(p?'%':''):''}</td><td><b>${fmt(t)}${p?'%':''}</b></td></tr>`};
+  /* Gear shows what gear and bonuses add before the 100% cap (Crit Rate, Resistance, Accuracy), so overage shows; Total stays capped
+     (the user, 2026-12-06: "values can exceed 100% like crit and res, but cannot under total. This will help me optimize my substats") */
+  const row=(k,l,p)=>{const b=st.base[k],t=st.total[k],rw=st.raw&&st.raw[k]!=null?st.raw[k]:t,d=rw-b,over=Math.max(0,rw-t);
+    return `<tr><td>${l}</td><td>${fmt(b)}${p?'%':''}</td><td class="plus">${d?'+'+fmt(d)+(p?'%':''):''}${over?`<span class="sover" title="${fmt(over)}% past the 100% cap: wasted">${fmt(over)}% over</span>`:''}</td><td><b>${fmt(t)}${p?'%':''}</b>${over?'<span class="scap">max</span>':''}</td></tr>`};
   const canPU=!(m.level>=mx&&!skillRoom(m)),canEv=!(m.level<mx||m.grade>=6),awC=awakenCost(f,m.el),sw=typeof songWoken==='function'&&songWoken(m);
   const head=`<button class="iconbtn mgearb ${m.lock?'lk':''}" onclick="ui.mpop={k:'set'};drawModal()" aria-label="Lock and release${m.lock?' (locked)':''}" title="Lock and release">⚙${m.lock?'<span class="mglk" aria-hidden="true">🔒</span>':''}</button>
    <div class="mdh mhead"><div class="mdl">${mcard(m)}</div>
@@ -10528,6 +10533,10 @@ function mNav(d){if(!MS.length||ui.mcur==null)return;const L=mNavList(ui.mcur),i
 {const b=buyGlory;buyGlory=function(){const r=b.apply(this,arguments);if(!MS.length)render();return r}}
 {const b=upVan;upVan=function(){const r=b.apply(this,arguments);if(!MS.length)render();return r}}
 {const st=document.createElement('style');st.textContent=`html body .shtabs{grid-template-columns:repeat(2,1fr);margin:4px 0 14px}`;document.body.appendChild(st)}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.sover{display:block;font-size:11px;font-weight:700;color:var(--warn,#ffb05a);line-height:1.2}
+.scap{display:block;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#a69f92);line-height:1.2}
+</style>`);
 /* ---- 89_the_way.js ---- */
 /* ============ The Way, rebuilt (2026-12-02): moving cloud on the road to the Font ============
    The people who died because of you linger on the Way.
@@ -13767,14 +13776,14 @@ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.no
 /* ---- sets: it completes any set its echo wears (each set counts one more piece) ---- */
 {const base=monStats;monStats=function(m){const r=base.apply(this,arguments);const u=m&&m.gl&&m.gl.some(id=>{const g=id&&gById(id);return g&&g.uq});if(!u)return r;
   const sc={};m.gl.forEach(id=>{const g=id&&gById(id);if(g&&!g.uq)sc[g.set]=(sc[g.set]||0)+1});
-  const tierOf=c=>c>=6?6:c>=4?4:c>=2?2:0,T={...r.total},b=r.base,sets=r.sets.slice();let leech=r.leech||0;
+  const tierOf=c=>c>=6?6:c>=4?4:c>=2?2:0,T={...r.total},b=r.base,sets=r.sets.slice();let leech=r.leech||0;const RW={...(r.raw||{})};
   for(const k in sc){const st=SETS[k];if(!st)continue;const t0=tierOf(sc[k]),t1=tierOf(sc[k]+1);if(t1===t0)continue;
     const B0=t0?st.t[t0]:{},B1=st.t[t1],keys=new Set([...Object.keys(B0),...Object.keys(B1)]);
     for(const bk of keys){if(bk==='immune')continue;const dv=(B1[bk]||0)-(B0[bk]||0);if(!dv)continue;
       if(bk.endsWith('P')){const s=bk.slice(0,-1);if(T[s]!=null&&b[s]!=null)T[s]=Math.round(T[s]+b[s]*dv/100)}
-      else if(bk==='leech')leech+=dv;else if(T[bk]!=null){T[bk]+=dv;if(bk==='cr'||bk==='res'||bk==='acc')T[bk]=Math.min(100,T[bk])}}
+      else if(bk==='leech')leech+=dv;else if(T[bk]!=null){T[bk]+=dv;if(bk==='cr'||bk==='res'||bk==='acc'){if(RW[bk]!=null)RW[bk]+=dv;T[bk]=Math.min(100,T[bk])}}}
     const i=sets.findIndex(x=>x.k===k);if(i>=0)sets[i]={...sets[i],tier:t1,c:sc[k]+1};else sets.push({k,tier:t1,c:sc[k]+1})}
-  return {...r,total:T,sets,leech}}}
+  return {...r,total:T,sets,leech,raw:RW}}}
 
 /* ---- one per echo ---- */
 const uqOn=m=>m&&m.gl?m.gl.map(id=>id&&gById(id)).filter(g=>g&&g.uq):[];
@@ -14070,7 +14079,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='7c38d032fb',OFF_N=177;
+const OFF_VER='0898389470',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
