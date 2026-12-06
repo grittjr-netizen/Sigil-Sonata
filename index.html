@@ -12971,11 +12971,11 @@ function hoardFinish(){const C=CH(),H=C.hoard;if(!H)return;const m=Math.max(1,H.
 
 /* ---- the portal and its window ---- */
 function hoardPick2(uid){const s=ui.hoardSel||(ui.hoardSel=[]),i=s.indexOf(uid);if(i>=0)s.splice(i,1);else{if(s.length>=2)s.shift();s.push(uid)}drawModal()}
-function hoardBegin(){const C=CH();if(C.hoard){closeAll();return hoardScreen()}if(C.run){closeAll();return twShow(C.run)}if(TW)return;
+function hoardBegin(){if(!hoardOpen())return;const C=CH();if(C.hoard){closeAll();return hoardScreen()}if(C.run){closeAll();return twShow(C.run)}if(TW)return;
   const sel=(ui.hoardSel||[]).map(getMon).filter(Boolean);if(!sel.length)return toast('Choose one or two echoes to enter the forest.');
   closeAll();C.run=hoardNewRun(sel[0],sel[1]||null);persist();twShow(C.run)}
 function hoardEnd(btn){if(btn&&!btn.dataset.armed){btn.dataset.armed=1;btn.textContent='Tap again to end this run';return}const C=CH();if(!C.run)return;C.run=null;C.runs=(C.runs||0)+1;C.last={why:'quit'};persist();drawModal()}
-function openHoard(){if(CH().hoard)return hoardScreen();openModal(hoardView)}
+function openHoard(){if(!hoardOpen())return toast(`The Christmas Hoard opens once you hold all five Fragments of Song (${typeof fragCount==='function'?fragCount():0}/5).`);if(CH().hoard)return hoardScreen();openModal(hoardView)}
 function hoardList(){const seen=new Set();return S.mons.filter(m=>FAM[m.fam]&&m.fam!=='hatchling'&&!(FAM[m.fam].fodder)).map(m=>{let p=0;try{const s=monStats(m).total;p=s.atk*2+s.hp*.2+s.def}catch(e){}return {m,p}})
   .sort((a,b)=>b.p-a.p).map(x=>x.m)}
 function hoardView(){const C=CH(),r=C.run,res=resHTML();
@@ -12994,7 +12994,10 @@ function hoardView(){const C=CH(),r=C.run,res=resHTML();
    <div class="twpick">${L.slice(0,n).map(m=>`<button class="twpk el-${m.el} ${sel.includes(m.uid)?'sel':''}" onclick="hoardPick2(${m.uid})">${art(m.fam,m.el)}<b>${esc(monName(m))}</b><small>${'★'.repeat(Math.min(6,m.grade||1))} · Lv ${m.level}</small></button>`).join('')}</div>${moreBtn(Math.min(n,L.length),L.length,'hoardN',24)}
    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Not now</button><button class="btn gold" ${sel.length?'':'disabled'} onclick="hoardBegin()">Enter the forest</button></div>`}
 /* after the story, the Way's portal becomes the Hoard's */
+/* unlocked by the story AND all five Fragments of Song (the user, 2026-12-05); before that the portal shows locked */
+const hoardOpen=()=>wayStoryDone()&&(typeof fragCount!=='function'||fragCount()>=5||!!(S&&S.choard&&(S.choard.run||S.choard.hoard)));   /* a run or hoard already under way always continues */
 {const base=portalsHTML;portalsHTML=function(){const h=base();if(!wayStoryDone())return h;const C=CH(),r=C.run;
+  if(!hoardOpen())return h.replace(/<button class="portal way[\s\S]*?<\/button>/,`<button class="portal hoard lockd" onclick="toast('The Christmas Hoard opens once you hold all five Fragments of Song (${typeof fragCount==='function'?fragCount():0}/5).')"><span class="phoard" style="background-image:url(portraits/tw_troll.jpg);filter:grayscale(.85) brightness(.6)"></span><b>The Christmas Hoard</b><small>🔒 Needs all 5 Fragments of Song (${typeof fragCount==='function'?fragCount():0}/5)</small></button>`);
   const st=C.hoard?'The hoard is waiting':r?`Level ${r.floor}/${HOARD.levels} · in the forest`:C.wins?`Troll beaten ×${C.wins}`:'The troll waits';
   return h.replace(/<button class="portal way[\s\S]*?<\/button>/,`<button class="portal hoard" onclick="openHoard()"><span class="phoard" style="background-image:url(portraits/tw_troll.jpg)"></span><b>The Christmas Hoard</b><small>${st}</small>${vanBits({frame:'x_frame'}).html}</button>`)}}
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -13813,7 +13816,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='42bf7fcd7c',OFF_N=177;
+const OFF_VER='209081c3c1',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
