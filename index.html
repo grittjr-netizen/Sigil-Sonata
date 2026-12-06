@@ -9487,7 +9487,7 @@ Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔
   return t}}
 
 /* ---- Kaia's Ignition and HP-weighted attacks (2026-12-05) ----
-   scale:'atkhp': ATK damage multiplied by max HP/20,000 (Kaia's Bow Draw and Crescendo).
+   scale:'atkhp': damage from ATK + 50% of max HP (Kaia's Bow Draw and Crescendo; was ATK × max HP/20,000 until 2026-12-06, the user).
    reshot:N: an N% chance the skill fires once more right away, at the same target (another if it fell); the extra shot
    can't roll again (Kaia's Bow Draw: 30%).
    Passive 'ignite' (Kaia's Kindled Strings):
@@ -9496,23 +9496,24 @@ Object.assign(STAG,{silence:['Silence','🔇','debuff'],block:['Buff Block','⛔
      and the Burn is used up (like Detonate).
    - Her Attack Bar fills by 20% for each enemy she ignites: four burning enemies give 80%. */
 const HP_REF=20000;
+const KAIA_X=1.5;   /* Kindled Strings: Burn, Shock and Chill work 50% harder on her enemies (the user, 2026-12-06: was double) */
 const igniterOn=u=>B&&alive(foesOf(u)).some(x=>inPlay(x)&&passOf(x,'ignite'));
 function ignite(a,t,ig){const b=t.debuffs.burn;if(!b)return false;const st=b.st||[b.turns],ticks=st.reduce((x,y)=>x+y,0);if(!ticks)return false;
-  const bp=passOf(a,'burnPlus'),pot=Math.max(b._kx?b._p0:(b.pot||1),bp?1+bp.val/100:1)*(ig.x||2);
+  const bp=passOf(a,'burnPlus'),pot=Math.max(b._kx?b._p0:(b.pot||1),bp?1+bp.val/100:1)*(ig.x||KAIA_X);
   const d=Math.round(t.maxHp*(t.titan?.04:.06)*pot*ticks);delete t.debuffs.burn;
   t.hp-=d;floatT(t,`🔥 Ignite ${dmgN(d)}`,'crit');impactFx(t,'fire',true);sfx('explode');bstat(a,'dmg',d);
   if(B.trial&&t.side==='e')trialDmg(t,d);if(t.hp<=0)kill(t);
   a.atb+=(ig.atb||20)*10;floatT(a,`Attack Bar +${ig.atb||20}%`,'heal');statusFx(a,'atbUp');return true}
 {const base=hit;hit=function(a,t,s,m){
-  if(s&&s.scale==='atkhp'&&a){s=Object.assign({},s,{scale:'atk'});m=m*a.maxHp/HP_REF}
+  if(s&&s.scale==='atkhp'&&a){s=Object.assign({},s,{scale:'atk'});const at=Math.max(1,eAtk(a));m=m*(at+.5*a.maxHp)/at}
   const d=base(a,t,s,m);
   if(B&&a&&t&&!a.dead&&!t.dead&&a.side!==t.side&&d>0&&t.debuffs&&t.debuffs.burn){const ig=passOf(a,'ignite');if(ig)ignite(a,t,ig)}
   return d}}
 /* the burn tick happens right after nextActor picks a monster and before bulwarkProc: double it for that one tick */
 {const base=nextActor;nextActor=function(){const u=base();const b=u&&u.debuffs&&u.debuffs.burn;
-  if(b){if(b._kx){b.pot=b._p0;delete b._kx}if(igniterOn(u)){b._p0=b.pot||1;b.pot=b._p0*2;b._kx=1}}return u}}
+  if(b){if(b._kx){b.pot=b._p0;delete b._kx}if(igniterOn(u)){b._p0=b.pot||1;b.pot=b._p0*KAIA_X;b._kx=1}}return u}}
 {const base=bulwarkProc;bulwarkProc=function(u){const b=u&&u.debuffs&&u.debuffs.burn;if(b&&b._kx){b.pot=b._p0;delete b._kx}return base(u)}}
-{const base=descSkill;descSkill=function(s){if(s&&s.scale==='atkhp'&&s.mult)return base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% ATK, multiplied by max HP/20,000: the more HP she has, the harder she hits)');return base(s)}}
+{const base=descSkill;descSkill=function(s){if(s&&s.scale==='atkhp'&&s.mult)return base({...s,scale:'atk'}).replace(/power (\d+)% ATK\)/,'power $1% of ATK + 50% of max HP)');return base(s)}}
 {const base=passiveText;passiveText=function(p){if(p.type==='ignite')return `Passive. Burn on her enemies counts double while she fights (each stack takes 12% max HP a turn). Every hit she lands ignites all of the target’s Burn: every tick it has left goes off at once, at double strength, and the Burn is used up. Her Attack Bar fills by ${p.atb||20}% for each enemy she ignites.`;return base(p)}}
 STAG.ignite=['Ignites Burn','🔥','other'];
 {const base=skillTagsOf;skillTagsOf=function(fk,el){const t=base(fk,el);if(t._ig)return t;t._ig=1;
@@ -9910,7 +9911,7 @@ FAMILIES.forEach(f=>{if(KDEF[f.key]&&!f.kit){f.kit='k_'+f.key;KITS[f.kit]=el=>ki
      if(s1){s1.eff=(s1.eff||[]).concat([{t:'block',ch:upc(s1,35,aw),turns:2}]);s1.scale='atkhp';s1.reshot=30;s1.bow=true}   /* Bow Draw: ATK damage × max HP/20,000, and a 30% chance to shoot again (2026-12-05) */
      if(s2)s2.eff=(s2.eff||[]).concat([{t:'cdDown',val:1},{t:'reflect',val:30,turns:2}]);   /* Lullaby Bridge also cuts the team's cooldowns and gives Reflect */
      if(s3){s3.scale='atkhp';s3.bow=true;s3.target='allEnemies';s3.rainN=[2,5];s3.eff=[{t:'chill'},{t:'slow',ch:100,turns:2},{t:'silence',ch:65,turns:1}]}   /* Crescendo (2026-12-06, the user): ATK × max HP/20,000 on every enemy, 2–5 hits sharing the old single hit's damage; every hit Chills and Slows, and Silences 65% (99q_kaia.js) */
-     passive(list,'Kindled Strings',{type:'ignite',atb:20,x:2},sl,aw);break}   /* her hits ignite every Burn, at double strength (75_mechanics.js) */
+     passive(list,'Kindled Strings',{type:'ignite',atb:20,x:1.5},sl,aw);break}   /* her hits ignite every Burn, at double strength (75_mechanics.js) */
    case 'colossus|nature':{if(act[0]){act[0].mult=+(act[0].mult*1.25).toFixed(2);   /* Plowshare hits harder: his second skill no longer deals damage */
        act[0].eff.forEach(e=>{if(e.t==='stun')e.ch=Math.min(100,e.ch+30)})}   /* and stuns 30% more often */
      passive(list,'Bent, Never Broken',{type:'endure',val:33},sl,aw);
@@ -11393,7 +11394,7 @@ const twHas=(R,id,mk)=>((R.skills[id]||{}).mods||[]).includes(mk);
 const twMods=(R,id)=>(R.skills[id]||{}).mods||[];
 /* everything a cast carries to its hits */
 function twPacket(W,i,D){const R=W.R,st=W.st,id=R.sk[i],S2=R.skills[id]||{lv:1},md=twMods(R,id),has=k=>md.includes(k);
-  const sc=D.scale||st.main,base=sc==='hp'?st.hp*.07:(sc==='def'||sc==='atkdef')?st.def:sc==='atkhp'?st.atk*st.hp/20000:st.atk;   /* atkhp (Kaia): ATK × max HP ÷ 20,000, as in battles (75_mechanics.js HP_REF), 2026-12-05 */
+  const sc=D.scale||st.main,base=sc==='hp'?st.hp*.07:(sc==='def'||sc==='atkdef')?st.def:sc==='atkhp'?st.atk+st.hp*.5:st.atk;   /* atkhp (Kaia): ATK × max HP ÷ 20,000, as in battles (75_mechanics.js HP_REF), 2026-12-05 */
   return {dmg:base*(D.mult||0)*twSkLvMul(S2.lv)*st.dmg*(has('power')?1.35:1)*(W.empT>0?1.3:1),crit:st.cr+(has('crit')?15:0),cdm:st.cd+(has('crit')?40:0),
     aoe:has('aoe')?55:0,area:(1+(has('aoe')?.4:0))*(1+st.aoe),chain:(has('chain')?2:0)+st.chain,pierce:has('pierce')?1:0,multi:has('multi'),dash:has('dash'),
     burn:D.burn||has('burn'),freeze:has('freeze'),chill:D.chill,stun:D.stun,leech:has('leech'),greed:has('greed'),slot:i}}
@@ -12118,7 +12119,7 @@ function twShield(u,amt,turns){if(!u||u.dead||!(amt>0))return;u.shield=Math.roun
 const CHILL={turns:2,dmg:.15,need:a=>5,immune:t=>false,noStun:t=>false,x:t=>1};   /* x: how strongly each stack works on t (Kaia's Kindled Strings doubles it, 99q) */
 function chillAdd(a,t,n){if(!B||!t||t.dead||!a||t.side===a.side)return;if(t.buffs.immune||CHILL.immune(t)){floatT(t,'Immune','res');return}
   const c=t._chill||(t._chill={n:0,turns:0});c.n+=n||1;c.turns=CHILL.turns;t.atb=Math.max(0,(t.atb||0)-100*CHILL.x(t)*(n||1));
-  if(c.n>=CHILL.need(a)){c.n=0;twSpdM(t);floatT(t,'❄️ Shatter!','crit');twRaw(a,t,t.maxHp*(t.titan?.1:CHILL.dmg),'❄️');
+  if(c.n>=CHILL.need(a)){c.n=0;twSpdM(t);floatT(t,'❄️ Shatter!','crit');twRaw(a,t,t.maxHp*(t.titan?.1:CHILL.dmg)*CHILL.x(t),'❄️');
     if(!t.dead&&!t.buffs.immune&&!CHILL.noStun(t)){putDebuff(t,'stun',1);statusFx(t,'stun')}return}
   twSpdM(t);floatT(t,`🥶 Chill ×${c.n}`,'fx')}
 {const base=endTurn;endTurn=function(u){const r=base.apply(this,arguments);if(u&&u._chill&&u._chill.n>0&&--u._chill.turns<=0){u._chill.n=0;twSpdM(u)}return r}}
@@ -13936,7 +13937,7 @@ const uqHeroId=W=>W._heroUid||W.R.uid;
 /* the run's two echoes with this ability (hero first) */
 const uqTeam=(W,ab)=>{if(!isHoard(W))return [];const c=W._uqC||(W._uqC={});return [uqHeroId(W),W.R.comp&&W.R.comp.uid].filter(Boolean).map(id=>(id in c)?c[id]:(c[id]=uqArenaOf(id))).filter(u=>u&&u.ab===ab)};
 const uqRunHas=(R,ab)=>[R.uid,R.comp&&R.comp.uid].map(uqArenaOf).find(u=>u&&u.ab===ab)||null;
-const uqBaseDmg=st=>{const sc=st.main;return (sc==='hp'?st.hp*.07:(sc==='def'||sc==='atkdef')?st.def:sc==='atkhp'?st.atk*st.hp/20000:st.atk)*(st.dmg||1)};
+const uqBaseDmg=st=>{const sc=st.main;return (sc==='hp'?st.hp*.07:(sc==='def'||sc==='atkdef')?st.def:sc==='atkhp'?st.atk+st.hp*.5:st.atk)*(st.dmg||1)};
 const uqHeal=(W,uid,p)=>{(W._uqHQ||(W._uqHQ=[])).push([uid,p])};
 const uqArFx=(W,x,y,col,txt)=>{if(!W.sim){W.fx.push({k:'ring',x,y,age:0,dur:.5,col,r0:12,r1:60});if(txt)W.nums.push({x,y:y-40,txt,age:0,col,big:1})}};
 
@@ -14063,18 +14064,18 @@ document.head.insertAdjacentHTML('beforeend',`<style>
      the total is the old single hit's, however many land.
    - Its effects go on with every hit that lands instead of once after the last: a stack of Chill (97_tower_glyphs.js), Slow
      (100%, resisted like any effect) and a 65% Silence.
-   Kindled Strings (passive): "Doubles the effect of damage over time and stacked [effects] (like chill), and ignites burn on hit.
-   Attack bar continues to increase per enemy ignited."
-   - Damage over time on her enemies counts double while she fights: Burn already did (75_mechanics.js), now Shock does too.
-   - Stacked effects work twice as hard on her enemies: each Chill stack takes 10% SPD and 20% attack bar instead of 5% and 10%
-     (CHILL.x), and Nutcracker breaks DEF twice as fast (still to −50%). A shatter still needs 5 stacks.
-   - Her hits still ignite the target's Burn, and her attack bar still fills 20% for each enemy she ignites (75_mechanics.js). */
-CHILL.x=t=>(t&&typeof igniterOn==='function'&&igniterOn(t))?2:1;
+   Kindled Strings (passive), revised the same day ("just like she doubles the potency of burn, she should [raise] the potency of
+   Chill ... the attack bar reduction, the −speed, and the blast upon reaching 5 stacks. She does not increase the number of stacks
+   per hit ... instead of double, it should be a 50% increase"): Burn, Shock and Chill on her enemies work ×1.5 (KAIA_X,
+   75_mechanics.js) while she fights. Chill: 7.5% SPD and 15% attack bar per stack, a 22.5% shatter; stacks still come one per hit.
+   Nutcracker also breaks DEF 50% faster (still to −50%). Her hits still ignite Burn (now ×1.5), and her bar fills 20% per enemy ignited.
+   Bow Draw and Crescendo now scale on ATK + 50% of max HP (scale 'atkhp', 75_mechanics.js; the arena uses the same). */
+CHILL.x=t=>(t&&typeof igniterOn==='function'&&igniterOn(t))?KAIA_X:1;   /* each stack's SPD cut and bar push, and the shatter, ×1.5 (2026-12-06) */
 /* Chill as a skill effect */
 {const base=applyEff;applyEff=function(src,t,e,sk){if(e&&e.t==='chill'){if(t&&!t.dead&&src&&src.side!==t.side)chillAdd(src,t,1);return}return base.apply(this,arguments)}}
 Object.assign(EFFN,{chill:'Chill'});try{Object.assign(EFFD,{chill:'−5% SPD and −10% attack bar per stack; 5 stacks shatter for 15% of max HP and stun'})}catch(e){}
 /* Shock doubles too while she fights */
-{const base=addShock;addShock=function(n,v,a){if(n&&B&&typeof igniterOn==='function'&&igniterOn(n))v*=2;return base.call(this,n,v,a)}}
+{const base=addShock;addShock=function(n,v,a){if(n&&B&&typeof igniterOn==='function'&&igniterOn(n))v=Math.round(v*KAIA_X);return base.call(this,n,v,a)}}
 /* Crescendo: 2–5 hits, each carrying the effects */
 {const base=doSkill;doSkill=function(u,i,target){const s=u&&u.skills&&u.skills[i];if(!B||!s||!s.rainN)return base.apply(this,arguments);
   const h0=s.hits,e0=s.eff,prev=B._kRain;s.hits=rint(s.rainN[0],s.rainN[1]);s.eff=[];B._kRain={s,eff:e0};
@@ -14086,7 +14087,7 @@ Object.assign(EFFN,{chill:'Chill'});try{Object.assign(EFFD,{chill:'−5% SPD and
 /* the words */
 {const base=descSkill;descSkill=function(s){if(!s||!s.rainN)return base(s);const t=base({...s,eff:[]});
   return t+` Strikes every enemy ${s.rainN[0]}–${s.rainN[1]} times (the hits share its damage); every hit adds a stack of Chill, Slows (100%) and has a 65% chance to Silence.`}}
-{const base=passiveText;passiveText=function(p){if(p&&p.type==='ignite')return `Passive. Damage over time on her enemies counts double while she fights (Burn takes 12% max HP a stack each turn; Shock hits twice as hard), and stacked effects work twice as hard (each Chill stack takes 10% SPD and 20% attack bar; Nutcracker breaks DEF twice as fast). Every hit she lands ignites all of the target’s Burn: every tick it has left goes off at once, at double strength. Her Attack Bar fills by ${p.atb||20}% for each enemy she ignites.`;return base.apply(this,arguments)}}
+{const base=passiveText;passiveText=function(p){if(p&&p.type==='ignite')return `Passive. Damage over time and stacked effects on her enemies work 50% harder while she fights: Burn takes 9% max HP a stack each turn, Shock hits 50% harder, and each Chill stack takes 7.5% SPD and 15% attack bar, with its shatter at 5 stacks dealing 22.5% of max HP (Nutcracker breaks DEF 50% faster too). Stacks still come one per hit. Every hit she lands ignites all of the target’s Burn: every tick it has left goes off at once, 50% stronger. Her Attack Bar fills by ${p.atb||20}% for each enemy she ignites.`;return base.apply(this,arguments)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -14111,7 +14112,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='92e9c1cb08',OFF_N=177;
+const OFF_VER='165af801f4',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
