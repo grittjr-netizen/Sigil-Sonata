@@ -10914,6 +10914,10 @@ CODES.IMABITCH={label:'Zach joins you',zach:true};
    fight, the return to the Story tab) waits a little longer (1.4 s or 1.3 s → 2.8 s) so the line can be read. Not in sims, runs or auto-repeats, and not if Zach is down. */
 const ZSAY_LINES=[['That was easy.',1],['Bitchen.',1],['Big Penis!',1],['Your moves are weak!',1],['I pity the fool!',1],['I love Guy\'s Christmas balls!',1],['You\'re out of the loop!',1]];
 function zachLine(){let r=R()*ZSAY_LINES.reduce((a,l)=>a+l[1],0);for(const [t,w] of ZSAY_LINES){if((r-=w)<0)return t}return ZSAY_LINES[0][0]}
+/* with Alexandria on the team (the user, 2026-12-06), he has more to say: about half his lines are these */
+const ZSAY_ALEX=['Did we win? I was distracted','Are they bigger?','Alexandria. How\'s your back?'];
+{const base=zachLine;zachLine=function(){const alex=B&&B.allies&&B.allies.some(u=>u.fk==='spellblade'&&u.el==='nature');
+  if(alex&&ZSAY_ALEX.length&&R()<.5)return ZSAY_ALEX[Math.floor(R()*ZSAY_ALEX.length)];return base.apply(this,arguments)}}
 function zachSay(u,line){document.querySelectorAll('.zbubf').forEach(e=>e.remove());const el=document.getElementById('u-'+u.bid);if(!el)return false;
   const r=el.getBoundingClientRect(),b=document.createElement('div');b.className='zbub zbubf';b.textContent=`“${line}”`;document.body.appendChild(b);
   const w=b.offsetWidth,cx=Math.min(innerWidth-8-w/2,Math.max(8+w/2,r.left+r.width/2));b.style.left=cx+'px';b.style.top=Math.max(b.offsetHeight+8,r.top-6)+'px';
@@ -14215,7 +14219,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='38a414e542',OFF_N=177;
+const OFF_VER='0874070fa3',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
