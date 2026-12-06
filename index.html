@@ -2809,7 +2809,10 @@ const STATUS_FX={mark:['#ff3b6b','fire','burst'],burn:['#ff6a1a','fire','rise'],
 const bigSkill=s=>!!s.mult&&(s.mult>=6||s.target==='allEnemies'||s.ignoreDef||s.execute);
 function fxOn(){return B&&!B.sim&&!RM()&&document.getElementById('fxl')}
 function uCenter(u){const el=document.getElementById('u-'+u.bid);if(!el)return null;const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height*.38}}
-function fxNode(cls,x,y,life,style){const L=document.getElementById('fxl');if(!L)return;const d=document.createElement('div');d.className='vfx '+cls;d.style.cssText=`left:${x}px;top:${y}px;${style||''}`;L.appendChild(d);setTimeout(()=>d.remove(),life/((B&&B.speed)||1)+60)}
+function fxNode(cls,x,y,life,style){const L=document.getElementById('fxl');if(!L)return;
+  /* 2026-12-06 (phone lag): when the effects layer is busy, drop the little particles first, then anything past 160 live nodes */
+  {const n=L.childElementCount;if(n>160||(n>60&&cls.startsWith('pt')))return}
+  const d=document.createElement('div');d.className='vfx '+cls;d.style.cssText=`left:${x}px;top:${y}px;${style||''}`;L.appendChild(d);setTimeout(()=>d.remove(),life/((B&&B.speed)||1)+60)}
 function particles(x,y,el,n,mode,spread){const c=FXC[el]||FXC.light;for(let i=0;i<n;i++){const a=Math.random()*6.283,d=spread*(.45+Math.random()*.75);
   let dx=Math.cos(a)*d,dy=Math.sin(a)*d;if(mode==='rise'){dx=(Math.random()-.5)*spread;dy=-(25+Math.random()*spread)}
   fxNode(`pt pt-${el} m-${mode}`,x,y,950,`--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;--c:${c[i%c.length]};--r:${Math.round(Math.random()*540-270)}deg;--s:${(.6+Math.random()*.9).toFixed(2)};animation-delay:${Math.round(Math.random()*90)}ms`)}}
@@ -2860,7 +2863,9 @@ function updUnit(u){const el=document.getElementById('u-'+u.bid);if(!el)return;p
   el.querySelector('.atb i').style.width=Math.min(100,u.atb/10)+'%';hpShow(u,el);el.classList.toggle('overkill',!!B.duel&&u.hp<=0&&!u.dead);
   {const sp=el.querySelector('.uspd'),v=Math.round(eSpd(u)),up=v>u.spd,dn=v<u.spd;sp.textContent=`SPD ${v}`;sp.className='uspd'+(up?' sup':dn?' sdn':'');
    sp.title=`Speed ${v}${up?` (base ${u.spd}, +30% from SPD▲)`:dn?` (base ${u.spd}, −30% from SLOW)`:''}. Faster fighters fill their Attack Bar sooner.`}
-  el.querySelector('.st').innerHTML=Object.entries(u.buffs).map(([k,v])=>`<span class="b" title="${EFFN[k]}: ${EFFD[k]||''}">${STL[k]}${v.turns}</span>`).join('')+Object.entries(u.debuffs).map(([k,v])=>{const n=k==='burn'?burnN(u):0;return `<span class="d" title="${n?`Burn ×${n}: loses ${n*(u.titan?4:6)}% max HP each turn (stacks up to ${BURN_MAX})`:EFFN[k]+': '+(EFFD[k]||'')}">${STL[k]}${n>1?'×'+n+' ':''}${v.turns}</span>`}).join('');
+  /* 2026-12-06 (phone lag deep in the Endless Horde): the status row is rebuilt only when it changes, not on every update,
+     and Chill shows its stacks (chillChip, 97_tower_glyphs.js) */
+  {const stEl=el.querySelector('.st'),stH=Object.entries(u.buffs).map(([k,v])=>`<span class="b" title="${EFFN[k]}: ${EFFD[k]||''}">${STL[k]}${v.turns}</span>`).join('')+Object.entries(u.debuffs).map(([k,v])=>{const n=k==='burn'?burnN(u):0;return `<span class="d" title="${n?`Burn ×${n}: loses ${n*(u.titan?4:6)}% max HP each turn (stacks up to ${BURN_MAX})`:EFFN[k]+': '+(EFFD[k]||'')}">${STL[k]}${n>1?'×'+n+' ':''}${v.turns}</span>`}).join('')+(typeof chillChip==='function'?chillChip(u):'');if(stEl._h!==stH){stEl._h=stH;stEl.innerHTML=stH}}
   el.classList.toggle('dead',u.dead);el.classList.toggle('turn',B.actor===u);el.classList.toggle('charging',u.charging!=null&&!u.dead);
   const on=new Set([...Object.keys(u.buffs),...Object.keys(u.debuffs)]);STATUS_KEYS.forEach(k=>el.classList.toggle('st-'+k,on.has(k)&&!u.dead));}
 function updAll(){[...B.allies,...B.enemies].forEach(updUnit)}
@@ -12127,7 +12132,12 @@ function chillAdd(a,t,n){if(!B||!t||t.dead||!a||t.side===a.side)return;if(t.buff
   if(c.n>=CHILL.need(a)){c.n=0;twSpdM(t);floatT(t,'❄️ Shatter!','crit');twRaw(a,t,t.maxHp*(t.titan?.1:CHILL.dmg)*CHILL.x(t),'❄️');
     if(!t.dead&&!t.buffs.immune&&!CHILL.noStun(t)){putDebuff(t,'stun',1);statusFx(t,'stun')}return}
   twSpdM(t);floatT(t,`🥶 Chill ×${c.n}`,'fx')}
-{const base=endTurn;endTurn=function(u){const r=base.apply(this,arguments);if(u&&u._chill&&u._chill.n>0&&--u._chill.turns<=0){u._chill.n=0;twSpdM(u)}return r}}
+{const base=endTurn;endTurn=function(u){const r=base.apply(this,arguments);if(u&&u._chill&&u._chill.n>0&&--u._chill.turns<=0){u._chill.n=0;twSpdM(u);try{updUnit(u)}catch(e){}}return r}}
+/* Chill's chip in a unit's status row, with its stacks (the user, 2026-12-06: "what is the indicator where this is more than one
+   stack?"). updUnit adds it (a base edit); the row is rebuilt only when it changes. */
+function chillChip(u){const c=u&&u._chill;if(!c||!(c.n>0)||u.dead)return '';const x=CHILL.x(u),sp=+(5*x*c.n).toFixed(1),bar=Math.round(10*x);
+  return `<span class="d chl" title="Chill ×${c.n}: −${sp}% SPD, and each new stack pushes the attack bar back ${bar}%. At 5 stacks it shatters for ${Math.round(CHILL.dmg*x*100)}% of max HP and stuns. Melts ${c.turns} turn${c.turns===1?'':'s'} after the last stack.">CHILL×${c.n}</span>`}
+document.head.insertAdjacentHTML('beforeend','<style>.st .d.chl{background:#123a52;color:#bfefff;border-color:#5fc8ff}</style>');
 /* crits, seen as they're announced (hit() keeps its crit roll to itself) */
 {const base=floatT;floatT=function(u,t){if(B&&typeof t==='string'&&t.startsWith('CRIT '))B._crit=(B._crit||0)+1;return base.apply(this,arguments)}}
 /* healing past full becomes a Shield, no cap: Evergreen, and anything else that adds a test here (the Unique Evergreen Heart) */
@@ -14119,6 +14129,9 @@ Object.assign(EFFN,{chill:'Chill'});try{Object.assign(EFFD,{chill:'−5% SPD and
 {const base=descSkill;descSkill=function(s){if(!s||!s.rainN)return base(s);
   return `Strikes all enemies ${s.rainN[0]}–${s.rainN[1]} times for ${Math.round(s.mult*100)}% of ATK + 50% max HP in total. Each hit: Chill, Slow, 65% Silence.`}}
 {const base=passiveText;passiveText=function(p){if(p&&p.type==='ignite')return `Passive. Burn, Shock and Chill on enemies are 50% stronger. Her hits ignite Burn, and each enemy ignited gives her ${p.atb||20}% Attack Bar.`;return base.apply(this,arguments)}}
+/* crowded battles (the Endless Horde's 10 enemies), 2026-12-06 phone lag: a third of the little particles per impact/status flash
+   while more than 5 enemies stand; the flashes themselves stay */
+{const base=particles;particles=function(x,y,el,n){if(B&&!B.sim&&B.enemies&&alive(B.enemies).length>5)n=Math.max(2,Math.ceil(n/3));return base.call(this,x,y,el,n,...[].slice.call(arguments,4))}}
 /* ---- 99r_sword_crit.js ---- */
 /* ============ The sword crit (2026-12-06, the user, with their recording "Sword Slash Crit") ============
    "Update the critical sound for sword and blade users. Use the recording as an example of the sound I want to capture."
@@ -14201,7 +14214,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='0e7db1453f',OFF_N=177;
+const OFF_VER='18eed244fc',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
