@@ -9987,7 +9987,7 @@ function gearSwap(a,b){const A=getMon(a),Bm=getMon(b);if(!A||!Bm)return;const ga
   persist();closeModal();toast(`${monName(A)} and ${monName(Bm)} swapped gear.`);refresh()}
 /* ---- 81_resonance.js ---- */
 /* ============ Resonance (2026-11-28) ============
-   The siege pays Resonant Notes (♪, S.notes). Spending them raises one monster's Resonance (m.res, 0–10):
+   The Christmas Hoard's presents pay Resonant Notes (♪, S.notes; the Siege paid them until it was retired on 2026-12-05). Spending them raises one monster's Resonance (m.res, 0–10):
    every level +2% HP, ATK and DEF; Resonance 5 strengthens its second skill (+15% power, +15 to its effect chances);
    Resonance 10 gives its third skill (or, without one, its passive) a Resonant upgrade: −1 cooldown and +15% power,
    or +25% to a passive's value. Each level costs more than the last. */
@@ -10009,7 +10009,7 @@ function resPanel(m){const r=resOf(m),cost=r<RES_MAX?RES_COST[r]:0,can=r<RES_MAX
   if(!r&&!NOTES()&&!(typeof siegeOpen==='function'&&siegeOpen()))return '';
   return `<div class="sect respanel"><h4>♪ Resonance ${r}/${RES_MAX}</h4>
    <p class="small" style="margin:0 0 6px">${r?`+${2*r}% HP, ATK and DEF. `:''}${r>=5?'Its second skill resonates (+15% power and effect chance). ':'At 5: its second skill resonates. '}${r>=RES_MAX?'Its third skill (or passive) has its Resonant upgrade.':'At 10: its third skill (or passive) gets a Resonant upgrade.'}</p>
-   <div class="row" style="gap:8px;align-items:center"><button class="btn sm gold" ${can?'':'disabled'} onclick="resUp(${m.uid})">${r>=RES_MAX?'Fully resonant':`Resonate · ♪${cost}`}</button><span class="muted small">You have ♪${fmt(NOTES())} Resonant Notes, earned in the Long Discord Siege.</span></div></div>`}
+   <div class="row" style="gap:8px;align-items:center"><button class="btn sm gold" ${can?'':'disabled'} onclick="resUp(${m.uid})">${r>=RES_MAX?'Fully resonant':`Resonate · ♪${cost}`}</button><span class="muted small">You have ♪${fmt(NOTES())} Resonant Notes, found in the Christmas Troll's hoard.</span></div></div>`}
 function resUp(uid){const m=getMon(uid);if(!m)return;const r=resOf(m);if(r>=RES_MAX)return;const c=RES_COST[r];if(NOTES()<c)return toast(`Resonance ${r+1} costs ♪${c} Resonant Notes.`);
   S.notes=NOTES()-c;m.res=r+1;persist();sound('up4');toast(`${monName(m)} resonates: Resonance ${m.res}.`);refresh()}
 {const base=monDetail;monDetail=function(uid){let h=base(uid);const m=getMon(uid);if(!m)return h;
@@ -10018,235 +10018,14 @@ function resUp(uid){const m=getMon(uid);if(!m)return;const r=resOf(m);if(r>=RES_
 {const base=mcard;mcard=function(m,o={}){const h=base(m,o),r=resOf(m);if(!r)return h;const i=h.lastIndexOf('</button>');return h.slice(0,i)+`<span class="resb" title="Resonance ${r}">♪${r}</span>`+h.slice(i)}}
 {const st=document.createElement('style');st.textContent=`html body .mcard .resb{position:absolute;left:4px;bottom:22px;z-index:3;font-size:10px;font-weight:800;line-height:1;padding:2px 4px;border-radius:6px;background:#2a1d3acc;color:#e9c6ff;border:1px solid #b78ae0}
  html body .respanel h4{color:#e9c6ff}`;document.body.appendChild(st)}
-/* ---- 82_siege.js ---- */
-/* ============ The Long Discord Siege (2026-11-28) ============
-   An endgame war campaign on the Ashura Front, unlocked after the story and all five Fragments of Song.
-   · A campaign lasts 3 days (by the same daily reset as The Way). 8 actions a day, +1 for each Supply Depot held.
-   · Up to 4 war-bands of 5 monsters. Wounds last the whole campaign; a fallen monster is out until the next one.
-   · Actions: Move (one road; empty places are taken by walking in), Attack (a battle you play), Fortify (+30% DEF when
-     defending), Rest (+30% HP, full at Camp), Scout (reveal a place's garrison).
-   · After every 2 of your actions the enemy moves: its war-bands march on what you hold, attack it (those battles are
-     played out automatically and reported), and each enemy War-camp sends out a new band every day.
-   · Places matter: Watchtowers widen what you can see, Shrines heal, Forges add +15% ATK to attacks made from them,
-     Bridges and Passes block enemy marches, Depots give actions, War-camps spawn enemies, and the Citadel can only
-     be attacked while you hold both Gates.
-   · The Citadel's Dissonant Titan has three phases: a reflecting ward until stripped, then it silences your strongest
-     attacker, and below 30% HP it attacks twice.
-   · Score: Citadel taken, places held, days to spare, monsters lost → Bronze, Silver, Gold or Resonant, paid in ♪. */
-const SG_DAYS=3,SG_ACTS=8,SG_BANDS=4,SG_BAND_N=5;
-/* siege levels: enemy strength (tuned by simulation for 6★ Lv60 awakened, maxed skills, two Lv20 glyphs per piece) */
-/* each level: boost multiplies enemy HP/ATK/DEF; spd multiplies their Speed; acc, cr and cd are added. Endgame teams
-   carry twelve Lv20 glyphs each (+277 SPD or +369% ATK apiece), so siege enemies are built to match them. */
-/* tuned by simulation against fresh bands of that power: Siege I ≈ 95% at the Gates and 93% against the Titan,
-   Siege II ≈ 83% and 73%, Siege III ≈ 57% and 35% (75% at mid-map garrisons). Wounds carry, so the campaign is harder. */
-const SG_LV=[{n:'Siege I',boost:4.5,spd:6,acc:60,cr:20,cd:80,pay:.5},{n:'Siege II',boost:4.5,spd:7.5,acc:80,cr:30,cd:120,pay:.75},{n:'Siege III',boost:4.5,spd:9,acc:100,cr:40,cd:160,pay:1}];
-const SG_NODES=[
- {id:0,k:'camp',n:'Camp',x:50,y:132},
- {id:1,k:'tower',n:'West Watchtower',x:20,y:112},{id:2,k:'shrine',n:'Shrine of the Ford',x:80,y:112},
- {id:3,k:'forge',n:'War-house Forge',x:12,y:88},{id:4,k:'bridge',n:'Bone Bridge',x:50,y:92},{id:5,k:'depot',n:'Supply Depot',x:88,y:88},
- {id:6,k:'warcamp',n:'West War-camp',x:22,y:66},{id:7,k:'pass',n:'Colossus Pass',x:50,y:64},{id:8,k:'warcamp',n:'East War-camp',x:78,y:66},
- {id:9,k:'shrine',n:'Shrine of Ash',x:14,y:42},{id:10,k:'tower',n:'East Watchtower',x:86,y:42},{id:11,k:'depot',n:'Legion Depot',x:50,y:40},
- {id:12,k:'gate',n:'West Gate',x:32,y:20},{id:13,k:'gate',n:'East Gate',x:68,y:20},
- {id:14,k:'citadel',n:'The Citadel',x:50,y:6}];
-const SG_EDGES=[[0,1],[0,2],[1,3],[1,4],[2,4],[2,5],[3,6],[4,7],[5,8],[6,7],[7,8],[6,9],[8,10],[7,11],[9,12],[11,12],[11,13],[10,13],[12,14],[13,14]];
-const SG_K={camp:{i:'🏕️',t:'Bands resting here heal fully.'},tower:{i:'🗼',t:'Shows enemy war-bands two roads away.'},shrine:{i:'⛩️',t:'A band stationed here heals 25% each day.'},
- forge:{i:'⚒️',t:'Bands attacking from here get +15% ATK.'},bridge:{i:'🌉',t:'A chokepoint: enemy bands cannot march past it while you hold it.'},pass:{i:'⛰️',t:'A chokepoint: enemy bands cannot march past it while you hold it.'},
- depot:{i:'📦',t:'+1 action each day.'},warcamp:{i:'⚑',t:'Sends out a new enemy war-band each day while the enemy holds it.'},gate:{i:'🚪',t:'Hold both Gates to attack the Citadel.'},
- citadel:{i:'🏯',t:'The Dissonant Titan. Take it to win the siege.'}};
-const SG_TRAITS={ironclad:{n:'Ironclad',t:'Enemies have +25% DEF.'},fervor:{n:'Fervor',t:'Enemies have +12% SPD.'},thirst:{n:'Bloodthirst',t:'Enemies heal for 15% of the damage they deal.'},
- warded:{n:'Warded',t:'Enemies start each battle Immune for 1 turn.'},bulwark:{n:'Bulwark',t:'Enemies have +20% HP.'},fury:{n:'Fury',t:'Enemies have +12% ATK.'}};
-const sgAdj=id=>SG_EDGES.filter(e=>e[0]===id||e[1]===id).map(e=>e[0]===id?e[1]:e[0]);
-const sgDepth=id=>({0:0,1:1,2:1,3:2,4:2,5:2,6:3,7:3,8:3,9:4,10:4,11:4,12:5,13:5,14:6})[id];
-const SG=()=>{S.siege=S.siege||{best:0,c:null,hist:[]};return S.siege};
-function siegeOpen(){if(!S)return false;try{const la=STORY.length-1,lc=STORY[la].chapters.length-1;return fragCount()>=5&&chDoneAt([la,lc])}catch(e){return false}}
-const sgDayIdx=c=>{const d0=new Date(c.d0+'T00:00:00Z').getTime(),d=new Date(dayKey()+'T00:00:00Z').getTime();return Math.round((d-d0)/864e5)};
-const sgRng=(c,salt)=>{let h=hash(c.seed+'|'+salt);return ()=>{h=mix32(h+0x9e3779b9);return (h>>>0)/4294967296}};
-
-/* ---------- a new campaign ---------- */
-function sgNewCampaign(lv,bands){const G=SG(),seed=Date.now()+'';const rnd=sgRng({seed},'traits');const tk=Object.keys(SG_TRAITS).sort(()=>rnd()-.5).slice(0,2);
-  const c={seed,lv,d0:dayKey(),day:0,acts:0,tick:0,over:false,traits:tk,log:[],seen:{},
-    own:{},bands:bands.map((uids,i)=>({id:i,uids:uids.slice(0,SG_BAND_N),at:0,hp:{},fort:false})),foes:[],fid:1,fallen:0};
-  SG_NODES.forEach(n=>c.own[n.id]=n.id===0?'you':n.id<=5?'none':'foe');
-  /* garrisons on every enemy place, stronger toward the Citadel */
-  SG_NODES.filter(n=>n.id>5).forEach(n=>c.foes.push(sgFoe(c,n.id,n.k==='citadel'?'titan':'garrison')));
-  G.c=c;sgDayStart(c,true);persist();return c}
-function sgFoe(c,at,kind){const rnd=sgRng(c,'foe'+c.fid),fams=FAMILIES.filter(f=>f.nat>=4),n=kind==='raid'?4:5;
-  const specs=Array.from({length:n},()=>({fk:fams[Math.floor(rnd()*fams.length)].key,el:ELEMENTS[Math.floor(rnd()*5)]}));
-  if(kind==='titan')specs[2]={fk:'colossus',el:'shadow',boss:true};
-  return {id:c.fid++,at,kind,str:1+.10*sgDepth(at)+(kind==='raid'?.05*c.day:0),specs,hp:{}}}
-function sgSpecs(c,f){const L=SG_LV[c.lv];return f.specs.map(s=>({fam:FAM[s.fk],el:s.el,P:60,boss:!!s.boss,pvp:{boost:+(L.boost*f.str).toFixed(3),aw:true,sl:5}}))}
-
-/* ---------- days and actions ---------- */
-const sgActsMax=c=>SG_ACTS+SG_NODES.filter(n=>n.k==='depot'&&c.own[n.id]==='you').length;
-function sgDayStart(c,first){
-  if(!first){c.acts=0;c.tick=0;
-    /* shrines heal, war-camps send out a band */
-    c.bands.forEach(b=>{if(SG_NODES[b.at].k==='shrine'&&c.own[b.at]==='you')sgHeal(b,.25)});
-    SG_NODES.filter(n=>n.k==='warcamp'&&c.own[n.id]==='foe').forEach(n=>{if(!c.foes.some(f=>f.at===n.id&&f.kind==='raid'))c.foes.push(sgFoe(c,n.id,'raid'))});
-    c.log.unshift(`Day ${c.day+1} dawns.`)}}
-function sgCheckDay(){const G=SG(),c=G.c;if(!c||c.over)return;const d=sgDayIdx(c);
-  if(d>=SG_DAYS){sgFinish(c,'time');return}
-  while(c.day<d){c.day++;sgDayStart(c,false)}}
-function sgHeal(b,k){sgLive(b).forEach(uid=>{const h=b.hp[uid]==null?1:b.hp[uid];b.hp[uid]=Math.min(1,h+k)})}
-const sgLive=b=>b.uids.filter(uid=>getMon(uid)&&(b.hp[uid]==null||b.hp[uid]>0));
-const sgFoeAt=(c,id)=>c.foes.find(f=>f.at===id);
-const sgBandAt=(c,id)=>c.bands.find(b=>b.at===id&&sgLive(b).length);
-function sgVisible(c,id){if(c.own[id]==='you'||c.seen[id]===c.day)return true;const mine=SG_NODES.filter(n=>c.own[n.id]==='you'||c.bands.some(b=>b.at===n.id)).map(n=>n.id);
-  const near=new Set(mine.flatMap(sgAdj));if(near.has(id))return true;
-  const towers=SG_NODES.filter(n=>n.k==='tower'&&c.own[n.id]==='you').map(n=>n.id);return towers.some(t=>sgAdj(t).some(a=>a===id||sgAdj(a).includes(id)))}
-function sgSpend(c,n){if(c.acts+n>sgActsMax(c)){toast('No actions left today. They refill at the daily reset.');return false}c.acts+=n;c.tick+=n;return true}
-function sgAfterAction(c){while(c.tick>=2&&!c.over){c.tick-=2;sgEnemyTurn(c)}persist();if(SC||B)return;openSiege()}
-
-/* ---------- your actions ---------- */
-function sgMove(bi,to){const c=SG().c,b=c.bands[bi];if(!c||c.over||!b)return;if(!sgAdj(b.at).includes(to))return;
-  const f=sgFoeAt(c,to);if(f)return toast('An enemy war-band holds it. Attack it instead.');
-  if(to===14)return toast('The Citadel must be attacked.');if(!sgSpend(c,1))return;
-  b.at=to;b.fort=false;const was=c.own[to];c.own[to]='you';c.log.unshift(`${sgBandName(b)} ${was==='you'?'moves to':'takes'} ${SG_NODES[to].n}.`);sgAfterAction(c)}
-function sgRest(bi){const c=SG().c,b=c.bands[bi];if(!c||c.over||!b)return;if(!sgSpend(c,1))return;sgHeal(b,b.at===0?1:.3);c.log.unshift(`${sgBandName(b)} rests${b.at===0?' at Camp and is fully healed':''}.`);sgAfterAction(c)}
-function sgFortify(bi){const c=SG().c,b=c.bands[bi];if(!c||c.over||!b)return;if(b.fort)return toast('Already dug in.');if(!sgSpend(c,1))return;b.fort=true;c.log.unshift(`${sgBandName(b)} digs in at ${SG_NODES[b.at].n}.`);sgAfterAction(c)}
-function sgScout(id){const c=SG().c;if(!c||c.over)return;if(!sgSpend(c,1))return;c.seen[id]=c.day;c.log.unshift(`Scouts report on ${SG_NODES[id].n}.`);sgAfterAction(c)}
-function sgBandName(b){return `Band ${b.id+1}`}
-function sgCanAttack(c,b,to){if(!sgAdj(b.at).includes(to))return false;if(!sgFoeAt(c,to))return false;if(to===14&&!(c.own[12]==='you'&&c.own[13]==='you'))return false;return true}
-function sgAttack(bi,to){const c=SG().c,b=c.bands[bi];if(!c||c.over||!b)return;if(!sgCanAttack(c,b,to))return toast(to===14?'Hold both Gates to attack the Citadel.':'Nothing to attack there.');
-  if(!sgLive(b).length)return toast('This band has no one left standing.');if(!sgSpend(c,1))return;persist();sgBattle(bi,to)}
-
-/* ---------- battles ---------- */
-function sgUnits(c,b,forAttack){const forge=forAttack&&SG_NODES[b.at].k==='forge'&&c.own[b.at]==='you';
-  return sgLive(b).map(uid=>{const u=playerUnit(getMon(uid));const h=b.hp[uid];u.hp=h==null?u.maxHp:Math.max(1,Math.round(u.maxHp*h));
-    if(forge)u.atk=Math.round(u.atk*1.15);if(!forAttack&&b.fort)u.def=Math.round(u.def*1.3);return u})}
-function sgFoeUnits(c,f){const L=SG_LV[c.lv];return sgSpecs(c,f).map((sp,i)=>{const u=enemyUnit(sp,i);const tr=c.traits;
-  u.spd=Math.round(u.spd*L.spd);u.acc=(u.acc||0)+L.acc;u.cr=Math.min(100,(u.cr||0)+L.cr);u.cd=(u.cd||0)+L.cd;
-  if(tr.includes('ironclad'))u.def=Math.round(u.def*1.25);if(tr.includes('fervor'))u.spd=Math.round(u.spd*1.12);if(tr.includes('fury'))u.atk=Math.round(u.atk*1.12);
-  if(tr.includes('bulwark')){u.maxHp=Math.round(u.maxHp*1.2)}if(tr.includes('thirst'))u.leech=(u.leech||0)+15;
-  const h=f.hp[i];u.hp=h==null?u.maxHp:Math.max(1,Math.round(u.maxHp*h));if(tr.includes('warded'))u.buffs.immune={turns:1};
-  if(sp.boss)Object.assign(u,{titan:false,sgTitan:true,name:'Dissonant Titan'});return u})}
-function sgTitanSetup(){const t=B&&B.enemies.find(u=>u.sgTitan);if(!t)return;t.buffs.reflect={turns:999,val:50};t.sgPhase=1;if(!B.sim)floatT(t,'Ward: reflects 50% until stripped','fx')}
-function sgBattle(bi,to){const c=SG().c,b=c.bands[bi],f=sgFoeAt(c,to);
-  MS.length=0;drawModal();bseq++;
-  B={id:bseq,dk:'siege',s:to,st:{waves:[[]],cost:0},stats:{},allies:sgUnits(c,b,true),enemies:[],wave:0,auto:S.settings.auto,speed:S.settings.speed,over:false,waiting:null,sel:0,actor:null,turns:0,run:'siege',sg:{bi,to,fid:f.id},curses:[]};
-  B.enemies=sgFoeUnits(c,f);assignHomes(B.enemies);applyAuras(B.allies);applyAuras(B.enemies);applyOpeners(B.allies,B.enemies);applyOpeners(B.enemies,B.allies);sgTitanSetup();
-  const el=document.getElementById('battle');el.hidden=false;document.body.style.overflow='hidden';drawBattle();bmsg(`${SG_NODES[to].n}`);later(step,900)}
-/* the Titan's phases */
-{const base=bulwarkProc;bulwarkProc=function(u){base(u);if(!B||!u||!u.sgTitan||u.dead)return;const r=u.hp/u.maxHp;
-  if(u.sgPhase===1&&!u.buffs.reflect){u.sgPhase=2;if(!B.sim)floatT(u,'Phase 2: the Titan silences','fx')}
-  if(u.sgPhase>=2){const foes=alive(u.side==='e'?B.allies:B.enemies).sort((a,b)=>b.atk-a.atk);if(foes[0])applyEff(u,foes[0],{t:'silence',ch:100,turns:1})}
-  if(r<.3&&u.sgPhase<3){u.sgPhase=3;if(!u.skills.some(s=>s.pv&&s.pv.type==='twice'))u.skills.push({name:'Dissonant Fury',passive:true,target:'self',pv:{type:'twice'},hits:1,eff:[],self:[],pre:[],mult:0,cd:0,cdLeft:0});if(!B.sim)floatT(u,'Phase 3: it attacks twice','crit')}}}
-function sgRecord(c,b,allies){allies.forEach(u=>{b.hp[u.uid]=u.dead?0:Math.max(0,Math.min(1,u.hp/u.maxHp))})}
-function sgFoeRecord(f,enemies){enemies.forEach((u,i)=>{f.hp[i]=u.dead?0:Math.max(0,Math.min(1,u.hp/u.maxHp))})}
-{const base=runRecord;runRecord=function(){if(B&&B.run==='siege'){const c=SG().c;if(c){sgRecord(c,c.bands[B.sg.bi],B.allies);const f=c.foes.find(x=>x.id===B.sg.fid);if(f)sgFoeRecord(f,B.enemies)}return}return base()}}
-{const base=runWin;runWin=function(){if(!(B&&B.run==='siege'))return base();B.over=true;sound('win');document.getElementById('skbar').innerHTML='';bmsg('Victory!');runRecord();
-  const c=SG().c,{bi,to,fid}=B.sg,b=c.bands[bi];c.foes=c.foes.filter(f=>f.id!==fid);c.own[to]='you';b.at=to;b.fort=false;c.log.unshift(`${sgBandName(b)} takes ${SG_NODES[to].n}!`);
-  sgCountFallen(c);if(to===14)sgFinish(c,'citadel');persist();setTimeout(()=>{endBattle();if(!c.over)sgAfterAction(c);else openSiege()},1300)}}
-{const base=runLose;runLose=function(why){if(!(B&&B.run==='siege'))return base(why);if(B.over&&why!=='fled')return;B.over=true;sound('lose');runRecord();
-  const c=SG().c,{bi,to}=B.sg,b=c.bands[bi];c.log.unshift(`${sgBandName(b)} ${why==='fled'?'pulls back from':'is driven back from'} ${SG_NODES[to].n}.`);sgCountFallen(c);persist();
-  const go=()=>{endBattle();sgAfterAction(c)};if(why==='fled')go();else{bmsg('Defeat…');setTimeout(go,1300)}}}
-function sgCountFallen(c){c.fallen=c.bands.reduce((a,b)=>a+b.uids.filter(uid=>b.hp[uid]===0).length,0)}
-/* an enemy attack on a place you hold: played out automatically */
-function sgDefend(c,f,b){const saved=B;bseq++;
-  B={id:bseq,sim:true,q:[],dk:'siege',s:f.at,st:{waves:[[]]},allies:[],enemies:[],wave:0,auto:true,speed:1,over:false,waiting:null,sel:0,actor:null,turns:0};
-  B.allies=sgUnits(c,b,false);B.enemies=sgFoeUnits(c,f);
-  B.allies.forEach((u,i)=>{u.side='a'});assignHomes(B.allies);assignHomes(B.enemies);applyAuras(B.allies);applyAuras(B.enemies);applyOpeners(B.allies,B.enemies);applyOpeners(B.enemies,B.allies);sgTitanSetup();
-  B.q.push(step);let g=0;while(B.q.length&&!B.over&&g++<12000)B.q.shift()();const won=B.res==='win';sgRecord(c,b,B.allies);sgFoeRecord(f,B.enemies);B=saved;return won}
-
-/* ---------- the enemy's turn ---------- */
-function sgPath(c,from){/* next step toward the nearest place you hold, never through a chokepoint you hold */
-  const block=id=>(SG_NODES[id].k==='bridge'||SG_NODES[id].k==='pass')&&c.own[id]==='you';
-  const q=[[from,null]],seen=new Set([from]);while(q.length){const [id,first]=q.shift();
-    for(const a of sgAdj(id)){if(seen.has(a))continue;seen.add(a);const f0=first==null?a:first;if(c.own[a]==='you'||c.bands.some(b=>b.at===a&&sgLive(b).length))return f0;if(!block(a))q.push([a,f0])}}return null}
-function sgEnemyTurn(c){if(c.over)return;
-  c.foes.filter(f=>f.kind==='raid').forEach(f=>{if(c.over)return;const nx=sgPath(c,f.at);if(nx==null)return;
-    const b=sgBandAt(c,nx);
-    if(c.own[nx]==='you'||b){if(nx===0&&!b){c.log.unshift(`An enemy band probes your Camp and is driven off by the camp guard.`);return}
-      if(b){const won=sgDefend(c,f,b);sgCountFallen(c);
-        if(won){c.foes=c.foes.filter(x=>x!==f);c.log.unshift(`⚔ An enemy band attacked ${SG_NODES[nx].n}. ${sgBandName(b)} held it and broke them.`)}
-        else if(nx===0){c.log.unshift(`⚔ An enemy band stormed your Camp. ${sgBandName(b)} was mauled but the Camp held; the enemy fell back.`)}
-        else{c.own[nx]='foe';f.at=nx;const back=sgRetreat(c,b);c.log.unshift(`⚔ An enemy band attacked ${SG_NODES[nx].n} and drove ${sgBandName(b)} back${back!=null?' to '+SG_NODES[back].n:''}.`)}}
-      else{c.own[nx]='foe';f.at=nx;c.log.unshift(`⚑ The enemy retook ${SG_NODES[nx].n}.`)}}
-    else{if(!sgFoeAt(c,nx)){f.at=nx;if(c.own[nx]==='none')c.own[nx]='foe'}}});
-  /* garrisons next to your bands may sortie against a weakened band */
-  persist()}
-function sgRetreat(c,b){if(b.at===0)return 0;const q=[b.at],seen=new Set([b.at]);while(q.length){const id=q.shift();for(const a of sgAdj(id)){if(seen.has(a))continue;seen.add(a);if(c.own[a]==='you'&&!sgFoeAt(c,a)){b.at=a;b.fort=false;return a}q.push(a)}}b.at=0;return 0}
-
-/* ---------- the end ---------- */
-const SG_TIERS=[{n:'Resonant',i:'♪',min:220,notes:90},{n:'Gold',i:'🥇',min:170,notes:60},{n:'Silver',i:'🥈',min:120,notes:35},{n:'Bronze',i:'🥉',min:60,notes:15}];
-function sgScore(c){const held=SG_NODES.filter(n=>c.own[n.id]==='you').length,cit=c.own[14]==='you';
-  const spare=cit?Math.max(0,SG_DAYS-1-sgDayIdx(c)):0;return {held,cit,spare,pts:Math.max(0,(cit?100:0)+10*held+30*spare-8*c.fallen)}}
-function sgFinish(c,why){if(c.over)return;c.over=true;const G=SG(),sc=sgScore(c);let tier=SG_TIERS.find(t=>sc.pts>=t.min&&(t.min<120||sc.cit))||null;
-  const L=SG_LV[c.lv],lines=[];
-  if(tier){const notes=Math.round(tier.notes*L.pay);S.notes=(S.notes||0)+notes;lines.push(`♪ ${notes} Resonant Notes`);givePrize({gold:Math.round(200000*L.pay*(tier.notes/60)),gems:Math.round(150*L.pay)},lines);
-    if(sc.cit&&c.lv>=G.best)G.best=Math.min(SG_LV.length,c.lv+1)}
-  c.result={why,tier:tier&&tier.n,icon:tier&&tier.i,pts:sc.pts,held:sc.held,cit:sc.cit,spare:sc.spare,fallen:c.fallen,lines};
-  G.hist.unshift({d:dayKey(),lv:c.lv,tier:tier&&tier.n,pts:sc.pts});G.hist=G.hist.slice(0,10);c.log.unshift(sc.cit?'The Citadel falls. The siege is won.':'The siege ends.');persist()}
-
-/* ---------- the views ---------- */
-function openSiege(){sgCheckDay();ui.sgBand=ui.sgBand||0;openModal(siegeView)}
-function sgMap(c){const W=100,H=140,col=id=>c.own[id]==='you'?'#5ec27a':c.own[id]==='foe'?'#d0543f':'#8a7a62';
-  const lines=SG_EDGES.map(([a,b])=>{const A=SG_NODES[a],Bn=SG_NODES[b];return `<line x1="${A.x}" y1="${A.y}" x2="${Bn.x}" y2="${Bn.y}" stroke="#6b5a40" stroke-width=".8" stroke-dasharray="${c.own[a]==='you'&&c.own[b]==='you'?'0':'2 1.5'}"/>`}).join('');
-  const sel=c.bands[ui.sgBand],adj=sel?sgAdj(sel.at):[];
-  const nodes=SG_NODES.map(n=>{const f=sgFoeAt(c,n.id),vis=sgVisible(c,n.id),bands=c.bands.filter(b=>b.at===n.id&&sgLive(b).length);
-    return `<g class="sgn" onclick="sgTap(${n.id})" style="cursor:pointer"><circle cx="${n.x}" cy="${n.y}" r="${n.k==='citadel'?6:4.6}" fill="#1b140e" stroke="${col(n.id)}" stroke-width="${adj.includes(n.id)?1.6:.9}"/>
-     <text x="${n.x}" y="${n.y+1.6}" font-size="4.4" text-anchor="middle">${SG_K[n.k].i}</text>
-     ${f&&vis?`<text x="${n.x+5}" y="${n.y-3}" font-size="3.6" text-anchor="middle">${f.kind==='titan'?'👑':'👹'}</text>`:''}
-     ${bands.map((b,j)=>`<text x="${n.x-5-j*3}" y="${n.y-3}" font-size="3.2" fill="#f2c46a" font-weight="700">${b.id+1}</text>`).join('')}</g>`}).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" class="sgmap" role="img" aria-label="Siege map">${lines}${nodes}</svg>`}
-function sgTap(id){const c=SG().c;if(!c)return;ui.sgNode=id;drawModal()}
-function siegeView(){const G=SG(),c=G.c;
-  if(!siegeOpen())return `<h3>⚔️ The Long Discord Siege</h3><p>The war on the Ashura Front opens once your story is complete and you hold all five Fragments of Song.</p><p class="muted small">${fragCount()}/5 Fragments.</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Close</button></div>`;
-  if(!c||c.over&&ui.sgNew)return sgSetupView();
-  if(c.over)return sgResultView(c);
-  const sel=c.bands[ui.sgBand]||c.bands[0],left=sgActsMax(c)-c.acts,nd=ui.sgNode!=null?SG_NODES[ui.sgNode]:null;
-  const bandRow=c.bands.map((b,i)=>{const live=sgLive(b),hp=live.length?Math.round(live.reduce((a,uid)=>a+(b.hp[uid]==null?1:b.hp[uid]),0)/live.length*100):0;
-    return `<button class="chip ${i===ui.sgBand?'on':''}" onclick="ui.sgBand=${i};ui.sgNode=null;drawModal()">Band ${i+1} · ${SG_K[SG_NODES[b.at].k].i} · ${live.length}/${b.uids.length} · ${hp}%${b.fort?' · 🛡':''}</button>`}).join('');
-  const acts=[];if(sel&&sgLive(sel).length){
-    sgAdj(sel.at).forEach(to=>{const f=sgFoeAt(c,to),n=SG_NODES[to];
-      if(f&&sgCanAttack(c,sel,to))acts.push(`<button class="btn sm gold" onclick="sgAttack(${sel.id},${to})">⚔ Attack ${esc(n.n)}</button>`);
-      else if(f&&to===14)acts.push(`<button class="btn sm" disabled>⚔ Citadel: hold both Gates</button>`);
-      else if(!f&&to!==14)acts.push(`<button class="btn sm" onclick="sgMove(${sel.id},${to})">${c.own[to]==='you'?'→':'⚑'} ${c.own[to]==='you'?'Move to':'Take'} ${esc(n.n)}</button>`)});
-    acts.push(`<button class="btn sm" onclick="sgRest(${sel.id})">⛺ Rest${sel.at===0?' (full)':' (+30%)'}</button>`,`<button class="btn sm" ${sel.fort?'disabled':''} onclick="sgFortify(${sel.id})">🛡 Fortify</button>`)}
-  const info=nd?(()=>{const f=sgFoeAt(c,nd.id),vis=sgVisible(c,nd.id);
-    return `<div class="card sginfo"><b>${SG_K[nd.k].i} ${esc(nd.n)}</b> <span class="muted small">· ${c.own[nd.id]==='you'?'yours':c.own[nd.id]==='foe'?'enemy':'unclaimed'}</span><div class="small">${SG_K[nd.k].t}</div>
-     ${f?(vis?`<div class="small">${f.kind==='titan'?'👑 The Dissonant Titan and its guard':f.kind==='raid'?'👹 An enemy war-band (on the march)':'👹 Garrison'}: ${c.seen[nd.id]===c.day?f.specs.map(s=>`${ELEM[s.el].i} ${esc(FAM[s.fk].name)}`).join(', '):`${f.specs.length} monsters`} · strength ${Math.round(f.str*100)}</div>`:'<div class="small muted">Out of sight.</div>'):''}
-     ${f&&c.seen[nd.id]!==c.day?`<button class="btn sm" onclick="sgScout(${nd.id})">🔭 Scout (1 action)</button>`:''}</div>`})():'';
-  return `<h3>⚔️ The Long Discord Siege · ${SG_LV[c.lv].n}</h3>
-   <div class="row" style="justify-content:space-between;gap:8px"><span class="small"><b>Day ${c.day+1}/${SG_DAYS}</b> · Actions <b>${left}</b>/${sgActsMax(c)}</span><span class="small muted">${c.traits.map(t=>SG_TRAITS[t].n).join(' · ')}</span></div>
-   ${sgMap(c)}
-   <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${bandRow}</div>
-   ${sel?`<div class="row" style="gap:6px;flex-wrap:wrap">${acts.join('')}</div>`:''}
-   ${info}
-   <details class="sglog"><summary class="small">War report</summary><div class="small">${c.log.slice(0,14).map(l=>`<div>${esc(l)}</div>`).join('')}</div></details>
-   <p class="muted small">Enemy traits: ${c.traits.map(t=>`<b>${SG_TRAITS[t].n}</b>: ${SG_TRAITS[t].t}`).join(' ')} The enemy moves after every 2 of your actions. Tap a place on the map to learn more.</p>
-   <div class="row" style="justify-content:space-between"><button class="btn sm danger" onclick="sgAbandon(this)">Abandon</button><button class="btn" onclick="closeModal()">Close</button></div>`}
-function sgAbandon(btn){if(!btn.dataset.arm){btn.dataset.arm=1;btn.textContent='Tap again to abandon';return}const c=SG().c;if(c)sgFinish(c,'abandon');drawModal()}
-function sgResultView(c){const r=c.result||{};
-  return `<h3>⚔️ ${r.cit?'Victory':'The siege is over'} · ${SG_LV[c.lv].n}</h3>
-   <p>${r.tier?`<b>${r.icon} ${r.tier}</b>`:'No reward tier reached.'} · ${r.pts} points</p>
-   <p class="small">Citadel ${r.cit?'taken':'not taken'} · ${r.held} places held · ${r.spare} day${r.spare===1?'':'s'} to spare · ${r.fallen} echo${r.fallen===1?'':'es'} lost</p>
-   ${r.lines&&r.lines.length?`<p class="small">${r.lines.join(' · ')}</p>`:''}
-   <p class="muted small">Tiers: 🥉 Bronze 60 · 🥈 Silver 120 (Citadel needed) · 🥇 Gold 170 · ♪ Resonant 220. Points: Citadel 100, each place 10, each day to spare 30, each echo lost −8.</p>
-   <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" onclick="closeModal()">Close</button><button class="btn gold" onclick="ui.sgNew=1;ui.sgPick=null;drawModal()">New campaign</button></div>`}
-/* choose a siege level and form the war-bands */
-function sgSetupView(){const G=SG(),maxLv=Math.min(SG_LV.length-1,G.best||0);ui.sgLv=Math.min(ui.sgLv==null?maxLv:ui.sgLv,maxLv);
-  ui.sgPick=ui.sgPick||Array.from({length:SG_BANDS},()=>[]);ui.sgCur=ui.sgCur||0;const used=new Set(ui.sgPick.flat());
-  const list=S.mons.filter(m=>!isFod(m)).sort((a,b)=>power(b)-power(a)).slice(0,ui.sgLim||40);
-  return `<h3>⚔️ New siege campaign</h3>
-   <div class="mqf"><span class="mql">Siege level</span><div class="row">${SG_LV.map((L,i)=>`<button class="chip ${ui.sgLv===i?'on':''}" ${i>maxLv?'disabled':''} onclick="ui.sgLv=${i};drawModal()">${L.n}${i>maxLv?' 🔒':''}</button>`).join('')}</div></div>
-   <p class="muted small" style="margin:4px 0">Form up to ${SG_BANDS} war-bands of ${SG_BAND_N}. An echo can serve in only one band. Clear a level's Citadel to unlock the next.</p>
-   <div class="row" style="gap:6px;flex-wrap:wrap">${ui.sgPick.map((p,i)=>`<button class="chip ${ui.sgCur===i?'on':''}" onclick="ui.sgCur=${i};drawModal()">Band ${i+1} · ${p.length}/${SG_BAND_N}</button>`).join('')}</div>
-   <div class="mgrid" style="margin-top:8px">${list.map(m=>{const inB=ui.sgPick.findIndex(p=>p.includes(m.uid));return mcard(m,{click:`sgPickMon(${m.uid})`,tag:inB>=0?'BAND '+(inB+1):''})}).join('')}</div>
-   ${S.mons.filter(m=>!isFod(m)).length>(ui.sgLim||40)?`<button class="btn sm" onclick="ui.sgLim=(ui.sgLim||40)+40;drawModal()">Show more</button>`:''}
-   <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn" onclick="ui.sgNew=0;closeModal()">Cancel</button><button class="btn gold" ${ui.sgPick.some(p=>p.length)?'':'disabled'} onclick="sgStart()">Begin the siege</button></div>`}
-function sgPickMon(uid){const p=ui.sgPick,cur=p[ui.sgCur],at=p.findIndex(x=>x.includes(uid));
-  if(at>=0){p[at].splice(p[at].indexOf(uid),1)}else{if(cur.length>=SG_BAND_N)return toast(`A band holds ${SG_BAND_N}.`);cur.push(uid)}drawModal()}
-function sgStart(){const bands=ui.sgPick.filter(p=>p.length);if(!bands.length)return;sgNewCampaign(ui.sgLv,bands);ui.sgNew=0;ui.sgPick=null;ui.sgBand=0;ui.sgNode=null;drawModal()}
-/* on the Battle tab, beside the portals */
-{const base=portalsHTML;portalsHTML=function(){const h=base();if(!S)return h;const c=SG().c,open=siegeOpen();
-  const st=!open?`Opens after the story and all five Fragments`:c&&!c.over?`Day ${Math.min(SG_DAYS,sgDayIdx(c)+1)}/${SG_DAYS} · ${SG_LV[c.lv].n}`:'Ready for a new campaign';
-  return h+`<button class="portal siege ${c&&!c.over?'on':''}" onclick="openSiege()" style="margin-top:10px;width:100%"><span class="pring"><i></i><i></i></span><span class="ptxt"><b>⚔️ The Long Discord Siege</b><small>${st}</small></span></button>`}}
-{const st=document.createElement('style');st.textContent=`html body .sgmap{width:100%;max-width:420px;display:block;margin:6px auto;background:radial-gradient(circle at 50% 30%,#2a1f14,#120c08);border:1px solid #6b5a40;border-radius:12px;aspect-ratio:100/140}
- html body .sginfo{padding:8px 10px;margin-top:8px} html body .sglog{margin-top:8px} html body .sglog div{padding:2px 0;border-bottom:1px solid #ffffff10}
- html body .portal.siege{display:flex}`;document.body.appendChild(st)}
-/* a siege battle can't resume after a reload (the map decides what it means), so it never snapshots */
-{const base=bsnapSave;bsnapSave=function(now){if(B&&B.run==='siege')return;return base(now)}}
+/* ---- 82_siege_retired.js ---- */
+/* ============ The Long Discord Siege, retired (2026-12-05) ============
+   The user: "remove the Siege gameplay. It is quite lackluster and at the moment doesn't provide anything unique anymore in
+   terms of rewards." The module (the card on the Battle tab, the campaign map, its battles and its ♪ payouts) is out of the
+   build; its code is kept in art/retired/82_siege.js. Resonant Notes now come from the Christmas Hoard's presents.
+   Saves keep S.siege and every Note, Resonance level and Song-woken echo as they were.
+   A Siege battle saved mid-fight (B.run 'siege') can't come back without the module, so it is dropped quietly. */
+{const base=battleResume;battleResume=function(j){if(typeof j==='string'&&/"run":"siege"|"dk":"siege"/.test(j)){try{bsnapClear()}catch(e){}return false}return base.apply(this,arguments)}}
 /* ---- 83_songwoken.js ---- */
 /* ============ Song-woken: a second awakening for the ten Song-kin (2026-11-28) ============
    Needs: the Song-kin awakened and at Resonance 5, plus ♪80 Resonant Notes. Grants +10% HP/ATK/DEF (in 81_resonance's
@@ -14034,7 +13813,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='b0ce257e5d',OFF_N=177;
+const OFF_VER='42bf7fcd7c',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
