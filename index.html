@@ -12086,6 +12086,10 @@ const TWG={
  reindeer:{name:'Reindeer Dash',i:'🦌',fixed:20,max:40,cat:'off',desc:v=>`+${v}% SPD for each enemy it fells, up to +100% for the rest of the battle`}};
 for(const k in TWG){const G=TWG[k];GLYPHT['tw_'+k]={name:G.name,i:G.i,excl:true,tower:true,fixed:G.fixed,vals:[G.fixed,G.fixed,G.fixed,G.fixed,G.fixed],
   desc:v=>G.desc(v)+' · Christmas exclusive, fixed power'};if(G.cat==='off')GCAT_OFF.add('tw_'+k);else if(G.cat==='def')GCAT_DEF.add('tw_'+k)}
+/* Christmas glyphs drop only from the Christmas activities (the user, 2026-12-05: "should just be exclusive to the activity. I am seeing
+   them available through the dice hall"). The Dice Hall's endless picks and the Mirror's glyph drops choose from Object.keys(GLYPHT),
+   so these entries are hidden from that listing; GLYPHT['tw_…'] still finds them for socketing, display and combining rules. */
+for(const k in TWG)Object.defineProperty(GLYPHT,'tw_'+k,{enumerable:false});
 {const base=glyphVal;glyphVal=function(r){const T=r&&GLYPHT[r.type];if(T&&T.fixed!=null)return T.fixed;return base.apply(this,arguments)}}
 {const base=roman;roman=function(n){return Math.floor(n)===TWG_TIER?'✦':base.apply(this,arguments)}}
 const twGv=(u,k)=>u&&u.ench&&u.ench['tw_'+k]?Math.min(TWG[k].max,u.ench['tw_'+k]):0;
@@ -14005,7 +14009,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='5fa0b6d5ad',OFF_N=177;
+const OFF_VER='33bf49e8e7',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
