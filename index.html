@@ -1547,7 +1547,7 @@ const GCAT_OFF=new Set(['fury','keen','brutal','sight','exalt_atk']),GCAT_DEF=ne
 function glyphCat(type){if(type.startsWith('bane_')||GCAT_OFF.has(type))return 'off';if(type.startsWith('ward_')||GCAT_DEF.has(type))return 'def';return 'eff'}
 const SLOT_CATS={1:['off','eff'],2:['off'],3:['off','eff'],4:['def'],5:['def'],6:['def','eff']};
 const GCAT_N={off:'⚔ Offense',def:'🛡 Defense',eff:'✨ Effects'};
-const wildSock=(g,i)=>(g.sock||0)>=3&&i===2;
+let wildSock=(g,i)=>(g.sock||0)>=3&&i===2;   /* let, not const: Unique gear (src/99n) makes its 4th and 5th sockets wild */
 const glyphFits=(type,g,i)=>wildSock(g,i)||SLOT_CATS[g.slot].includes(glyphCat(type));
 const fitsTxt=type=>{const c=glyphCat(type);return [1,2,3,4,5,6].filter(sl=>SLOT_CATS[sl].includes(c)).map(sl=>SLOTN[sl]).join(', ')};
 /* cap: highest tier this source drops (single-pick rewards from the Colossus and the Dice Hall go to XVII); maxN: most copies it can give */
@@ -13026,7 +13026,7 @@ function hoardMod(W,why,m){const k=pick(Object.keys(HMODS)),H=HMODS[k];W.R.hmods
   /* celebrated glyphs wait in their pillar (once they've landed) before the pull to the echo takes them */
   let held=null;if(W.drops.some(p=>p.hold>0&&p.age>=.45)){held=W.drops.filter(p=>p.hold>0&&p.age>=.45);W.drops=W.drops.filter(p=>!held.includes(p))}
   try{base(W,dt)}finally{if(held){held.forEach(p=>{p.hold-=dt;p.age=.45});if(W.over)held.forEach(p=>twGet(W,p));else W.drops.push(...held)}}
-  if(W.cele)W.cele=W.cele.filter(c=>{c.t+=dt;if(c.kind==='cos'&&!c.opened&&c.t>=1.15){c.opened=1;if(!W.sim){W.banner={t:3.2,txt:`${c.icon} A Christmas cosmetic!`,sub:c.name};try{sound('lootLeg')}catch(e){}try{sound('buff')}catch(e){}}}return c.t<c.dur});
+  if(W.cele)W.cele=W.cele.filter(c=>{c.t+=dt;if(c.kind==='cos'&&!c.opened&&c.t>=1.15){c.opened=1;if(!W.sim){W.banner={t:3.2,txt:`${c.icon} ${c.title||'A Christmas cosmetic!'}`,sub:c.name};try{sound('lootLeg')}catch(e){}try{sound('buff')}catch(e){}}}return c.t<c.dur});
   if(!W.over)hoardTick(W,dt)}}
 function hoardTick(W,dt){const R=W.R,f=R.floor;
   if(R.phase==='walk'){W.spawnT=1;W.mobs.length=0;W.eshots.length=0;if(!W.walk)W.walk={t0:W.t,dur:HOARD.walk};if(W.t>=W.walk.t0+W.walk.dur)hoardNext(W);return}
@@ -13422,7 +13422,7 @@ function hoardDraw(dt){const W=TW,x=TWV.x,w=TWV.w,h=TWV.h;if(!W||!w)return;const
   const mist=x.createLinearGradient(0,hz-30,0,hz+vh*.32);mist.addColorStop(0,'rgba(20,28,44,0)');mist.addColorStop(.25,'rgba(30,40,60,.55)');mist.addColorStop(1,'rgba(30,40,60,0)');x.fillStyle=mist;x.fillRect(0,hz-30,w,vh*.32+30);
   /* celebrated drops: glyphs stand in their pillar until they fly to the echo, modifiers glow where they fell */
   for(const p of W.drops)if(p.cele){p.ct=(p.ct||0)+dt;const q=P(p.x,p.y);if(q)hvRune(x,q.x,q.y,q.s,topH,t,p.ct,TWG[p.v]?TWG[p.v].i:'✦',p.hold>0?1:.7)}
-  for(const c of W.cele||[]){const q=P(c.x,c.y);if(!q)continue;if(c.kind==='cos')hvCosBurst(x,c,q,topH,t);else hvPillar(x,q.x,q.y,q.s,topH,t,c.t,c.icon,Math.min(1,(c.dur-c.t)/1.2))}
+  for(const c of W.cele||[]){if(c.t<0)continue;const q=P(c.x,c.y);if(!q)continue;if(c.kind==='cos')hvCosBurst(x,c,q,topH,t);else hvPillar(x,q.x,q.y,q.s,topH,t,c.t,c.icon,Math.min(1,(c.dur-c.t)/1.2))}
   /* the troll's Slash: a warning line across the echoes, then three claw marks ripping across the whole screen */
   if(qe){const ly=qe.y-25*qe.s;
     if(W.slashWarn>0){W.slashWarn-=dt;const pu=.5+.5*Math.sin(t*22);x.save();x.setLineDash([14,10]);x.lineDashOffset=-t*120;x.strokeStyle=`rgba(255,60,60,${.45+.4*pu})`;x.lineWidth=3;x.shadowColor='#ff2020';x.shadowBlur=12;
@@ -13764,6 +13764,169 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rftls{display:flex;align-items:center;gap:4px}.rftl{padding:3px 9px;font-size:12px}
 .rftm{margin:8px 0 0;font-size:13px}.rftm.ok{color:var(--plus,#7be07b);font-weight:700}
 </style>`);
+/* ---- 99n_unique_gear.js ---- */
+/* ============ Unique gear (2026-12-05, the user's design) ============
+   · A new tier above Legendary: rarity 5 "Unique", 6★. Dropped by the Christmas Troll (5% whenever he falls: the Hoard, the Way,
+     the Tower), and nowhere else.
+   · Offense or defense. It fits only the slots whose glyph sockets are all one kind: offense pieces go in Arms (slot 2, ⚔ only),
+     defense pieces in Chest or Legs (slots 4 and 5, 🛡 only). One per echo.
+   · No main stat (main is the hidden 'uqo'/'uqd', shown as "⚔ Offense Unique"/"🛡 Defense Unique"). Four substats from
+     HP%/ATK%/DEF%/SPD/Crit Rate/Crit Dmg/Resistance/Accuracy, each 1–10 at +0; every level adds 1–10 to one of them.
+   · Levels to +30. The chance falls from 100% to 3% at +29 → +30 (UQ_CH); a failed try costs gold and never lowers it.
+   · Five glyph sockets: the first three take glyphs of its type, the last two are wild (wildSock is `let` in the base for this).
+   · No set of its own, but it counts as a piece of every set its echo wears (monStats wrapper adds the step-up bonuses).
+   · An embedded ability from the Christmas Hoard, rolled at random from its type's five (UQ_ABIL; battle hooks below).
+   · Look: a thick white prismatic border turning like the Christmas Frame's light, with rainbow reflections sweeping across.
+   Reforge, Realign, Perfect and Socket Chisels/Hammers don't work on it: it grows only by levelling. */
+RARN[5]='Unique';
+Object.defineProperty(SETS,'unique',{value:{name:'Unique',i:'✦',t:{2:{},4:{},6:{}}},enumerable:false});
+[['uqo','§UQO§'],['uqd','§UQD§']].forEach(([k,n])=>{Object.defineProperty(MAIN,k,{value:[0,0],enumerable:false});Object.defineProperty(STATN,k,{value:n,enumerable:false})});
+const UQ_POOL=['hpP','atkP','defP','spd','cr','cd','res','acc'];
+const UQ_CH=[100,100,95,90,85,80,75,70,65,60,55,50,45,40,36,32,28,25,22,19,16,14,12,10,8,7,6,5,4,3];
+const UQ_MAX=30,UQ_DROP=.05;
+const uqCost=g=>2500*(g.lv+1);
+const UQ_ABIL={
+ bane:{type:'off',n:"Giant's Bane",i:'🪓',d:"Each hit has a 10% chance to also take 2% of a boss's max HP, ignoring DEF."},
+ slash:{type:'off',n:"Troll's Slash",i:'🗡️',d:'Single-target skills have a 20% chance to also rake every other enemy for 40% of the damage.'},
+ devour:{type:'off',n:'Devour',i:'🦷',d:'15% chance on hit to bite again for 30% of the damage, healing this echo for the bite.'},
+ quake:{type:'off',n:'Earthquake',i:'🌋',d:'12% chance on hit to shake the ground: every enemy takes 25% of the hit and loses 15% attack bar.'},
+ haul:{type:'off',n:'Double Haul',i:'✨',d:'12% chance a damaging skill strikes a second time.'},
+ hide:{type:'def',n:"Troll's Hide",i:'🗿',d:'Immune to Stun and Seal.'},
+ ward:{type:'def',n:'Trap Ward',i:'🛡️',d:'Once a battle, a blow that would fell this echo leaves it at 1 HP with a Shield of 20% of its max HP.'},
+ lantern:{type:'def',n:'Lantern',i:'🏮',d:"On its first turn it Marks the enemy with the highest ATK (takes 25% more damage) for 2 turns, and its hits can't be dodged."},
+ gifts:{type:'def',n:'Gifts of the Hoard',i:'🎁',d:'Whenever an enemy falls, every ally heals 6% of their max HP.'},
+ snow:{type:'def',n:'Snowfall',i:'❄️',d:'At the start of each of its turns, a 25% chance to Slow every enemy for 1 turn.'}};
+const UQ_TYPE={off:{n:'Offense',i:'⚔'},def:{n:'Defense',i:'🛡'}};
+const uqLabel=s=>typeof s==='string'&&s.indexOf('§UQ')>=0?s.replace(/§UQO§ \+1%?/g,'⚔ Offense Unique · no main stat').replace(/§UQD§ \+1%?/g,'🛡 Defense Unique · no main stat').replace(/§UQO§/g,'⚔ Offense Unique').replace(/§UQD§/g,'🛡 Defense Unique'):s;
+
+/* ---- making one ---- */
+function makeUnique(type){type=type||(Math.random()<.5?'off':'def');const slot=type==='off'?2:(Math.random()<.5?4:5),pool=UQ_POOL.slice(),subs=[];
+  for(let i=0;i<4;i++){const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0];subs.push([k,rint(1,10),1])}
+  const ab=pick(Object.keys(UQ_ABIL).filter(k=>UQ_ABIL[k].type===type));
+  return {id:S.nid++,set:'unique',slot,grade:6,rar:5,lv:0,main:type==='off'?'uqo':'uqd',subs,eq:0,sock:5,gs:Array(5).fill(null),uq:{type,ab}}}
+function giveUnique(){const g=makeUnique();(S.glyphs||(S.glyphs=[])).push(g);persist();return g}
+const uqAbTxt=g=>{const A=UQ_ABIL[g.uq.ab];return `${A.i} ${A.n}`};
+
+/* ---- sockets: three of its type, then two wild ---- */
+{const base=wildSock;wildSock=(g,i)=>g&&g.uq?i>=3:base(g,i)}
+{const base=rerollSockets;rerollSockets=function(id){const g=gById(id);if(g&&g.uq)return toast('Unique gear keeps its five sockets.');return base.apply(this,arguments)}}
+['reforgeGlyph','realignGlyph','perfectSub'].forEach(fn=>{const base=window[fn];if(typeof base!=='function')return;window[fn]=function(id){const g=gById(id);if(g&&g.uq)return toast('Unique gear grows only by levelling.');return base.apply(this,arguments)}});
+
+/* ---- levelling: to +30, falling odds, each success adds 1–10 to one substat ---- */
+{const base=upOnce;upOnce=function(g){if(!g||!g.uq){const r=base.apply(this,arguments);upOnce.last=base.last;return r}upOnce.last=null;const cost=uqCost(g);if(S.gold<cost||g.lv>=UQ_MAX)return null;S.gold-=cost;
+  if(R()*100<UQ_CH[g.lv]){g.lv++;const s=pick(g.subs),v=rint(1,10);s[1]+=v;s[2]=(s[2]||1)+1;upOnce.last={k:s[0],v,isNew:false,max:v>=10};return true}return false}}
+function uqTry(id,n){const g=gById(id);if(!g||!g.uq)return;if(g.lv>=UQ_MAX)return toast('Already +30.');const lv0=g.lv,gold0=S.gold;let tries=0,got=null;
+  while((n===0||tries<n)&&g.lv===lv0){const r=upOnce(g);if(r===null)break;tries++;if(r)got=upOnce.last}
+  persist();if(!tries)return toast(`Not enough gold: the next try costs 🪙${fmt(uqCost(g))}.`);
+  if(got){try{sound('up4')}catch(e){}toast(`✦ +${g.lv}! ${STATN[got.k]} +${got.v}${PCT.has(got.k)?'%':''} · ${tries} tr${tries===1?'y':'ies'} · 🪙${fmt(gold0-S.gold)}`)}
+  else toast(`${tries} failed tr${tries===1?'y':'ies'} · 🪙${fmt(gold0-S.gold)}${S.gold<uqCost(g)?' · out of gold':''}`);refresh()}
+function uqEnhBody(g){const A=UQ_ABIL[g.uq.ab],c=g.lv<UQ_MAX?UQ_CH[g.lv]:0,cost=uqCost(g);
+  return `<div class="uqenh"><div class="uqlv">+${g.lv}<span>/ ${UQ_MAX}</span></div>
+   ${g.lv<UQ_MAX?`<p class="small" style="margin:6px 0">Next: <b>+${g.lv+1}</b> · chance <b>${c}%</b> · 🪙${fmt(cost)} a try</p>
+    <div class="row"><button class="btn gold" ${S.gold>=cost?'':'disabled'} onclick="uqTry(${g.id},1)">Try once</button><button class="btn sm" ${S.gold>=cost?'':'disabled'} onclick="uqTry(${g.id},10)">Up to 10 tries</button><button class="btn sm" ${S.gold>=cost?'':'disabled'} onclick="uqTry(${g.id},0)">Until it levels</button></div>
+    <p class="muted small" style="margin:8px 0 0">Each success adds 1–10 to one of its substats. A failed try costs gold but never lowers the level. You have 🪙${fmt(S.gold)}.</p>`
+   :'<p class="plus">Fully levelled: +30.</p>'}
+   <div class="uqsubs">${g.subs.map(([k,v,n])=>`<div class="small">${statTxt(k,v)} <span class="muted">(${n||1} roll${(n||1)>1?'s':''})</span></div>`).join('')}</div>
+   <div class="uqab"><b>${A.i} ${A.n}</b><span class="small">${A.d}</span></div>
+   <details class="small" style="margin-top:8px"><summary>Odds by level</summary><p class="muted small" style="margin:6px 0 0">${UQ_CH.map((p,l)=>`+${l}→${l+1}: ${p}%`).join(' · ')}</p></details></div>`}
+
+/* ---- the gear window: its own Enhance, no Reforge/Perfect, no chisels; set line and labels ---- */
+{const base=forgeView;forgeView=function(gid){const g=gById(gid);if(!g||!g.uq)return base.apply(this,arguments);
+  if(ui.ftab==='reforge'||ui.ftab==='perfect')ui.ftab='enh';let h=base.apply(this,arguments);
+  h=h.replace(/<button class="[^"]*" onclick="ui\.ftab='(?:reforge|perfect)'[^>]*>[\s\S]*?<\/button>/g,'');
+  h=h.replace(/<div class="chisel">[\s\S]*?<\/div>/g,'').replace(/<p class="muted small" style="margin:6px 0 0">Either can lower the count;[\s\S]*?<\/p>/,'<p class="muted small" style="margin:6px 0 0">The first three sockets take '+UQ_TYPE[g.uq.type].i+' '+UQ_TYPE[g.uq.type].n+' glyphs; the last two are wild.</p>');
+  h=h.replace(/<span class="stiers">(?:<span>[^<]*<\/span>)*<\/span>/,'<span class="stiers"><span>No set of its own: counts as a piece of every set its echo wears.</span></span>');
+  if(ui.ftab==='enh')h=h.replace(/<div class="fmain">[\s\S]*$/,`<div class="fmain">${uqEnhBody(g)}</div></div></div>`);
+  return uqLabel(h)}}
+{const base=glyphCard;glyphCard=function(g){const h=base.apply(this,arguments);if(!g||!g.uq)return uqLabel(h);const A=UQ_ABIL[g.uq.ab];
+  const i=h.lastIndexOf('</button>');return uqLabel(h.slice(0,i)+`<div class="uqab"><b>${A.i} ${A.n}</b><span class="small">${A.d}</span></div>`+h.slice(i)).replace('class="glyph ra5','class="glyph ra5 uqg')}}
+{const base=gearTip;gearTip=function(g){const t=base.apply(this,arguments);return g&&g.uq?uqLabel(t)+`\n${uqAbTxt(g)}: ${UQ_ABIL[g.uq.ab].d}`:t}}
+try{['uqo','uqd'].forEach(k=>Object.defineProperty(TL,k,{value:'Unique',enumerable:false}))}catch(e){}
+{const base=gearTile;gearTile=function(g){const h=base.apply(this,arguments);if(!g||!g.uq)return h;const A=UQ_ABIL[g.uq.ab];
+  return uqLabel(h.replace(/<span class="gtm">[^<]*<\/span>/,`<span class="gtm">${A.i} ${A.n}</span>`))}}
+{const base=dollSlot;dollSlot=function(){return uqLabel(base.apply(this,arguments))}}
+/* anything else that prints the hidden main stat: relabel it as it lands on the page */
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1||n.textContent.indexOf('§UQ')<0&&!(n.querySelector&&n.querySelector('[title*="§UQ"]')))continue;
+  const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode())if(t.nodeValue.indexOf('§UQ')>=0)t.nodeValue=uqLabel(t.nodeValue);
+  n.querySelectorAll('[title*="§UQ"],[aria-label*="§UQ"]').forEach(e=>{if(e.title)e.title=uqLabel(e.title);const a=e.getAttribute('aria-label');if(a)e.setAttribute('aria-label',uqLabel(a))})}}).observe(document.body,{childList:true,subtree:true});
+
+/* ---- sets: it completes any set its echo wears (each set counts one more piece) ---- */
+{const base=monStats;monStats=function(m){const r=base.apply(this,arguments);const u=m&&m.gl&&m.gl.some(id=>{const g=id&&gById(id);return g&&g.uq});if(!u)return r;
+  const sc={};m.gl.forEach(id=>{const g=id&&gById(id);if(g&&!g.uq)sc[g.set]=(sc[g.set]||0)+1});
+  const tierOf=c=>c>=6?6:c>=4?4:c>=2?2:0,T={...r.total},b=r.base,sets=r.sets.slice();let leech=r.leech||0;
+  for(const k in sc){const st=SETS[k];if(!st)continue;const t0=tierOf(sc[k]),t1=tierOf(sc[k]+1);if(t1===t0)continue;
+    const B0=t0?st.t[t0]:{},B1=st.t[t1],keys=new Set([...Object.keys(B0),...Object.keys(B1)]);
+    for(const bk of keys){if(bk==='immune')continue;const dv=(B1[bk]||0)-(B0[bk]||0);if(!dv)continue;
+      if(bk.endsWith('P')){const s=bk.slice(0,-1);if(T[s]!=null&&b[s]!=null)T[s]=Math.round(T[s]+b[s]*dv/100)}
+      else if(bk==='leech')leech+=dv;else if(T[bk]!=null){T[bk]+=dv;if(bk==='cr'||bk==='res'||bk==='acc')T[bk]=Math.min(100,T[bk])}}
+    const i=sets.findIndex(x=>x.k===k);if(i>=0)sets[i]={...sets[i],tier:t1,c:sc[k]+1};else sets.push({k,tier:t1,c:sc[k]+1})}
+  return {...r,total:T,sets,leech}}}
+
+/* ---- one per echo ---- */
+const uqOn=m=>m&&m.gl?m.gl.map(id=>id&&gById(id)).filter(g=>g&&g.uq):[];
+{const base=mgPut;mgPut=function(gid){const g=gById(gid);if(g&&g.uq&&MG&&MG.plan.some((id,i)=>id&&i!==g.slot-1&&(gById(id)||{}).uq))return toast('An echo can wear only one Unique piece.');return base.apply(this,arguments)}}
+{const base=equip;equip=function(uid,gid){const m=getMon(uid),g=gById(gid);if(m&&g&&g.uq&&uqOn(m).some(x=>x.slot!==g.slot))return toast('An echo can wear only one Unique piece.');return base.apply(this,arguments)}}
+/* automatic equipping (optimizers, loadouts): if an echo ever ends up with two, the higher-level one stays */
+{const base=persist;persist=function(){try{if(S&&S.mons)for(const m of S.mons){const u=uqOn(m);if(u.length>1){u.sort((a,b)=>b.lv-a.lv).slice(1).forEach(g=>{m.gl[g.slot-1]=0;g.eq=0})}}}catch(e){}return base.apply(this,arguments)}}
+
+/* ---- the abilities in battle ---- */
+{const base=collectEnch;collectEnch=function(m){const e=base.apply(this,arguments);const u=uqOn(m)[0];if(u)e.uq=u.uq.ab;return e}}
+const uqAb=u=>u&&u.ench&&u.ench.uq;
+function uqRaw(a,n,d,label){if(!n||n.dead||d<1)return;d=Math.round(d);n.hp-=d;floatT(n,label+' '+dmgN(d),'crit');anim(n,'hit');bstat(a,'dmg',d);if(B.trial&&n.side==='e')trialDmg(n,d);if(n.hp<=0)kill(n)}
+{const base=hit;hit=function(a,t,s,m){if(!B||!a||!t||B._uqx)return base.apply(this,arguments);
+  const lant=uqAb(a)==='lantern'&&t.ench&&t.ench.phantom,ph=lant?t.ench.phantom:0;if(lant)t.ench.phantom=0;
+  let d;try{d=base.apply(this,arguments)}finally{if(lant)t.ench.phantom=ph}
+  const ab=uqAb(a);if(!ab||!(d>0)||t.side===a.side||a.dead)return d;B._uqx=1;
+  try{const foes=alive(t.side==='a'?B.allies:B.enemies);
+    if(ab==='bane'&&t.boss&&!t.dead&&R()<.10)uqRaw(a,t,t.maxHp*.02,'🪓');
+    else if(ab==='slash'&&s&&s.target==='enemy'&&R()<.20){const o=foes.filter(n=>n!==t);if(o.length){floatT(a,"🗡️ Troll's Slash",'fx');o.forEach(n=>uqRaw(a,n,d*.4,'🗡️'))}}
+    else if(ab==='devour'&&!t.dead&&R()<.15){const b=d*.3;uqRaw(a,t,b,'🦷');heal(a,Math.round(b),a)}
+    else if(ab==='quake'&&R()<.12){floatT(a,'🌋 Earthquake','fx');foes.forEach(n=>{uqRaw(a,n,d*.25,'🌋');if(!n.dead)n.atb=Math.max(0,(n.atb||0)-150)})}}
+  finally{B._uqx=0}return d}}
+{const base=doSkill;doSkill=function(u,i,target){const r=base.apply(this,arguments);
+  if(B&&!B.over&&uqAb(u)==='haul'&&!B._uqh&&!B._reshot&&!u.dead){const s=u.skills[i];if(s&&s.mult>0&&s.target!=='ally'&&s.target!=='allAllies'&&s.target!=='self'&&R()<.12){
+    const foes=alive(foesOf(u)).filter(f=>typeof inPlay!=='function'||inPlay(f));if(foes.length){const t2=target&&!target.dead&&target.side!==u.side?target:pickFoe(u,foes);
+      B._uqh=1;floatT(u,'✨ Double Haul','fx');try{base(u,i,t2)}finally{B._uqh=0}}}}return r}}
+{const base=applyEff;applyEff=function(src,t,e,sk){if(t&&e&&(e.t==='stun'||e.t==='seal')&&uqAb(t)==='hide'&&src&&src.side!==t.side){floatT(t,'🗿 Immune','res');return}return base.apply(this,arguments)}}
+{const base=kill;kill=function(u){
+  if(u&&!u.dead&&!u.titan&&!u._uqW&&uqAb(u)==='ward'&&!(B&&B.duel)){u._uqW=1;u.hp=1;u.shield=Math.max(u.shield||0,Math.round(u.maxHp*.2));u.buffs.shield={turns:Math.max(2,(u.buffs.shield&&u.buffs.shield.turns)||0)};
+    floatT(u,'🛡️ Trap Ward','heal');statusFx(u,'shield');return}
+  const was=u&&!u.dead;const r=base.apply(this,arguments);
+  if(B&&was&&u.dead){const mates=u.side==='e'?B.allies:B.enemies;mates.filter(x=>!x.dead&&uqAb(x)==='gifts').forEach(g=>{floatT(g,'🎁 Gifts of the Hoard','heal');alive(mates).forEach(x=>heal(x,Math.round(x.maxHp*.06),g))})}
+  return r}}
+{const base=bulwarkProc;bulwarkProc=function(u){base.apply(this,arguments);if(!B||!u||u.dead)return;const ab=uqAb(u);
+  if(ab==='lantern'&&!u._uqL){u._uqL=1;const f=alive(foesOf(u)).sort((a,b)=>b.atk-a.atk)[0];if(f){f.debuffs.mark={turns:2};floatT(f,'🏮 Marked','fx');statusFx(f,'mark')}}
+  if(ab==='snow'&&R()<.25){const fs=alive(foesOf(u));if(fs.length){floatT(u,'❄️ Snowfall','fx');fs.forEach(f=>applyEff(u,f,{t:'slow',turns:1}))}}}}
+
+/* ---- the drop: 5% whenever the Christmas Troll falls (Hoard, Way, Tower) ---- */
+{const base=twBossDown;twBossDown=function(W,m,q){const r=base.apply(this,arguments);
+  try{if(!W.sim&&m&&m.T&&m.T.k==='troll'&&Math.random()<UQ_DROP){const g=giveUnique(),A=UQ_ABIL[g.uq.ab],nm=`${UQ_TYPE[g.uq.type].i} Unique ${SLOTN[g.slot]} · ${A.i} ${A.n}`;
+    (W.R.haul.uq=W.R.haul.uq||[]).push(nm);twNote(W,'✦ '+nm,'#ffffff');
+    if(isHoard(W)){const after=(W.cele||[]).some(c=>c.kind==='cos')?3:0;(W.cele||(W.cele=[])).push({kind:'cos',title:'A Unique piece!',x:W.ex+40,y:W.ey-150,t:-after,dur:6,icon:'🌈',name:'Unique gear: '+A.n,look:Math.floor(Math.random()*GIFT_LOOKS.length)});W.stepAt=Math.max(W.stepAt||0,W.t+6.4+after)}
+    else W.banner={t:3.5,txt:'✦ Unique gear!',sub:nm}}}catch(e){}
+  return r}}
+
+document.head.insertAdjacentHTML('beforeend',`<style>
+@property --uqa{syntax:'<angle>';inherits:false;initial-value:0deg}
+:root{--r5:#ffffff}
+.ra5{--rc:#ffffff}.gt.ra5,.dslot.ra5{--rc:#ffffff}
+.rtext5{background:linear-gradient(90deg,#fff,#ffc8ec,#bfe8ff,#fff6c0,#c9ffd9,#fff);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;animation:uqText 3s linear infinite}
+@keyframes uqText{to{background-position:-200% 0}}
+/* the thick white prismatic border, turning, with a rainbow reflection sweeping across */
+.glyph.ra5,.gt.ra5:not(.empty),.dslot.ra5,.eqs.ra5{border:3px solid transparent!important;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,140,215,.22) 40%,rgba(140,215,255,.24) 50%,rgba(255,245,160,.22) 60%,transparent 70%) 0 0/280% 100% padding-box,
+   linear-gradient(160deg,#241c30,#15121d) padding-box,
+   conic-gradient(from var(--uqa),#ffffff,#ffd1ee,#ffffff,#bfe9ff,#ffffff,#fffbd1,#ffffff,#c9ffd9,#ffffff,#e6d1ff,#ffffff) border-box!important;
+  animation:uqSpin 4s linear infinite,uqSheen 3.4s ease-in-out infinite;box-shadow:0 0 16px -3px rgba(255,255,255,.75),0 0 28px -8px #bfe9ff,inset 0 0 18px -8px rgba(255,255,255,.5)!important}
+@keyframes uqSpin{to{--uqa:360deg}}
+@keyframes uqSheen{0%{background-position:130% 0,0 0,0 0}65%,100%{background-position:-130% 0,0 0,0 0}}
+.glyph.uqg .uqab,.uqenh .uqab{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.25);text-align:left}
+.uqenh .uqlv{font-size:28px;font-weight:800}.uqenh .uqlv span{font-size:14px;opacity:.6;margin-left:4px}
+.uqenh .uqsubs{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.glyph.ra5,.gt.ra5,.dslot.ra5,.eqs.ra5,.rtext5{animation:none}}
+</style>`);
+/* the Gear tab's rarity filter only knew rarities 0–4: Unique pieces always show (bulk sell already stops at Legendary) */
+{const base=GFS;GFS=function(){const f=base.apply(this,arguments);if(f&&Array.isArray(f.rar)&&!f.rar.includes(5))f.rar.push(5);return f}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -13788,7 +13951,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='10f0445ca3',OFF_N=177;
+const OFF_VER='430a403211',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
