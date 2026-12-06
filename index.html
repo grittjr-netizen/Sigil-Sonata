@@ -10916,7 +10916,8 @@ const ZSAY_LINES=[['That was easy.',1],['Bitchen.',1],['Big Penis!',1],['Your mo
 function zachLine(){let r=R()*ZSAY_LINES.reduce((a,l)=>a+l[1],0);for(const [t,w] of ZSAY_LINES){if((r-=w)<0)return t}return ZSAY_LINES[0][0]}
 /* with Alexandria on the team (the user, 2026-12-06), he has more to say: about half his lines are these */
 const ZSAY_ALEX=['Did we win? I was distracted','Are they bigger?','Alexandria. How\'s your back?'];
-{const base=zachLine;zachLine=function(){const alex=B&&B.allies&&B.allies.some(u=>u.fk==='spellblade'&&u.el==='nature');
+const zachTeamHasAlex=()=>!!(B&&((B.allies||[]).concat(B._retired||[]).some(u=>u.fk==='spellblade'&&u.el==='nature')||(B.duel&&typeof D!=='undefined'&&D&&D.team&&D.team.some(id=>{const m=getMon(id);return m&&m.fam==='spellblade'&&m.el==='nature'}))));
+{const base=zachLine;zachLine=function(){const alex=zachTeamHasAlex();
   if(alex&&ZSAY_ALEX.length&&R()<.5)return ZSAY_ALEX[Math.floor(R()*ZSAY_ALEX.length)];return base.apply(this,arguments)}}
 function zachSay(u,line){document.querySelectorAll('.zbubf').forEach(e=>e.remove());const el=document.getElementById('u-'+u.bid);if(!el)return false;
   const r=el.getBoundingClientRect(),b=document.createElement('div');b.className='zbub zbubf';b.textContent=`“${line}”`;document.body.appendChild(b);
@@ -10928,6 +10929,13 @@ function zachSay(u,line){document.querySelectorAll('.zbubf').forEach(e=>e.remove
   try{return base.apply(this,arguments)}finally{window.setTimeout=st}}}
 {const base=openModal;openModal=function(){document.querySelectorAll('.zbubf').forEach(e=>e.remove());return base.apply(this,arguments)}}
 {const base=endBattle;endBattle=function(){document.querySelectorAll('.zbubf').forEach(e=>e.remove());return base.apply(this,arguments)}}
+
+/* Dice Hall (the user, 2026-12-06: "have these show in Dice hall as well"): when you win a duel with Zach on your team, he says
+   his line over his card. Echoes leave the field as their rounds end (duelRetire), so the retired ones are remembered to find him. */
+{const base=duelRetire;duelRetire=function(){if(B){B._retired=B._retired||[];[B.da,B.de].forEach(u=>{if(u&&u.side==='a'&&!B._retired.includes(u))B._retired.push(u)})}return base.apply(this,arguments)}}
+{const base=duelOver;duelOver=function(){const r=base.apply(this,arguments);
+  try{if(B&&!B.sim&&D&&D.won){const z=(B.allies||[]).concat(B._retired||[]).find(u=>u&&u.zach&&u.uid!=null&&!u.recruit);if(z)zachSay(z,zachLine())}}catch(e){}
+  return r}}
 /* ---- 91_abyss_monsters.js ---- */
 /* ============ Abyss-only monsters (the user's design, 2026-12-02) ============
    The Abyss no longer sends ordinary echo families at you: every floor draws from these dark, scraggly cave things.
@@ -14219,7 +14227,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='0874070fa3',OFF_N=177;
+const OFF_VER='288937daec',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
