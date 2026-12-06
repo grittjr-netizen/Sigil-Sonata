@@ -14105,10 +14105,11 @@ Object.assign(EFFN,{chill:'Chill'});try{Object.assign(EFFD,{chill:'−5% SPD and
 {const base=hit;hit=function(a,t,s,m){const K=B&&B._kRain;const d=base.apply(this,arguments);
   if(K&&(s===K.s||(s&&s.rainN))&&d>0&&a&&t&&!t.dead&&!a.dead&&t.side!==a.side)K.eff.forEach(e=>applyEff(a,t,e,K.s));
   return d}}
-/* the words */
-{const base=descSkill;descSkill=function(s){if(!s||!s.rainN)return base(s);const t=base({...s,eff:[]});
-  return t+` Strikes every enemy ${s.rainN[0]}–${s.rainN[1]} times (the hits share its damage); every hit adds a stack of Chill, Slows (100%) and has a 65% chance to Silence.`}}
-{const base=passiveText;passiveText=function(p){if(p&&p.type==='ignite')return `Passive. Damage over time and stacked effects on her enemies work 50% harder while she fights: Burn takes 9% max HP a stack each turn, Shock hits 50% harder, and each Chill stack takes 7.5% SPD and 15% attack bar, with its shatter at 5 stacks dealing 22.5% of max HP (Nutcracker breaks DEF 50% faster too). Stacks still come one per hit. Every hit she lands ignites all of the target’s Burn: every tick it has left goes off at once, 50% stronger. Her Attack Bar fills by ${p.atb||20}% for each enemy she ignites.`;return base.apply(this,arguments)}}
+/* the words: short (the user, 2026-12-06: "you do not need to explain everything ... make the description of skill 3 and the
+   passive concise") */
+{const base=descSkill;descSkill=function(s){if(!s||!s.rainN)return base(s);
+  return `Strikes all enemies ${s.rainN[0]}–${s.rainN[1]} times for ${Math.round(s.mult*100)}% of ATK + 50% max HP in total. Each hit: Chill, Slow, 65% Silence.`}}
+{const base=passiveText;passiveText=function(p){if(p&&p.type==='ignite')return `Passive. Burn, Shock and Chill on enemies are 50% stronger. Her hits ignite Burn, and each enemy ignited gives her ${p.atb||20}% Attack Bar.`;return base.apply(this,arguments)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -14133,7 +14134,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='1ea80ca9d6',OFF_N=177;
+const OFF_VER='e4928ca82d',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
