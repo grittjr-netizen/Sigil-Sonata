@@ -10393,7 +10393,7 @@ slotHex=function(cur){const b=s=>`<button class="sxb ${cur===s?'on':''}" onclick
   return `<div class="sx6" role="group" aria-label="Gear slot"><div class="sxc">${b(1)}${b(4)}${b(5)}</div><button class="sxb all ${!cur?'on':''}" onclick="gfSet('slot',0)" title="All slots"><b>All</b></button><div class="sxc">${b(2)}${b(3)}${b(6)}</div></div>`};
 {const base=invHTML;invHTML=function(ctx){const h=base(ctx);if(!ctx)return h;
   return h.replace(/onclick="mgPut\(/g,'onclick="mgLook(').replace(/Tap a piece to try it on\.[^<]*/,'Tap a piece to see it under Gear Compare, next to what’s equipped; Set to Fitting puts it in. Numbers show the power change if it goes into Fitting. Use ⚙ to also show gear worn by other echoes.')}}
-function gearCmpHTML(m){const c=MG.cmp;
+function gearCmpHTML(m){/* no Sell button here (the user, 2026-12-06): sell from the gear window or bulk sell */const c=MG.cmp;
   if(c&&c.gid&&!gById(c.gid))MG.cmp=null;
   if(!MG.cmp)return `<p class="muted small" style="margin:0">Tap a slot under Equipped or Fitting, or a piece in your gear below, to compare it with what’s equipped in that slot.</p>`;
   const sl=MG.cmp.sl,eqG=m.gl[sl-1]&&gById(m.gl[sl-1]),g=MG.cmp.gid&&gById(MG.cmp.gid),inFit=!!g&&MG.plan[sl-1]===g.id,same=!!g&&!!eqG&&g.id===eqG.id;
@@ -10405,8 +10405,8 @@ function gearCmpHTML(m){const c=MG.cmp;
     delta=`<div class="pdelta"><span class="muted small">${inFit?'Fitting vs Equipped':'If set to Fitting'}:</span> <b class="${d>=0?'up':'down'}">Power ${d>=0?'+':''}${fmt(d)}</b>${rows}</div>`}
   const w=g&&isEquipped(g)&&g.eq!==m.uid&&getMon(g.eq);
   const acts=!g?(MG.plan[sl-1]!==(m.gl[sl-1]||0)?`<button class="btn sm" onclick="mgUndo(${sl})">Undo slot</button>`:''):inFit
-    ?`${(m.gl[sl-1]||0)!==(MG.plan[sl-1]||0)?`<button class="btn sm" onclick="mgUndo(${sl})">Undo slot</button>`:''}<button class="btn sm" onclick="mgOff(${sl})">Take off</button><button class="btn sm" onclick="openForge(${g.id})">⬆ Power-up</button><button class="btn sm danger" onclick="mgSell(${g.id},this)">🗑 Sell · 🪙${fmt(sellGlyphVal(g))}</button>`
-    :`<button class="btn sm gold" onclick="mgSetFit(${g.id})">Set to Fitting</button><button class="btn sm" onclick="openForge(${g.id})">⬆ Power-up</button><button class="btn sm danger" onclick="mgSell(${g.id},this)">🗑 Sell · 🪙${fmt(sellGlyphVal(g))}</button>`;
+    ?`${(m.gl[sl-1]||0)!==(MG.plan[sl-1]||0)?`<button class="btn sm" onclick="mgUndo(${sl})">Undo slot</button>`:''}<button class="btn sm" onclick="mgOff(${sl})">Take off</button><button class="btn sm" onclick="openForge(${g.id})">⬆ Power-up</button>`
+    :`<button class="btn sm gold" onclick="mgSetFit(${g.id})">Set to Fitting</button><button class="btn sm" onclick="openForge(${g.id})">⬆ Power-up</button>`;
   return `<div class="gcmp"><div><div class="bal">Equipped · ${SLOTN[sl]}</div>${eqG?glyphCard(eqG):empty('Nothing equipped')}</div>
     <div><div class="bal">${g?(inFit?'Fitting':'From your gear'):'Fitting'}</div>${g?glyphCard(g):empty(MG.plan[sl-1]?'':'Empty in Fitting')}<div class="gcact">${acts}</div></div></div>
    ${delta}${w?`<p class="small warnline">Worn by ${esc(monName(w))}. If it goes into Fitting and you Apply, it moves here.</p>`:''}`}
@@ -14257,7 +14257,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='4c11c200f4',OFF_N=177;
+const OFF_VER='e4f4305518',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
