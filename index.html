@@ -12247,7 +12247,9 @@ const xcStatTxt=c=>c.st.map(s=>`+${xcPct(c)}% ${STATN[s]}`).join(' · ');
 const xcWearer=id=>S.mons.find(m=>m.xc&&Object.values(m.xc).includes(id));
 function xcosGive(k,lines){k=k&&XCOS[k]?k:pick(Object.keys(XCOS));const a=XC_STATS.slice().sort(()=>Math.random()-.5),c={id:XC().n++,k,st:[a[0],a[1]],lv:1};
   XC().list.push(c);if(lines)lines.push(`${XCOS[k].i} ${XCOS[k].name} (Christmas cosmetic: ${xcStatTxt(c)})`);return c}
-function xcosClaim(lines){const T=TWS();let n=0;while((T.cosOwed||0)>0){T.cosOwed--;xcosGive(null,lines);n++}return n}
+/* what the troll himself drops (the user, 2026-12-06): a hat, the antlers or the wings; the Frame and Snowfall come from the hoard's presents */
+const XC_TROLL=['santa','antlers','wings'];
+function xcosClaim(lines){const T=TWS();let n=0;while((T.cosOwed||0)>0){T.cosOwed--;xcosGive(pick(XC_TROLL),lines);n++}return n}
 /* the stat bonus of the copies an echo wears (only while its look is still in that slot) */
 function xcBonus(m){const b={hp:0,def:0,atk:0,spd:0};if(!m||!m.xc)return b;
   for(const kind in m.xc){const c=xcById(m.xc[kind]);if(!c||!m.van||m.van[kind]!=='x_'+c.k)continue;c.st.forEach(s=>b[s]+=xcPct(c))}return b}
@@ -12978,7 +12980,7 @@ function twHurtPct(W,C,p,big){if(C){const d=C.st.hp*p;C.hp-=d;C.hurtT=.18;if(!W.
   for(let i=0;i<(troll?6:3);i++)twDrop(W,m,'stone',1);for(let i=0;i<3;i++)twDrop(W,m,'gift',1);twDrop(W,m,'charm',twMkCharm(W,4));
   const tin=rint(...(troll?HOARD.trollTin:HOARD.miniTin));for(let i=0;i<tin;i++)hoardDrop(W,m,'tinsel',1);
   hoardMod(W,troll?'the troll dropped it':'the mini boss dropped it',m);
-  if(troll){if(Math.random()<HOARD.cosCh){R.haul.cos=(R.haul.cos||0)+1;if(!W.sim){const L=[],c=xcosGive(null,L);R.haul.cosN=(R.haul.cosN||[]).concat(L);twNote(W,'🎁 '+L[0],'#ff8a8a');
+  if(troll){if(Math.random()<HOARD.cosCh){R.haul.cos=(R.haul.cos||0)+1;if(!W.sim){const L=[],c=xcosGive(pick(XC_TROLL),L);R.haul.cosN=(R.haul.cosN||[]).concat(L);twNote(W,'🎁 '+L[0],'#ff8a8a');
       /* its own moment (the user: "make it uniquely different when the troll drops cosmetics"): a present falls from the sky,
          bounces and bursts open in confetti, and the cosmetic rises out of it (99g draws it; the banner comes as it opens) */
       (W.cele||(W.cele=[])).push({kind:'cos',x:(m.x+W.ex)/2,y:m.y+170,t:0,dur:6,icon:XCOS[c.k].i,name:XCOS[c.k].name,look:Math.floor(Math.random()*GIFT_LOOKS.length)});W.cosShow=1}}
@@ -13028,15 +13030,16 @@ MUS_AREAS.includes('hoard')||MUS_AREAS.push('hoard');
   if((isHoard(TW)&&d&&!d.hidden)||(hx&&!hx.hidden))return 'hoard';return base.apply(this,arguments)}}
 
 /* ---- the troll's hoard: 15 wrapped presents ---- */
-const HCOS={hat:['santa','antlers'],frame:['frame'],aura:['snow']};
-function hoardMake(R,single){const P=[{t:'cos',v:'hat'},{t:'cos',v:'frame'},{t:'cos',v:'aura'},{t:'trap'},{t:'trap'},{t:'trap'},
+const HCOS={hat:['santa','antlers'],frame:['frame'],aura:['snow'],fa:['frame','snow']};
+/* one cosmetic present (the Christmas Frame or Snowfall) and two of gold, 700K–1M each (the user, 2026-12-06); hats and wings come from the troll */
+function hoardMake(R,single){const P=[{t:'cos',v:'fa'},{t:'gold',v:rint(700000,1000000)},{t:'gold',v:rint(700000,1000000)},{t:'trap'},{t:'trap'},{t:'trap'},
     {t:'hammer',v:rint(1,5)},{t:'perfect',v:rint(1,5)},{t:'mult',v:rint(2,5)}];/* the six loot presents are split evenly (the user, 2026-12-05): three Tinsel, 25% more than before (13–19), and three Resonant Notes (10–15) */
     for(let i=0;i<3;i++)P.push({t:'tinsel',v:rint(13,19)});for(let i=0;i<3;i++)P.push({t:'notes',v:rint(10,15)});
   for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}P.forEach(p=>{p.c=Math.floor(Math.random()*GIFT_LOOKS.length);p.open=0});
   /* falling to the troll (the user, 2026-12-05): five presents from the hoard (any five of the fifteen, already shuffled), and only
      two grabs before he comes back and ends the run */
   const fell=single==='fell';if(fell)single=false;
-  const H={p:single?[P[Math.floor(Math.random()*P.length)]]:fell?P.slice(0,5):P,mods:{...R.hmods},single:!!single,fell:fell?1:0,grabs:fell?2:0,got:{hammer:0,perfect:0,tinsel:0,notes:0,cos:[]},mult:1,closed:0,msg:'',lit:-1,lits:[],
+  const H={p:single?[P[Math.floor(Math.random()*P.length)]]:fell?P.slice(0,5):P,mods:{...R.hmods},single:!!single,fell:fell?1:0,grabs:fell?2:0,got:{hammer:0,perfect:0,tinsel:0,notes:0,gold:0,cos:[]},mult:1,closed:0,msg:'',lit:-1,lits:[],
     /* what the troll himself dropped this run (cosmetic, Unique gear): shown on the hoard screen and in the loot (the user, 2026-12-05) */
     fromTroll:{cos:((R.haul&&R.haul.cosN)||[]).slice(),uq:((R.haul&&R.haul.uq)||[]).slice()}};
   return H}
@@ -13047,9 +13050,9 @@ function hoardPresent(p,i,H){const look=['red','green','gold','blue','white'][p.
   /* once a trap shuts the hoard, the presents you didn't open turn over to show what you missed (the user, 2026-12-05) */
   const missed=!p.open&&H.closed&&!H.single;
   if(!p.open&&!missed)return `<button class="hpres ${look}${hoardLit(H,i)?' lit':''}" onclick="hoardPick(${i})" aria-label="A wrapped present">${giftSVG('hg'+i,GIFT_LOOKS[p.c%GIFT_LOOKS.length])}${hoardLit(H,i)?'<b class="hwarn">⚠️</b>':''}</button>`;
-  const cosN={hat:'Santa Hat or Antlers',frame:'Christmas Frame',aura:'Snowfall'};
+  const cosN={hat:'Santa Hat or Antlers',frame:'Christmas Frame',aura:'Snowfall',fa:'Christmas Frame or Snowfall'};
   const show={cos:()=>`🎁<small>${p.name||cosN[p.v]||'Cosmetic'}</small>`,trap:()=>p.blocked?'🛡️<small>Trap blocked</small>':missed?'💥<small>A trap</small>':'💥<small>Trapped!</small>',hammer:()=>`🔨<small>${p.v} Mithril Hammer${p.v>1?'s':''}</small>`,
-    perfect:()=>`💎<small>${p.v} Perfection Stone${p.v>1?'s':''}</small>`,mult:()=>`✖️<small>Loot ×${p.v}</small>`,tinsel:()=>`🎗️<small>${p.v} Tinsel</small>`,notes:()=>`♪<small>${p.v} Resonant Notes</small>`}[p.t]();
+    perfect:()=>`💎<small>${p.v} Perfection Stone${p.v>1?'s':''}</small>`,mult:()=>`✖️<small>Loot ×${p.v}</small>`,tinsel:()=>`🎗️<small>${p.v} Tinsel</small>`,gold:()=>`🪙<small>${fmt(p.v)} gold</small>`,notes:()=>`♪<small>${p.v} Resonant Notes</small>`}[p.t]();
   return `<div class="hpres open ${p.t}${missed?' missed':''}"${missed?` style="animation-delay:${(i*.06).toFixed(2)}s"`:''}>${show}${missed?'<em>Missed</em>':''}</div>`}
 const hoardTLn=t=>String(t).replace(/\s*\(Christmas cosmetic:[^)]*\)/,'');
 function hoardTrollLoot(H){const T=H.fromTroll;if(!T||!(T.cos.length||T.uq.length))return '';
@@ -13059,7 +13062,7 @@ function hoardScreen(){const H=CH().hoard;let d=document.getElementById('hoardx'
   if(!d){d=document.createElement('div');d.id='hoardx';document.body.appendChild(d)}d.hidden=false;document.body.classList.add('twon');
   const done=H.closed||H.p.every(p=>p.open||(p.t==='trap'&&H.lit>=0&&false))||H.p.filter(p=>!p.open&&p.t!=='trap').length===0;
   const m=Math.max(1,H.mult||1)*Math.pow(2,H.mods.dbl||0),g=H.got;
-  const tally=[g.hammer?`🔨 ${g.hammer}`:'',g.perfect?`💎 ${g.perfect}`:'',g.tinsel?`🎗️ ${g.tinsel}`:'',g.notes?`♪ ${g.notes}`:''].filter(Boolean).join(' · ');
+  const tally=[g.gold?`🪙 ${shortN(g.gold)}`:'',g.hammer?`🔨 ${g.hammer}`:'',g.perfect?`💎 ${g.perfect}`:'',g.tinsel?`🎗️ ${g.tinsel}`:'',g.notes?`♪ ${g.notes}`:''].filter(Boolean).join(' · ');
   const mods=Object.keys(HMODS).filter(k=>H.mods[k]).map(k=>`<span class="hmod" title="${HMODS[k].d}">${HMODS[k].i} ${HMODS[k].n} ×${H.mods[k]}</span>`).join('');
   d.innerHTML=`<div class="hxin"><div class="hxhead"><h3>${H.single?'One present fell from his sack':H.fell?(H.trollBack?'The troll is back':'While the troll gloats…'):'The Troll’s Hoard'}</h3>
      <p>${H.single?'You fell to the troll, but one of his presents tumbled into the snow beside you. Open it.':H.fell?(H.closed?'He drags you out of his cave. The run is over: keep what you grabbed.':`You fell to the troll, but while he gloats his hoard lies open behind him. Five of his presents lie in reach. Grab <b>up to two</b> before he comes back. Any of them could be a trap.`):'Fifteen stolen presents. Three are trapped: open one and the hoard slams shut. Take your pick, one at a time, and leave whenever you like.'}</p>
@@ -13082,10 +13085,10 @@ function hoardLantern(){const H=CH().hoard;if(!H||!H.mods.lantern||H.closed)retu
   if(!traps.length)return;H.mods.lantern--;H.used=1;(H.lits=H.lits||[]).push(pick(traps));const n=H.lits.length+(H.lit>=0&&!H.lits.includes(H.lit)?1:0);
   H.msg=n>1?`🏮 Another lantern: ${n} trapped presents are showing.`:'🏮 The lantern shows you one trapped present.';persist();hoardScreen()}
 function hoardFinish(){const C=CH(),H=C.hoard;if(!H)return;const m=Math.max(1,H.mult||1)*Math.pow(2,H.mods.dbl||0),g=H.got,it=items(),T=TWS();
-  const ham=g.hammer*m,per=g.perfect*m,tin=g.tinsel*m,nts=(g.notes||0)*m;it.hammer+=ham;it.perfect+=per;T.tinsel=(T.tinsel||0)+tin;S.notes=(S.notes||0)+nts;
-  const TL=H.fromTroll||{cos:[],uq:[]};C.last={...(C.last||{}),hoard:{ham,per,tin,nts,cos:g.cos,m,single:H.single,fell:H.fell,closed:H.closed,tcos:TL.cos.map(hoardTLn),tuq:TL.uq}};C.hoard=null;persist();
+  const ham=g.hammer*m,per=g.perfect*m,tin=g.tinsel*m,nts=(g.notes||0)*m,gld=(g.gold||0)*m;S.gold+=gld;it.hammer+=ham;it.perfect+=per;T.tinsel=(T.tinsel||0)+tin;S.notes=(S.notes||0)+nts;
+  const TL=H.fromTroll||{cos:[],uq:[]};C.last={...(C.last||{}),hoard:{ham,per,tin,nts,gld,cos:g.cos,m,single:H.single,fell:H.fell,closed:H.closed,tcos:TL.cos.map(hoardTLn),tuq:TL.uq}};C.hoard=null;persist();
   const d=document.getElementById('hoardx');if(d)d.hidden=true;document.body.classList.remove('twon');
-  RUNRES={win:true,title:'The Troll’s Hoard',lines:[...TL.cos.map(c=>`🎁 ${hoardTLn(c)} (the troll dropped it; wear it from an echo's Cosmetics)`),...TL.uq.map(u=>`🌈 Unique gear: ${u} (in your gear bag)`),ham?`🔨 ${ham} Mithril Hammer${ham>1?'s':''}`:'',per?`💎 ${per} Perfection Stone${per>1?'s':''}`:'',tin?`🎗️ ${tin} Tinsel`:'',nts?`♪ ${nts} Resonant Notes (raise an echo's Resonance)`:'',...g.cos.map(n=>`🎁 ${n} (wear it from an echo's Cosmetics)`),m>1?`✖️ Everything counted ×${m}`:''].filter(Boolean)};
+  RUNRES={win:true,title:'The Troll’s Hoard',lines:[...TL.cos.map(c=>`🎁 ${hoardTLn(c)} (the troll dropped it; wear it from an echo's Cosmetics)`),...TL.uq.map(u=>`🌈 Unique gear: ${u} (in your gear bag)`),gld?`🪙 ${fmt(gld)} gold`:'',ham?`🔨 ${ham} Mithril Hammer${ham>1?'s':''}`:'',per?`💎 ${per} Perfection Stone${per>1?'s':''}`:'',tin?`🎗️ ${tin} Tinsel`:'',nts?`♪ ${nts} Resonant Notes (raise an echo's Resonance)`:'',...g.cos.map(n=>`🎁 ${n} (wear it from an echo's Cosmetics)`),m>1?`✖️ Everything counted ×${m}`:''].filter(Boolean)};
   if(!RUNRES.lines.length)RUNRES.lines=['Nothing this time. The troll will be back.'];try{MUSIC.sync()}catch(e){}openHoard()}
 
 /* ---- the portal and its window ---- */
@@ -14227,7 +14230,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='288937daec',OFF_N=177;
+const OFF_VER='6b924403b5',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
