@@ -12109,7 +12109,9 @@ const TWG={
  silentnight:{name:'Silent Night',i:'🔔',fixed:1,max:1,cat:'def',desc:()=>`Once a battle, a blow that would fell this echo leaves it at 1 HP, and the whole team is cleansed and Immune for a turn`},
  snowbound:{name:'Snowbound',i:'⛄',fixed:25,max:50,cat:'def',desc:v=>`${v}% less damage from skills that hit the whole team, and a snowdrift Shield of ${v}% of max HP at the start of battle and again the first time it drops below half HP`},
  candle:{name:'Last Candle',i:'🕯️',fixed:7,max:14,cat:'off',desc:v=>`+${v}% damage for every 10% of HP this echo is missing (up to +${v*9}%)`},
- frostbite:{name:'Frostbite',i:'🥶',fixed:25,max:50,cat:'eff',desc:v=>`${v}% chance on hit to add a stack of Chill (−5% SPD and −10% attack bar each; 5 stacks shatter for 15% of max HP and stun)`},
+ /* Frostbite became two glyphs (the user, 2026-12-06); old Frostbite glyphs are Brittle Jitters now (TWG_OLD, below) */
+ frostblast:{name:'Frost Blast',i:'🌨️',fixed:2,max:4,cat:'eff',desc:v=>`Critical hits add a stack of Chill. When an enemy shatters from its Chill, the cold blasts ${v} stacks onto every enemy within 2 cards of it`},
+ jitters:{name:'Brittle Jitters',i:'🥶',fixed:50,max:100,cat:'eff',desc:v=>`${v}% chance on hit to add a stack of Chill, and its hits deal extra damage: 1% of a chilled target's max HP per stack`},
  krampus:{name:"Krampus's Chain",i:'⛓️',fixed:30,max:60,cat:'eff',desc:v=>`${v}% chance on hit to lash another enemy: a full hit of the same skill at half power, with its effects and on-hit effects. Each lash has a ${TWG_CHAIN_MORE}% chance to lash one more, again and again`},
  /* new (the user, 2026-12-05) */
  mistletoe:{name:'Mistletoe',i:'🌿',fixed:10,max:20,cat:'def',desc:v=>`Critical hits heal the ally with the lowest HP for ${v}% of the damage`},
@@ -12125,7 +12127,12 @@ for(const k in TWG){const G=TWG[k];GLYPHT['tw_'+k]={name:G.name,i:G.i,excl:true,
 for(const k in TWG)Object.defineProperty(GLYPHT,'tw_'+k,{enumerable:false});
 {const base=glyphVal;glyphVal=function(r){const T=r&&GLYPHT[r.type];if(T&&T.fixed!=null)return T.fixed;return base.apply(this,arguments)}}
 {const base=roman;roman=function(n){return Math.floor(n)===TWG_TIER?'✦':base.apply(this,arguments)}}
-const twGv=(u,k)=>u&&u.ench&&u.ench['tw_'+k]?Math.min(TWG[k].max,u.ench['tw_'+k]):0;
+/* retired glyphs and what they became: kept readable (hidden from drops and lists) and renamed in the save on its next write */
+const TWG_OLD={frostbite:'jitters'};
+for(const o in TWG_OLD)Object.defineProperty(GLYPHT,'tw_'+o,{value:GLYPHT['tw_'+TWG_OLD[o]],enumerable:false,configurable:true});
+const twGv=(u,k)=>{if(!u||!u.ench)return 0;let v=u.ench['tw_'+k]||0;for(const o in TWG_OLD)if(TWG_OLD[o]===k)v+=u.ench['tw_'+o]||0;return v?Math.min(TWG[k].max,v):0};
+{const base=persist;persist=function(){try{if(S){const fix=r=>{if(r&&typeof r.type==='string'&&r.type.startsWith('tw_')){const o=r.type.slice(3);if(TWG_OLD[o])r.type='tw_'+TWG_OLD[o]}};
+  (S.runes||[]).forEach(fix);(S.glyphs||[]).forEach(g=>(g.gs||[]).forEach(fix))}}catch(e){}return base.apply(this,arguments)}}
 
 /* ---- shared pieces (2026-12-05 rework): raw damage, SPD and DEF multipliers that compose with enrage, Shields ---- */
 function twRaw(a,n,d,label){if(!B||!n||n.dead||!(d>=1))return 0;d=Math.round(d);const tot=d;
@@ -12143,7 +12150,11 @@ const CHILL={turns:2,dmg:.15,need:a=>5,immune:t=>false,noStun:t=>false,x:t=>1}; 
 function chillAdd(a,t,n){if(!B||!t||t.dead||!a||t.side===a.side)return;if(t.buffs.immune||CHILL.immune(t)){floatT(t,'Immune','res');return}
   const c=t._chill||(t._chill={n:0,turns:0});c.n+=n||1;c.turns=CHILL.turns;t.atb=Math.max(0,(t.atb||0)-100*CHILL.x(t)*(n||1));
   if(c.n>=CHILL.need(a)){c.n=0;twSpdM(t);floatT(t,'❄️ Shatter!','crit');twRaw(a,t,t.maxHp*(t.titan?.1:CHILL.dmg)*CHILL.x(t),'❄️');
-    if(!t.dead&&!t.buffs.immune&&!CHILL.noStun(t)){putDebuff(t,'stun',1);statusFx(t,'stun')}return}
+    if(!t.dead&&!t.buffs.immune&&!CHILL.noStun(t)){putDebuff(t,'stun',1);statusFx(t,'stun')}
+    /* Frost Blast: the shatter blasts Chill onto every enemy within 2 cards of it (in team order); a chain stops after 3 blasts deep */
+    const fb=twGv(a,'frostblast');if(fb&&(B._fbD||0)<3){const L=t.side==='a'?B.allies:B.enemies,i=L.indexOf(t);
+      if(i>=0){B._fbD=(B._fbD||0)+1;try{floatT(t,'🌨️ Frost Blast','fx');L.forEach((n,j)=>{if(n!==t&&!n.dead&&Math.abs(j-i)<=2)chillAdd(a,n,fb)})}finally{B._fbD--}}}
+    return}
   twSpdM(t);floatT(t,`🥶 Chill ×${c.n}`,'fx')}
 {const base=endTurn;endTurn=function(u){const r=base.apply(this,arguments);if(u&&u._chill&&u._chill.n>0&&--u._chill.turns<=0){u._chill.n=0;twSpdM(u);try{updUnit(u)}catch(e){}}return r}}
 /* Chill's chip in a unit's status row, with its stacks (the user, 2026-12-06: "what is the indicator where this is more than one
@@ -12182,7 +12193,10 @@ const TWG_OVH=[u=>twGv(u,'evergreen')>0];
   const d=base.call(this,a,t,s,m);
   if(sb&&!t.dead&&!t._sbLow&&t.hp<t.maxHp*.5){t._sbLow=1;twShield(t,t.maxHp*sb/100,3);floatT(t,'⛄ Snowdrift','heal')}
   if(d>0&&foe&&!a.dead){
-    const fb=twGv(a,'frostbite');if(fb&&!t.dead&&R()*100<fb)chillAdd(a,t,1);
+    /* Frost Blast: a critical hit Chills */
+    if(twGv(a,'frostblast')&&!t.dead&&(B._crit||0)>c0)chillAdd(a,t,1);
+    /* Brittle Jitters: a chance to Chill, then 1% of the target's max HP per Chill stack (2/3 of that on a Colossus) */
+    const jv=twGv(a,'jitters');if(jv&&!t.dead){if(R()*100<jv)chillAdd(a,t,1);const jn=t._chill&&t._chill.n;if(jn>0&&!t.dead)twRaw(a,t,t.maxHp*.01*jn*(t.titan?2/3:1),'🥶')}
     const nc=twGv(a,'nut');if(nc&&!t.dead&&(t._nut||0)<50){t._nut=Math.min(50,(t._nut||0)+nc*CHILL.x(t));twDefM(t);floatT(t,`🥜 DEF −${t._nut}%`,'fx')}
     const mt=twGv(a,'mistletoe');if(mt&&(B._crit||0)>c0){const L=alive(a.side==='a'?B.allies:B.enemies).sort((x,y)=>x.hp/x.maxHp-y.hp/y.maxHp)[0];if(L)heal(L,Math.round(d*mt/100),a)}
     const rd=twGv(a,'reindeer');if(rd&&up&&t.dead&&(a._dash||0)<100){a._dash=Math.min(100,(a._dash||0)+rd);twSpdM(a);floatT(a,`🦌 SPD +${a._dash}%`,'heal')}
@@ -14230,7 +14244,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='6b924403b5',OFF_N=177;
+const OFF_VER='ebef5ed942',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
