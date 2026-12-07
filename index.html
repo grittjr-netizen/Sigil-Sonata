@@ -12317,16 +12317,22 @@ vanSlots=function(m){return `<div class="vslots">${['hat','wing','frame','aura']
    (the user, 2026-12-06) */
 const vanBlank=(kind,k)=>{const V=vanBits({[kind]:k});return `<div class="mcard vprev vblank${V.cls}" aria-hidden="true"><span class="vbsq"></span>${V.html}</div>`};
 openVanPick=function(uid,kind){openModal(()=>{const m=getMon(uid);if(!m)return '<p>This echo is gone.</p>';const cur=m.van&&m.van[kind],curX=m.xc&&m.xc[kind];
-  const list=Object.entries(VAN).filter(([k,V])=>V.kind===kind&&V.stat!=='xmas'&&(VOWN()[k]||0)>0);
-  const xs=XC().list.filter(c=>XCOS[c.k].kind===kind).sort((a,b)=>(b.lv-a.lv)||(a.id-b.id));
+  /* only what this echo can put on (the user, 2026-12-06: "do not show ones that are equipped to others"): a Glory Store type with
+     a copy free, and Christmas copies nobody else wears; identical Christmas copies (same cosmetic, stats and level) stack as ×N */
+  const owned=Object.entries(VAN).filter(([k,V])=>V.kind===kind&&V.stat!=='xmas'&&(VOWN()[k]||0)>0);
+  const list=owned.filter(([k])=>cur===k||vanFree(k)>0);
+  const xOwned=XC().list.filter(c=>XCOS[c.k].kind===kind),xs=xOwned.filter(c=>curX===c.id||!xcWearer(c.id)).sort((a,b)=>(b.lv-a.lv)||(a.id-b.id));
+  const mineC=xs.find(c=>c.id===curX),gk=c=>c.k+'|'+c.st.slice().sort().join(',')+'|'+c.lv,groups=[];
+  xs.filter(c=>c!==mineC).forEach(c=>{const g=groups.find(x=>x.key===gk(c));if(g)g.n++;else groups.push({key:gk(c),c,n:1})});
   const norm=list.map(([k,V])=>{const free=vanFree(k)+(cur===k?1:0);
      return `<div class="card vitem">${cur===k?mcard(m,{van:Object.assign({},m.van||{},{[kind]:k}),pw:false,cls:'vprev'}):vanBlank(kind,k)}<div><b>${V.name}</b><div class="muted small">Lv ${vanLv(k)} · +${vanPctOf(k)}% base ${STATN[V.stat]} · ${free} of ${VOWN()[k]} free</div><div style="margin:4px 0">${vanUpBtn(k)}</div>
       ${cur===k?`<button class="btn sm" onclick="setVan(${uid},'${kind}',null)">Remove</button>`:`<button class="btn sm gold" ${free>0?'':'disabled'} onclick="setVan(${uid},'${kind}','${k}')">${free>0?'Equip':'All in use'}</button>`}</div></div>`}).join('');
-  const xmas=xs.map(c=>{const X=XCOS[c.k],w=xcWearer(c.id),mine=curX===c.id;
-     return `<div class="card vitem xcitem">${mine?mcard(m,{van:Object.assign({},m.van||{},{[kind]:'x_'+c.k}),pw:false,cls:'vprev'}):vanBlank(kind,'x_'+c.k)}<div><b>${X.i} ${X.name}</b><div class="small plus">Lv ${c.lv} · ${xcStatTxt(c)}</div>
-      <div class="muted small">${mine?'Worn by this echo':w?`Worn by ${esc(monName(w))}: equipping moves it here`:'Free'}</div><div style="margin:4px 0">${xcUpBtn(c)}</div>
-      ${mine?`<button class="btn sm" onclick="xcRemove(${uid},'${kind}')">Remove</button>`:`<button class="btn sm gold" onclick="xcEquip(${uid},${c.id})">Equip</button>`}</div></div>`}).join('');
-  const none=kind==='hat'?'No hats yet. The Christmas Troll drops the Santa Hat and the Reindeer Antlers. He’s been seen near the top of the Way.':`You don't own any ${VKIND[kind]} yet. Buy them with Glory in the Coliseum's Glory Store.`;
+  const xcard=(c,n,mine)=>{const X=XCOS[c.k];
+     return `<div class="card vitem xcitem">${mine?mcard(m,{van:Object.assign({},m.van||{},{[kind]:'x_'+c.k}),pw:false,cls:'vprev'}):vanBlank(kind,'x_'+c.k)}<div><b>${X.i} ${X.name}${n>1?` <span class="vcnt">×${n}</span>`:''}</b><div class="small plus">Lv ${c.lv} · ${xcStatTxt(c)}</div>
+      <div class="muted small">${mine?'Worn by this echo':n>1?`${n} identical copies, all free`:'Free'}</div><div style="margin:4px 0">${xcUpBtn(c)}</div>
+      ${mine?`<button class="btn sm" onclick="xcRemove(${uid},'${kind}')">Remove</button>`:`<button class="btn sm gold" onclick="xcEquip(${uid},${c.id})">Equip</button>`}</div></div>`};
+  const xmas=(mineC?xcard(mineC,1,true):'')+groups.map(g=>xcard(g.c,g.n,false)).join('');
+  const none=(owned.length||xOwned.length)?`Every ${VKIND[kind]} you own is worn by another echo. Remove it there to use it here.`:kind==='hat'?'No hats yet. The Christmas Troll drops the Santa Hat and the Reindeer Antlers. He’s been seen near the top of the Way.':`You don't own any ${VKIND[kind]} yet. Buy them with Glory in the Coliseum's Glory Store.`;
   return `<h3>${VKIND[kind]} for ${esc(monName(m))}</h3>
    ${norm||xmas?`<div class="vshop">${norm}</div>${xmas?`<h4 style="margin:12px 0 6px">🎄 Christmas <span class="muted small">🎗️ ${fmt(xcTin())} Tinsel</span></h4><p class="muted small">Each copy has its own two stats and its own level, raised with 🎗️ Tinsel, which the Christmas Troll drops.</p><div class="vshop">${xmas}</div>`:''}`:`<p class="muted">${none}</p>`}
    <div class="row" style="justify-content:flex-end;margin-top:12px">${kind==='hat'?'':`<button class="btn" onclick="closeModal();openGlory()">🏅 Glory Store</button>`}<button class="btn gold" onclick="closeModal()">Done</button></div>`})};
@@ -12370,6 +12376,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .msh.mshcos{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .msh.mshcos .mshv{font-family:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text,#e8e2d4);white-space:nowrap}
 </style>`);
+
+document.head.insertAdjacentHTML('beforeend','<style>.vitem .vcnt{display:inline-block;margin-left:4px;padding:0 6px;border-radius:99px;background:var(--gold,#d9a73a);color:#1b1408;font-size:12px;font-weight:800}</style>');
 /* ---- 99b_way_climb.js ---- */
 /* ============ The Way as a climb (2026-12-04, the user's design) ============
    The Way plays like the Christmas Tower of Pain: the same real-time arena and build (skills, modifiers, charms, coal
@@ -14249,7 +14257,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='b694af5e83',OFF_N=177;
+const OFF_VER='4c11c200f4',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
