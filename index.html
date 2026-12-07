@@ -14167,7 +14167,6 @@ Object.assign(EFFN,{chill:'Chill'});try{Object.assign(EFFD,{chill:'−5% SPD and
 {const base=chillAdd;chillAdd=function(a,t,n){const c0=t&&t._chill?t._chill.n:0;const r=base.apply(this,arguments);if(B&&t&&t._chill&&t._chill.n!==c0)B.seenChill=1;return r}}
 {const base=encoreFx;encoreFx=function(u,s){const r=base.apply(this,arguments);
   if(B&&B.seenChill&&u&&!u.dead){alive(foesOf(u)).filter(inPlay).forEach(t=>chillAdd(u,t,1))}return r}}
-{const base=descSkill;descSkill=function(s){const t=base.apply(this,arguments);return s&&s.encore&&typeof t==='string'?t.replace('every harmful effect seen in this battle hits all enemies for 1 turn','every harmful effect seen in this battle hits all enemies for 1 turn (Chill: 1 stack)'):t}}
 /* ---- 99r_sword_crit.js ---- */
 /* ============ The sword crit (2026-12-06, the user, with their recording "Sword Slash Crit") ============
    "Update the critical sound for sword and blade users. Use the recording as an example of the sound I want to capture."
@@ -14250,7 +14249,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='a8b3e4d06c',OFF_N=177;
+const OFF_VER='b694af5e83',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
