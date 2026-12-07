@@ -1531,7 +1531,7 @@ const GLYPHT={
  daze:{name:'Daze',i:'💫',onHit:'stun',vals:[2,3,4,5,7],desc:v=>`${v}% chance on hit to Stun`},
  sunder:{name:'Sunder',i:'💔',onHit:'defDown',vals:[4,6,8,10,14],desc:v=>`${v}% chance on hit to Break Defense`},
  sap:{name:'Sap',i:'🪫',onHit:'atkDown',vals:[4,6,8,10,14],desc:v=>`${v}% chance on hit to Weaken`},
- chill:{name:'Chill',i:'❄️',onHit:'slow',vals:[4,6,8,10,14],desc:v=>`${v}% chance on hit to Slow`},
+ chill:{name:'Slow',i:'🐢',onHit:'slow',vals:[4,6,8,10,14],desc:v=>`${v}% chance on hit to Slow`},   /* named "Chill" until 2026-12-06; renamed so it isn't mistaken for the Chill status (the user). The key stays 'chill' for saves. */
 };
 ELEMENTS.forEach(el=>{
   GLYPHT['bane_'+el]={name:`${ELEM[el].n}bane`,i:ELEM[el].i,slay:el,vals:[6,9,12,15,20],desc:v=>`+${v}% damage to ${ELEM[el].n} enemies`};
@@ -14244,7 +14244,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='ebef5ed942',OFF_N=177;
+const OFF_VER='2820460b55',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
