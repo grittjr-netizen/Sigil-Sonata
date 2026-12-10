@@ -14233,6 +14233,36 @@ SFXOPT.swordCrit={l:'Sword critical',o:[['slash','Swing, slice, the slash resona
 {const base=twOn;twOn=(k,W)=>{if(k==='crit'&&W&&W._who&&!W._arrow){const fk=String(W._who).split('|')[0];
     if(SWORD_FAM.has(fk)){const now=performance.now();if(now-(TWV.sndT.swc||0)<200)return;TWV.sndT.swc=now;try{sound('swordCrit')}catch(e){}return}}
   return base(k,W)}}
+/* ---- 99s_xmas_code.js ---- */
+/* ============ Code CHRISTMASBITCH (2026-12-07, the user) ============
+   Once per save it gives:
+   - 💋 Aphrodisiac (items().aphro), a new material: used from Alexandria's Enhance tab, it makes her 6★, max level and
+     awakened at once. Kept until used, so a save without Alexandria yet can hold it.
+   - A maxed Unique Arms with Double Haul: +30, its 34 rolls all perfect (ATK% and Crit Dmg 9 rolls each, Crit Rate and SPD
+     8 each), socketed with Fury, Brutal and ATK Exalted at XX in its three offense sockets, and Thirst XX and Evergreen in
+     its two wild ones. It goes to the gear bag, unequipped.
+   - The Christmas cosmetics: Yuletide Wings, Santa Hat, Christmas Frame and Snowfall (each at Lv 1, with its own two stats). */
+CODES.CHRISTMASBITCH={label:'Aphrodisiac, a maxed Double Haul Unique Arms and four Christmas cosmetics'};
+const isAlexandria=m=>!!(m&&m.fam==='spellblade'&&m.el==='nature');
+function xmasCodeGive(){const it=items();it.aphro=(it.aphro||0)+1;
+  const g=makeUnique('off');g.uq.ab='haul';g.lv=UQ_MAX;
+  g.subs=[['atkP',90,9],['cd',90,9],['cr',80,8],['spd',80,8]];
+  g.gs=[{type:'fury',tier:20},{type:'brutal',tier:20},{type:'exalt_atk',tier:20},{type:'thirst',tier:20},{type:'tw_evergreen',tier:TWG_TIER}];
+  (S.glyphs||(S.glyphs=[])).push(g);
+  ['wings','santa','frame','snow'].forEach(k=>xcosGive(k,[]));return g}
+{const base=redeemCode;redeemCode=function(){const el=document.getElementById('codeIn'),c=el?el.value.trim().toUpperCase():'';if(c!=='CHRISTMASBITCH')return base.apply(this,arguments);
+  S.redeemed=S.redeemed||[];if(S.redeemed.includes(c))return toast('This save already redeemed that code.');S.redeemed.push(c);
+  xmasCodeGive();persist();closeAll();
+  toast(`🎄 Redeemed: 💋 Aphrodisiac (use it from Alexandria's Enhance tab), a +30 Double Haul Unique Arms, and Yuletide Wings, Santa Hat, Christmas Frame and Snowfall.`)}}
+
+/* ---- the Aphrodisiac: on Alexandria's Enhance tab ---- */
+function useAphro(uid){const m=getMon(uid),it=items();if(!isAlexandria(m)||!(it.aphro>0))return;
+  it.aphro--;m.grade=6;m.level=maxLv(6);m.xp=0;m.aw=true;persist();try{sound('up4')}catch(e){}
+  toast(`💋 ${esc(monName(m))} is 6★, Lv ${m.level} and awakened.`);refresh()}
+{const base=monDetail;monDetail=function(uid){const h=base.apply(this,arguments);const m=getMon(uid),n=(items().aphro||0);
+  if(typeof h!=='string'||!isAlexandria(m)||!n||ui.mtab!=='enh')return h;const done=m.grade>=6&&m.aw&&m.level>=maxLv(6);
+  const row=`<div class="ecta"><span class="eci">💋</span><div class="ect"><b>Aphrodisiac</b><span class="muted small">${done?'She is already 6★, max level and awakened.':'Makes her 6★, max level and awakened at once.'} You have ${n}.</span></div><button class="btn sm gold" ${done?'disabled':''} onclick="useAphro(${uid})">Use</button></div>`;
+  return h.replace('<h4 class="msh">Grow</h4>','<h4 class="msh">Grow</h4>'+row)}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -14257,7 +14287,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='e4f4305518',OFF_N=177;
+const OFF_VER='5e3a841c73',OFF_N=177;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
