@@ -1596,7 +1596,7 @@ const GF=[0,.42,.52,.63,.75,.87,1];
 const SLOT_MAIN={1:['hp','hpP','defP','res','acc'],2:['atkP','defP','hpP','cr'],3:['atk','atkP','defP','cr','cd'],4:['hp','def','hpP','defP'],5:['def','hpP','defP','atkP'],6:['spd','hpP','atkP','defP']};
 const RARN=['Common','Uncommon','Rare','Epic','Legendary'];
 const UPCH=[100,100,100,95,90,85,75,65,55,45,40,35,30,25,20];
-const mainVal=g=>{const [lo,hi]=MAIN[g.main];return Math.max(1,Math.round((lo+(hi-lo)*g.lv/15)*GF[g.grade]))};
+const mainVal=g=>{const [lo,hi]=MAIN[g.main];return Math.max(1,Math.round((lo+(hi-lo)*g.lv/15)*GF[g.grade]*(g.enh?1.5:1)))};   /* g.enh: an Enhanced Legendary from the Blacksmith (99t, 2026-12-09), main stat ×1.5 */
 const subRoll=(k,grade)=>Math.max(1,Math.round(rint(SUBR[k][0],SUBR[k][1])*GF[grade]));
 /* drop tables: grantRewards and the stage lists both read these, so the shown odds are the real odds */
 const PG_NAT=s=>s<=7?{1:70,2:30}:s<=14?{1:45,2:45,3:10}:{1:30,2:50,3:20};
@@ -12254,8 +12254,11 @@ VKIND.hat='Hat';
 const XC_STATS=['hp','def','atk','spd'];
 const XC=()=>S.xcos||(S.xcos={n:1,list:[]});
 const xcById=id=>XC().list.find(c=>c.id===id);
-const xcPct=c=>10+2*(c.lv-1);
-const xcCost=c=>Math.round(6*Math.pow(1.2,c.lv-1));
+/* the dragon's Wings and Horns (99t, dragon:true) start at 20% and add 3% a level to Lv 20, paid in Dragon Scales (2026-12-09) */
+const xcDrag=c=>!!(c&&XCOS[c.k]&&XCOS[c.k].dragon);
+const XC_DMAX=20;
+const xcPct=c=>xcDrag(c)?20+3*(c.lv-1):10+2*(c.lv-1);
+const xcCost=c=>xcDrag(c)?c.lv+1:Math.round(6*Math.pow(1.2,c.lv-1));
 const xcTin=()=>TWS().tinsel||0;
 const xcStatTxt=c=>c.st.map(s=>`+${xcPct(c)}% ${STATN[s]}`).join(' · ');
 const xcWearer=id=>S.mons.find(m=>m.xc&&Object.values(m.xc).includes(id));
@@ -12299,9 +12302,12 @@ function xcEquip(uid,id){const m=getMon(uid),c=xcById(id);if(!m||!c)return;const
   if(o&&o!==m){for(const kd in o.xc)if(o.xc[kd]===id){delete o.xc[kd];if(o.van&&o.van[kd]==='x_'+c.k)delete o.van[kd]}if(!Object.keys(o.xc).length)delete o.xc;if(o.van&&!Object.keys(o.van).length)delete o.van}
   m.van=m.van||{};m.van[kind]='x_'+c.k;m.xc=m.xc||{};m.xc[kind]=id;persist();sound('buff');closeModal()}
 function xcRemove(uid,kind){const m=getMon(uid);if(!m)return;if(m.xc){delete m.xc[kind];if(!Object.keys(m.xc).length)delete m.xc}if(m.van&&/^x_/.test(m.van[kind]||'')){delete m.van[kind];if(!Object.keys(m.van).length)delete m.van}persist();closeModal()}
-function xcUp(id){const c=xcById(id);if(!c)return;const cost=xcCost(c),T=TWS();if((T.tinsel||0)<cost)return toast(`Not enough Tinsel: ${XCOS[c.k].name} needs 🎗️${cost}.`);
+function xcUp(id){const c=xcById(id);if(!c)return;const cost=xcCost(c),T=TWS();
+  if(xcDrag(c)){const it=items();if(c.lv>=XC_DMAX)return toast(`${XCOS[c.k].name} is already Lv ${XC_DMAX}.`);if((it.dscale||0)<cost)return toast(`Not enough Dragon Scales: ${XCOS[c.k].name} needs 🐉${cost}.`);it.dscale-=cost;c.lv++;persist();sound('up4');toast(`${XCOS[c.k].name} is now Lv ${c.lv}: ${xcStatTxt(c)}.`);return refresh()}
+  if((T.tinsel||0)<cost)return toast(`Not enough Tinsel: ${XCOS[c.k].name} needs 🎗️${cost}.`);
   T.tinsel-=cost;c.lv++;persist();sound('up4');toast(`${XCOS[c.k].name} is now Lv ${c.lv}: ${xcStatTxt(c)}.`);refresh()}
-const xcUpBtn=c=>`<button class="btn sm" ${xcTin()>=xcCost(c)?'':'disabled'} onclick="xcUp(${c.id})" title="Next level: +${xcPct(c)+2}% each">⬆ Lv ${c.lv+1} · 🎗️${xcCost(c)}</button>`;
+const xcUpBtn=c=>xcDrag(c)?(c.lv>=XC_DMAX?`<button class="btn sm" disabled>Lv ${XC_DMAX} · max</button>`:`<button class="btn sm" ${(items().dscale||0)>=xcCost(c)?'':'disabled'} onclick="xcUp(${c.id})" title="Next level: +${xcPct(c)+3}% each">⬆ Lv ${c.lv+1} · 🐉${xcCost(c)}</button>`)
+  :`<button class="btn sm" ${xcTin()>=xcCost(c)?'':'disabled'} onclick="xcUp(${c.id})" title="Next level: +${xcPct(c)+2}% each">⬆ Lv ${c.lv+1} · 🎗️${xcCost(c)}</button>`;
 
 /* the Cosmetics section of an echo's page: Hat joins Wings, Frame and Particles.
    Each slot levels its cosmetic right there, and a 🎨 icon opens the picker (the user, 2026-12-06: "from the cosmetics I have
@@ -13652,7 +13658,7 @@ const isTroll=m=>!!(m&&m.T&&m.T.k==='troll');
 {const base=twHit;twHit=function(W,m,P,mul,hs){const live=m&&W.mobs.includes(m),hp0=live?m.maxHp:0,troll=isTroll(m),st0=troll?(m.stun||0):0;
   base.apply(this,arguments);
   if(troll&&W.mobs.includes(m)&&(m.stun>st0||m.frz>0)){m.stun=0;m.frz=0;if(!W.sim&&(!m._immT||W.t-m._immT>1.5)){m._immT=W.t;W.nums.push({x:m.x,y:m.y-m.r-40,txt:'IMMUNE',age:0,col:'#9fd8ff',big:1})}}
-  if(live&&P&&P.bane&&m.boss&&W.mobs.includes(m)&&Math.random()<.10){const d=hp0*.02;
+  if(live&&P&&P.bane&&m.boss&&W.mobs.includes(m)&&Math.random()<.10){const d=hp0*.02*(m.pctK||1);   /* pctK: the Obsidian Dragon takes 1/10 (99t) */
     if(!W.sim){W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.5,col:'#ffb347',r0:m.r*.6,r1:m.r*2.2,txt:'🪓'});W.nums.push({x:m.x,y:m.y-m.r-24,txt:'🪓 '+twN(d),age:0,col:'#ffb347',big:1})}
     twDamage(W,m,d,false,P.greed)}}}
 /* nothing else stuns or freezes him either: cleared each step before he moves */
@@ -13859,68 +13865,72 @@ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.no
     const i=sets.findIndex(x=>x.k===k);if(i>=0)sets[i]={...sets[i],tier:t1,c:sc[k]+1};else sets.push({k,tier:t1,c:sc[k]+1})}
   return {...r,total:T,sets,leech,raw:RW}}}
 
-/* ---- one per echo ---- */
+/* ---- how many an echo can wear: one; or two (arms and chest) while it wears the dragon's Obsidian Wings or Horns
+   (99t_dragon.js, the user, 2026-12-09). Every piece's ability works: an echo's abilities are a list (ench.uqs: ability → +30). ---- */
 const uqOn=m=>m&&m.gl?m.gl.map(id=>id&&gById(id)).filter(g=>g&&g.uq):[];
-{const base=mgPut;mgPut=function(gid){const g=gById(gid);if(g&&g.uq&&MG&&MG.plan.some((id,i)=>id&&i!==g.slot-1&&(gById(id)||{}).uq))return toast('An echo can wear only one Unique piece.');return base.apply(this,arguments)}}
-{const base=equip;equip=function(uid,gid){const m=getMon(uid),g=gById(gid);if(m&&g&&g.uq&&uqOn(m).some(x=>x.slot!==g.slot))return toast('An echo can wear only one Unique piece.');return base.apply(this,arguments)}}
-/* automatic equipping (optimizers, loadouts): if an echo ever ends up with two, the higher-level one stays */
-{const base=persist;persist=function(){try{if(S&&S.glyphs)for(const g of S.glyphs)if(g.uq&&g.slot===5){const w=g.eq&&getMon(g.eq);if(w&&w.gl[4]===g.id){w.gl[4]=0;g.eq=0}g.slot=4}}catch(e){}try{if(S&&S.mons)for(const m of S.mons){const u=uqOn(m);if(u.length>1){u.sort((a,b)=>b.lv-a.lv).slice(1).forEach(g=>{m.gl[g.slot-1]=0;g.eq=0})}}}catch(e){}return base.apply(this,arguments)}}
+const uqTwoOk=m=>!!(m&&m.xc&&['hat','wing'].some(k=>{const c=m.xc[k]&&typeof xcById==='function'&&xcById(m.xc[k]);return c&&XCOS[c.k]&&XCOS[c.k].dragon}));
+const UQ_ONE='An echo can wear only one Unique piece (two, arms and chest, while it wears the Obsidian Wings or Horns).';
+{const base=mgPut;mgPut=function(gid){const g=gById(gid);if(g&&g.uq&&MG&&!uqTwoOk(getMon(MG.uid))&&MG.plan.some((id,i)=>id&&i!==g.slot-1&&(gById(id)||{}).uq))return toast(UQ_ONE);return base.apply(this,arguments)}}
+{const base=equip;equip=function(uid,gid){const m=getMon(uid),g=gById(gid);if(m&&g&&g.uq&&!uqTwoOk(m)&&uqOn(m).some(x=>x.slot!==g.slot))return toast(UQ_ONE);return base.apply(this,arguments)}}
+/* automatic equipping (optimizers, loadouts), or the dragon cosmetic taken off: an echo over its limit keeps the higher-level one */
+{const base=persist;persist=function(){try{if(S&&S.glyphs)for(const g of S.glyphs)if(g.uq&&g.slot===5){const w=g.eq&&getMon(g.eq);if(w&&w.gl[4]===g.id){w.gl[4]=0;g.eq=0}g.slot=4}}catch(e){}try{if(S&&S.mons)for(const m of S.mons){const u=uqOn(m);if(u.length>1&&!uqTwoOk(m)){u.sort((a,b)=>b.lv-a.lv).slice(1).forEach(g=>{m.gl[g.slot-1]=0;g.eq=0})}}}catch(e){}return base.apply(this,arguments)}}
 
-/* ---- the abilities in battle (2026-12-05 rework) ---- */
-{const base=collectEnch;collectEnch=function(m){const e=base.apply(this,arguments);const u=uqOn(m)[0];if(u){e.uq=uqKey(u.uq.ab);e.uq30=u.lv>=UQ_MAX?1:0}return e}}
-const uqAb=u=>u&&u.ench&&u.ench.uq;
+/* ---- the abilities in battle (2026-12-05 rework; a list per echo since 2026-12-09) ---- */
+{const base=collectEnch;collectEnch=function(m){const e=base.apply(this,arguments);const L=uqOn(m);
+  if(L.length){e.uqs={};L.forEach(g=>{const k=uqKey(g.uq.ab);e.uqs[k]=(e.uqs[k]||0)||(g.lv>=UQ_MAX?1:0)});e.uq=uqKey(L[0].uq.ab);e.uq30=L[0].lv>=UQ_MAX?1:0}return e}}
+const uqAb=u=>u&&u.ench&&u.ench.uq;                 /* the first piece's ability (older callers) */
 const uq30=u=>!!(u&&u.ench&&u.ench.uq30);
+const uqHas=(u,k)=>!!(u&&u.ench&&u.ench.uqs&&k in u.ench.uqs);
+const uqUp=(u,k)=>!!(u&&u.ench&&u.ench.uqs&&u.ench.uqs[k]);
 const uqRaw=(a,n,d,label)=>twRaw(a,n,d,label);
 /* Deep Freeze feeds the shared Chill (97_tower_glyphs.js); a +30 Troll's Hide keeps Chill off, any Troll's Hide keeps its stun off */
-CHILL.need=a=>uqAb(a)==='freeze'&&uq30(a)?4:5;
-CHILL.immune=t=>uqAb(t)==='hide'&&uq30(t);
-CHILL.noStun=t=>uqAb(t)==='hide';
-TWG_OVH.push(u=>uqAb(u)==='evergreen');
+CHILL.need=a=>uqHas(a,'freeze')&&uqUp(a,'freeze')?4:5;
+CHILL.immune=t=>uqHas(t,'hide')&&uqUp(t,'hide');
+CHILL.noStun=t=>uqHas(t,'hide');
+TWG_OVH.push(u=>uqHas(u,'evergreen'));
 {const base=hit;hit=function(a,t,s,m){if(!B||!a||!t||B._uqx)return base.apply(this,arguments);
-  const ab0=uqAb(a);
-  if(ab0==='star'&&t.side!==a.side){const nb=Object.keys(a.buffs||{}).length;if(nb)m*=1+nb*(uq30(a)?.2:.15)}
-  const lant=ab0==='lantern'&&t.ench&&t.ench.phantom,ph=lant?t.ench.phantom:0;if(lant)t.ench.phantom=0;
-  const up=!t.dead;let d;try{d=base.call(this,a,t,s,m)}finally{if(lant)t.ench.phantom=ph}
-  const ab=uqAb(a);if(!ab||!(d>0)||t.side===a.side||a.dead)return d;
+  if(uqHas(a,'star')&&t.side!==a.side){const nb=Object.keys(a.buffs||{}).length;if(nb)m*=1+nb*(uqUp(a,'star')?.2:.15)}
+  const lant=uqHas(a,'lantern')&&t.ench&&t.ench.phantom,ph=lant?t.ench.phantom:0;if(lant)t.ench.phantom=0;
+  let d;try{d=base.call(this,a,t,s,m)}finally{if(lant)t.ench.phantom=ph}
+  if(!(a.ench&&a.ench.uqs)||!(d>0)||t.side===a.side||a.dead)return d;
   if(B._uqSl&&B._uqSl.u===a)B._uqSl.max=Math.max(B._uqSl.max,d);
-  B._uqx=1;
-  try{const foes=alive(t.side==='a'?B.allies:B.enemies);
-    if(ab==='bane'&&t.boss&&!t.dead&&R()<.5)uqRaw(a,t,t.maxHp*(uq30(a)?.03:.02),'🪓');
-    else if(ab==='devour'){heal(a,Math.round(d*(uq30(a)?.12:.08)),a);const cut=uq30(a)?.12:.08;
-      if(!t.dead&&!t.boss&&!t.titan&&!B.duel&&t.hp<t.maxHp*cut){floatT(t,'🦷 Devoured','crit');t.hp=0;kill(t);if(t.dead)bstat(a,'kills',1)}}
-    else if(ab==='freeze'&&!t.dead)chillAdd(a,t,1)}
+  const foes=alive(t.side==='a'?B.allies:B.enemies);B._uqx=1;
+  try{if(uqHas(a,'bane')&&t.boss&&!t.dead&&R()<.5)uqRaw(a,t,t.maxHp*(uqUp(a,'bane')?.03:.02),'🪓');
+    if(uqHas(a,'devour')){const up=uqUp(a,'devour');heal(a,Math.round(d*(up?.12:.08)),a);
+      if(!t.dead&&!t.boss&&!t.titan&&!B.duel&&t.hp<t.maxHp*(up?.12:.08)){floatT(t,'🦷 Devoured','crit');t.hp=0;kill(t);if(t.dead)bstat(a,'kills',1)}}
+    if(uqHas(a,'freeze')&&!t.dead)chillAdd(a,t,1)}
   finally{B._uqx=0}
   /* Krampus's Lash: a real hit (so it runs through hit() again, with the skill's effects), never lashing from a lash */
-  if(ab==='chain'&&!B._uqc&&!B.countering){const o=foes0(a,t);if(o.length){B._uqc=1;try{for(const n of o.slice(0,uq30(a)?2:1)){if(n.dead)continue;floatT(n,'⛓️ Lash','fx');
+  if(uqHas(a,'chain')&&!B._uqc&&!B.countering){const o=foes0(a,t);if(o.length){B._uqc=1;try{for(const n of o.slice(0,uqUp(a,'chain')?2:1)){if(n.dead)continue;floatT(n,'⛓️ Lash','fx');
       const x=hit(a,n,s,m*.4);if(x>0&&!n.dead&&s&&s.eff)s.eff.forEach(e=>applyEff(a,n,e,s))}}finally{B._uqc=0}}}
   return d}}
 const foes0=(a,t)=>{const L=alive(t.side==='a'?B.allies:B.enemies).filter(n=>n!==t);for(let i=L.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[L[i],L[j]]=[L[j],L[i]]}return L};
 const uqDmgSkill=s=>s&&s.mult>0&&s.target!=='ally'&&s.target!=='allAllies'&&s.target!=='self';
-{const base=doSkill;doSkill=function(u,i,target){const ab=uqAb(u),s=u&&u.skills&&u.skills[i],dmg=B&&!B.over&&uqDmgSkill(s);
+{const base=doSkill;doSkill=function(u,i,target){const s=u&&u.skills&&u.skills[i],dmg=B&&!B.over&&uqDmgSkill(s);
   /* Troll's Slash: count this echo's attacks; every 3rd (2nd at +30) rakes every enemy for 35% of the biggest hit it dealt */
-  const sl=dmg&&ab==='slash'&&!B._uqh&&!B._reshot?{u,max:0}:null,prev=B&&B._uqSl;if(sl)B._uqSl=sl;
+  const sl=dmg&&uqHas(u,'slash')&&!B._uqh&&!B._reshot?{u,max:0}:null,prev=B&&B._uqSl;if(sl)B._uqSl=sl;
   let r;try{r=base.apply(this,arguments)}finally{if(sl)B._uqSl=prev}
-  if(sl&&!u.dead&&!B.over){u._uqSlN=(u._uqSlN||0)+1;if(u._uqSlN>=(uq30(u)?2:3)&&sl.max>0){u._uqSlN=0;const fs=alive(foesOf(u));if(fs.length){floatT(u,"🗡️ Troll's Slash",'fx');try{sfx('crit')}catch(e){}fs.forEach(n=>uqRaw(u,n,sl.max*.35,'🗡️'))}}}
-  if(B&&!B.over&&ab==='haul'&&!B._uqh&&!B._reshot&&!u.dead&&dmg&&R()<(uq30(u)?.4:.3)){
+  if(sl&&!u.dead&&!B.over){u._uqSlN=(u._uqSlN||0)+1;if(u._uqSlN>=(uqUp(u,'slash')?2:3)&&sl.max>0){u._uqSlN=0;const fs=alive(foesOf(u));if(fs.length){floatT(u,"🗡️ Troll's Slash",'fx');try{sfx('crit')}catch(e){}fs.forEach(n=>uqRaw(u,n,sl.max*.35,'🗡️'))}}}
+  if(B&&!B.over&&uqHas(u,'haul')&&!B._uqh&&!B._reshot&&!u.dead&&dmg&&R()<(uqUp(u,'haul')?.4:.3)){
     const foes=alive(foesOf(u)).filter(f=>typeof inPlay!=='function'||inPlay(f));if(foes.length){const t2=target&&!target.dead&&target.side!==u.side?target:pickFoe(u,foes);
       B._uqh=1;floatT(u,'✨ Double Haul','fx');try{base(u,i,t2)}finally{B._uqh=0}}}
   return r}}
-{const base=applyEff;applyEff=function(src,t,e,sk){if(t&&e&&src&&src.side!==t.side&&uqAb(t)==='hide'&&(e.t==='stun'||e.t==='seal'||(uq30(t)&&e.t==='slow'))){floatT(t,'🗿 Immune','res');return}return base.apply(this,arguments)}}
+{const base=applyEff;applyEff=function(src,t,e,sk){if(t&&e&&src&&src.side!==t.side&&uqHas(t,'hide')&&(e.t==='stun'||e.t==='seal'||(uqUp(t,'hide')&&e.t==='slow'))){floatT(t,'🗿 Immune','res');return}return base.apply(this,arguments)}}
 {const base=kill;kill=function(u){
   /* Trap Ward: ready again 10 of its own turns after it saves it (7 at +30) */
-  if(u&&!u.dead&&!u.titan&&uqAb(u)==='ward'&&!(u._uqWcd>0)&&!(B&&B.duel)){u._uqWcd=uq30(u)?7:10;u.hp=1;twShield(u,u.maxHp*(uq30(u)?.3:.2),2);
+  if(u&&!u.dead&&!u.titan&&uqHas(u,'ward')&&!(u._uqWcd>0)&&!(B&&B.duel)){const up=uqUp(u,'ward');u._uqWcd=up?7:10;u.hp=1;twShield(u,u.maxHp*(up?.3:.2),2);
     floatT(u,'🛡️ Trap Ward','heal');return}
   const was=u&&!u.dead;const r=base.apply(this,arguments);
-  if(B&&was&&u.dead){const mates=u.side==='e'?B.allies:B.enemies;mates.filter(x=>!x.dead&&uqAb(x)==='gifts').forEach(g=>{floatT(g,'🎁 Gifts of the Hoard','heal');alive(mates).forEach(x=>heal(x,Math.round(x.maxHp*(uq30(g)?.25:.2)),g))})}
+  if(B&&was&&u.dead){const mates=u.side==='e'?B.allies:B.enemies;mates.filter(x=>!x.dead&&uqHas(x,'gifts')).forEach(g=>{floatT(g,'🎁 Gifts of the Hoard','heal');alive(mates).forEach(x=>heal(x,Math.round(x.maxHp*(uqUp(g,'gifts')?.25:.2)),g))})}
   return r}}
-{const base=bulwarkProc;bulwarkProc=function(u){base.apply(this,arguments);if(!B||!u||u.dead)return;const ab=uqAb(u);
-  if(ab==='ward'&&u._uqWcd>0)u._uqWcd--;
-  if(ab==='lantern'){u._uqLn=(u._uqLn||0)+1;if(u._uqLn===1||(uq30(u)&&(u._uqLn-1)%3===0)){const f=alive(foesOf(u)).sort((a,b)=>b.atk-a.atk)[0];if(f){f.debuffs.mark={turns:2};floatT(f,'🏮 Marked','fx');statusFx(f,'mark')}}}
-  if(ab==='quake'&&R()<(uq30(u)?.25:.15)){const fs=alive(foesOf(u));if(fs.length){floatT(u,'🌋 Earthquake','fx');try{sfx('explode')}catch(e){}fs.forEach(f=>applyEff(u,f,{t:'stun',turns:1}))}}
-  if(ab==='evergreen')heal(u,Math.round(u.maxHp*(uq30(u)?.15:.1)),u)}}
+{const base=bulwarkProc;bulwarkProc=function(u){base.apply(this,arguments);if(!B||!u||u.dead)return;
+  if(uqHas(u,'ward')&&u._uqWcd>0)u._uqWcd--;
+  if(uqHas(u,'lantern')){u._uqLn=(u._uqLn||0)+1;if(u._uqLn===1||(uqUp(u,'lantern')&&(u._uqLn-1)%3===0)){const f=alive(foesOf(u)).sort((a,b)=>b.atk-a.atk)[0];if(f){f.debuffs.mark={turns:2};floatT(f,'🏮 Marked','fx');statusFx(f,'mark')}}}
+  if(uqHas(u,'quake')&&R()<(uqUp(u,'quake')?.25:.15)){const fs=alive(foesOf(u));if(fs.length){floatT(u,'🌋 Earthquake','fx');try{sfx('explode')}catch(e){}fs.forEach(f=>applyEff(u,f,{t:'stun',turns:1}))}}
+  if(uqHas(u,'evergreen'))heal(u,Math.round(u.maxHp*(uqUp(u,'evergreen')?.15:.1)),u)}}
 /* Sleigh Bells: every other ally's turn rings it forward */
 {const base=endTurn;endTurn=function(u){const r=base.apply(this,arguments);if(B&&u&&!B.over){const L=u.side==='a'?B.allies:B.enemies;
-  for(const x of L)if(x!==u&&!x.dead&&uqAb(x)==='sleigh')x.atb=(x.atb||0)+(uq30(x)?150:100)}return r}}
+  for(const x of L)if(x!==u&&!x.dead&&uqHas(x,'sleigh'))x.atb=(x.atb||0)+(uqUp(x,'sleigh')?150:100)}return r}}
 /* old saves: Snowfall pieces are Deep Freeze now */
 {const base=persist;persist=function(){try{if(S&&S.glyphs)for(const g of S.glyphs)if(g.uq&&g.uq.ab==='snow')g.uq.ab='freeze'}catch(e){}return base.apply(this,arguments)}}
 
@@ -13996,6 +14006,150 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 /* the Gear tab's rarity filter only knew rarities 0–4: Unique pieces always show (bulk sell already stops at Legendary) */
 {const base=GFS;GFS=function(){const f=base.apply(this,arguments);if(f&&Array.isArray(f.rar)&&!f.rar.includes(5))f.rar.push(5);return f}}
+/* ---- 99o0_dragon.js ---- */
+/* ============ The Obsidian Dragon, the Hoard's secret boss (2026-12-09, the user's design and art) ============
+   "A secret boss that occurs about 15% only after beating the troll. 100 quadrillion HP. He is the Obsidian Dragon. His
+   noticeable feature is his beautiful wings despite his menacing appearance and unfathomed power. He will need to attack
+   more often than the troll, apply different negative effects." Art: the user's own (portraits/tw_dragon*.jpg, from
+   art/obsidian_dragon_ref.jpg); on the field his picture is faded into the forest at its edges (no cut-out).
+   - When the troll falls, 15% of the time the dragon comes down instead of the hoard opening at once (R.dragonNext).
+   - 100 quadrillion HP. Like the troll he only falls to chunks of max HP, and those take 1/10 on him (m.pctK: Giant's Bane
+     0.2% instead of 2%, a Deep Freeze shatter 0.2%). He can't be stunned or frozen.
+   - He hits more often than the troll (his basic attack comes ~60% faster) and has four telegraphed moves, each with a debuff
+     the troll doesn't use: Obsidian Breath (damage + Burn), Wing Gale (Slow: skills come round 25% slower, 4 s), Shard Storm
+     (damage, DEF −30% for 5 s, and a Bleed), Terror Roar (Silence: each echo's slowest skill is locked for 3 s).
+   - Lose to him, or leave, and the troll's hoard still opens (the user: "keep the troll's hoard").
+   - Beat him: 10–15 🐉 Dragon Scales and 1 💠 Obsidian Core every time (items().dscale / .dcore), and 40% of the time the
+     Obsidian Wings or Obsidian Horns (99a: start at 20% in two stats, +3% a level to Lv 20, levelled with Dragon Scales).
+     Wearing either lets an echo wear two Unique pieces, arms and chest (uqTwoOk, 99n). The Core fuses Unique gear at the
+     Blacksmith (99t). */
+const DRAGON={ch:.15,hp:1e17,pctK:.1,atkK:1.25,as:1.6,warn:1.2,breath:[7,9],gale:[11,14],shards:[13,16],roar:[15,18],
+  breathDmg:.07,shardDmg:.05,burn:.015,bleed:.01,scales:[10,15],cosCh:.4};
+TWBOSS.dragon={n:'The Obsidian Dragon',e:'🐉'};
+TWPOR.dragon='tw_dragon';
+TWSPR.dragon={f:'tw_dragon_full.jpg',h:330,r:85};
+/* his picture, faded at the edges into the dark of the forest */
+{const base=twBossImg;twBossImg=function(k){if(k!=='dragon')return base.apply(this,arguments);
+  const sp=TWSPR.dragon;delete TWSPR.dragon;try{base.apply(this,arguments)}finally{TWSPR.dragon=sp}
+  if((TWV.bspr||(TWV.bspr={})).dragon!==undefined)return;TWV.bspr.dragon=0;const im=new Image();
+  im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);
+    x.globalCompositeOperation='destination-in';x.save();x.translate(c.width/2,c.height*.52);x.scale(1,c.height/c.width*1.35);
+    const g=x.createRadialGradient(0,0,c.width*.22,0,0,c.width*.5);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.75,'rgba(0,0,0,.85)');g.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=g;x.fillRect(-c.width,-c.width,c.width*2,c.width*2);x.restore();TWV.bspr.dragon=c};
+  im.src='portraits/'+sp.f}}
+
+/* ---- the cosmetics he drops ---- */
+XCOS.dwings={kind:'wing',name:'Obsidian Wings',i:'🐉',dragon:1};
+VAN.x_dwings={kind:'wing',name:'Obsidian Wings',stat:'xmas',excl:'dragon',c:['#7fe3ff','#b48cff','#ff9ad5','#ffd27a']};
+XCOS.dhorns={kind:'hat',name:'Obsidian Horns',i:'🦴',dragon:1};
+VAN.x_dhorns={kind:'hat',name:'Obsidian Horns',stat:'xmas',excl:'dragon',c:[]};
+XC_HAT.x_dhorns=`<svg viewBox="0 0 120 80" aria-hidden="true"><defs><linearGradient id="dhg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1b1622"/><stop offset=".6" stop-color="#2c2438"/><stop offset="1" stop-color="#0c0a10"/></linearGradient>
+  <linearGradient id="dhc" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff7a2a"/><stop offset="1" stop-color="#b48cff"/></linearGradient></defs>
+  <path d="M42 76 C30 62 22 46 24 28 C25 18 30 10 36 4 C34 16 36 28 42 40 C46 48 50 58 52 74 Z" fill="url(#dhg)" stroke="#000" stroke-width="1.5"/>
+  <path d="M78 76 C90 62 98 46 96 28 C95 18 90 10 84 4 C86 16 84 28 78 40 C74 48 70 58 68 74 Z" fill="url(#dhg)" stroke="#000" stroke-width="1.5"/>
+  <path d="M38 64 C32 52 29 40 31 26 M82 64 C88 52 91 40 89 26" fill="none" stroke="url(#dhc)" stroke-width="1.6" opacity=".85" class="dhcrack"/>
+  <path d="M33 22 l4 -3 M32 34 l5 -2 M87 22 l-4 -3 M88 34 l-5 -2" stroke="#3a3048" stroke-width="2" stroke-linecap="round"/></svg>`;
+/* the wings: bat wings of black bone with stained-glass membranes, iridescent teal, violet, rose and gold, in fine gold tracery */
+function dwSVG(){const side=`<g class="xwflap">
+   <path class="dwm" d="M97 96 L44 30 L8 44 Q20 58 10 74 L6 92 Q22 100 16 116 L22 132 Q36 132 40 146 L60 150 Q72 128 92 118 Z"/>
+   <path class="dwv" d="M90 100 Q60 70 30 52 M88 106 Q56 92 18 84 M86 112 Q60 112 26 122 M88 116 Q72 130 50 142 M70 84 Q60 66 44 48 M60 100 Q40 96 22 104"/>
+   <path class="dwb" d="M97 96 L44 30 M44 30 L8 44 M44 30 L6 92 M44 30 L22 132 M44 30 L60 150"/>
+   <path class="dwc" d="M44 30 L40 20 L48 26"/></g>`;
+  const glints=[[30,60],[22,96],[48,118],[64,80],[170,60],[178,96],[152,118],[136,80]].map(([x,y],i)=>`<circle class="dwg" cx="${x}" cy="${y}" r="1.6" style="animation-delay:${(i*.31).toFixed(2)}s"/>`).join('');
+  return `<svg class="vw xw dw" viewBox="0 0 200 170" aria-hidden="true"><defs>
+   <linearGradient id="dwmg" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="100" y2="150"><stop offset="0" stop-color="#7fe3ff" stop-opacity=".85"/><stop offset=".35" stop-color="#b48cff" stop-opacity=".8"/><stop offset=".65" stop-color="#ff9ad5" stop-opacity=".78"/><stop offset="1" stop-color="#ffd27a" stop-opacity=".8"/>
+    <animateTransform attributeName="gradientTransform" type="translate" values="0 0;24 -18;0 0" dur="5s" repeatCount="indefinite"/></linearGradient></defs>
+   <ellipse cx="100" cy="88" rx="96" ry="70" fill="#7fe3ff" opacity=".08"/>
+   <g transform="translate(100 96) scale(1.16) translate(-100 -96)">${side}<g transform="translate(200 0) scale(-1 1)">${side}</g></g>${glints}</svg>`}
+{const base=wingSVG;wingSVG=function(k){if(k==='x_dwings')return dwSVG();return base.apply(this,arguments)}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.vw.dw .dwm{fill:url(#dwmg);stroke:none}
+.vw.dw .dwv{fill:none;stroke:#ffd27a;stroke-width:.8;stroke-opacity:.75}
+.vw.dw .dwb{fill:none;stroke:#0d0b12;stroke-width:3.6;stroke-linecap:round}
+.vw.dw .dwc{fill:#0d0b12}
+.vw.dw .dwg{fill:#fff;animation:dwGlint 2.2s ease-in-out infinite}
+@keyframes dwGlint{0%,100%{opacity:.15}50%{opacity:1}}
+.dhcrack{animation:dhPulse 2.4s ease-in-out infinite}@keyframes dhPulse{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.vw.dw .dwg,.dhcrack{animation:none}}
+</style>`);
+
+/* ---- hooks for the fused abilities (99t): how long his debuffs last on an echo, and whether its damage over time lands ---- */
+const DRAGON_MOD={dur:(W,c)=>1,noDot:(W,c)=>false,special:(W,c)=>1};
+const isObsDragon=m=>!!(m&&m.T&&m.T.k==='dragon');
+
+/* ---- he comes, 15% of the time, when the troll falls ---- */
+{const base=twBossDown;twBossDown=function(W,m,q){
+  if(isHoard(W)&&isObsDragon(m))return dragonDown(W,m,q);
+  const troll=isHoard(W)&&W.R.phase==='troll'&&m&&m.T&&m.T.k==='troll';const r=base.apply(this,arguments);
+  if(troll)W.R.dragonNext=window.__dragonForce!=null?!!window.__dragonForce:Math.random()<DRAGON.ch;
+  return r}}
+{const base=hoardTick;hoardTick=function(W,dt){const R=W.R;
+  if(R.phase==='trolldown'&&R.dragonNext&&W.stepAt&&W.t>=W.stepAt){R.dragonNext=0;W.stepAt=0;return dragonCome(W)}
+  if(R.phase==='dragon'){if(W.boss)dragonMoves(W,dt);return}
+  if(R.phase==='dragondown'){if(W.stepAt&&W.t>=W.stepAt){W.stepAt=0;hoardWin(W)}return}
+  return base.apply(this,arguments)}}
+function dragonCome(W){const R=W.R;R.phase='dragon';R.dragonMet=1;
+  /* a breath before he lands: both echoes recover a little */
+  W.hp=Math.min(W.st.hp,W.hp+W.st.hp*.4);if(W.comp){const C=W.comp;if(C.dead){C.dead=false;C.hp=C.st.hp*.5}else C.hp=Math.min(C.st.hp,C.hp+C.st.hp*.4)}
+  const m=twSpawn(W,{boss:{k:'dragon',n:TWBOSS.dragon.n,e:TWBOSS.dragon.e,hp:1,atk:1,spd:30},d:330});m.x=W.ex;m.y=W.ey-330;
+  m.maxHp=m.hp=DRAGON.hp;m.pctK=DRAGON.pctK;m.atk=hoardAtkFor(R,HOARD.trollAtk*(R.trollK||1)*DRAGON.atkK);m.as=(m.as||1)*DRAGON.as;W.boss=m;
+  const T=W.dT2={};T.breath=W.t+twRand(4,6);T.gale=W.t+twRand(...DRAGON.gale);T.shards=W.t+twRand(...DRAGON.shards);T.roar=W.t+twRand(...DRAGON.roar);W.dWarn={};
+  twEv(W,'boss');if(!W.sim){twBossImg('dragon');W.banner={t:3.4,txt:'🐉 The Obsidian Dragon',sub:'The sky tears open above the troll’s cave'};twNote(W,'🐉 The Obsidian Dragon descends','#c9a8ff');
+    W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:1.1,col:'#b48cff',r0:30,r1:420});W.quakeT=.8;try{sound('boss')}catch(e){}}}
+/* damage over time on an echo (c: the companion, or null for the hero), per second as a share of max HP */
+function dragonDot(W,c,kind,pct,dur){if(DRAGON_MOD.noDot(W,c))return;const k=c||W;(k.dots||(k.dots=[])).push({kind,pct,t:dur*DRAGON_MOD.dur(W,c)})}
+function dragonMoves(W,dt){const R=W.R,m=W.boss,T=W.dT2;if(!m||!W.mobs.includes(m)||!T)return;m.stun=0;m.frz=0;
+  const K=Math.max(.3,R.trollK||1),C=W.comp&&!W.comp.dead?W.comp:null,both=f=>{f(null);if(C)f(C)};
+  const warn=(k,txt,sub)=>{if(!W.dWarn[k]&&W.t>=T[k]-DRAGON.warn){W.dWarn[k]=1;if(!W.sim)W.banner={t:1.4,txt,sub}}};
+  const fire=(k,range)=>{if(W.t<T[k])return false;W.dWarn[k]=0;T[k]=W.t+twRand(...range);return true};
+  warn('breath','⚠️ The dragon draws breath','Obsidian Breath!');warn('gale','⚠️ His wings rise','Wing Gale!');warn('shards','⚠️ The sky glitters black','Shard Storm!');warn('roar','⚠️ He rears back','Terror Roar!');
+  if(fire('breath',DRAGON.breath)){both(c=>{twHurtPct(W,c,Math.min(.5,DRAGON.breathDmg*K*DRAGON_MOD.special(W,c)));dragonDot(W,c,'burn',Math.min(.05,DRAGON.burn*K),4)});
+    if(!W.sim){W.fx.push({k:'cone',x:m.x,y:m.y,ang:Math.atan2(W.ey-m.y,W.ex-m.x),len:420,age:0,dur:.6,col:'#ff7a2a'});twNote(W,'🔥 Obsidian Breath: burning','#ff9a5a');try{sound('explode')}catch(e){}}}
+  if(fire('gale',DRAGON.gale)){both(c=>{const d=4*DRAGON_MOD.dur(W,c);if(c)c.galeT=Math.max(c.galeT||0,d);else W.chillT=Math.max(W.chillT||0,d)});
+    if(!W.sim){W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.8,col:'#9fe8ff',r0:40,r1:520});twNote(W,'🌬️ Wing Gale: slowed','#9fe8ff')}}
+  if(fire('shards',DRAGON.shards)){both(c=>{twHurtPct(W,c,Math.min(.4,DRAGON.shardDmg*K*DRAGON_MOD.special(W,c)));const d=5*DRAGON_MOD.dur(W,c);(c||W).defDownT=Math.max((c||W).defDownT||0,d);dragonDot(W,c,'bleed',Math.min(.04,DRAGON.bleed*K),5)});
+    if(!W.sim){twNote(W,'💠 Shard Storm: DEF broken, bleeding','#c9a8ff');W.quakeT=Math.max(W.quakeT||0,.3)}}
+  if(fire('roar',DRAGON.roar)){const lock=(k,cds,sk,spd)=>{let bi=-1,bc=-1;sk.forEach((id,i)=>{if(!id)return;const D=twSkDef(k,id);if(D&&D.cd>bc){bc=D.cd;bi=i}});if(bi>=0)cds[bi]=Math.max(cds[bi],3*DRAGON_MOD.dur(W,k===R?null:C)*spd/100)};
+    lock(R,W.cds,R.sk,W.st.spd);if(C){const CR={...R,fk:C.fk,el:C.el};lock(CR,C.cds,['e0','e1','e2'],C.st.spd)}
+    if(!W.sim){twNote(W,'😱 Terror Roar: silenced','#ff9a9a');W.quakeT=Math.max(W.quakeT||0,.5);try{sound('warn')}catch(e){}}}}
+/* the debuffs ticking on the echoes */
+{const base=twStep;twStep=function(W,dt){if(!isHoard(W)||W.pause||W.over)return base.apply(this,arguments);
+  for(const m of W.mobs||[])if(isObsDragon(m)){m.stun=0;m.frz=0}
+  base.apply(this,arguments);if(W.over)return;const C=W.comp;
+  ['defDownT'].forEach(k=>{if(W[k]>0)W[k]=Math.max(0,W[k]-dt);if(C&&C[k]>0)C[k]=Math.max(0,C[k]-dt)});if(C&&C.galeT>0)C.galeT=Math.max(0,C.galeT-dt);
+  const tick=(k,isC)=>{if(!k.dots||!k.dots.length)return;let tot=0;k.dots=k.dots.filter(d=>{d.t-=dt;tot+=d.pct*dt;return d.t>0});if(!tot)return;
+    const st=isC?k.st:W.st,dmg=st.hp*tot;k.hp-=dmg;k._dotAcc=(k._dotAcc||0)+dmg;k._dotN=(k._dotN||0)+dt;
+    if(k._dotN>=.5&&!W.sim){W.nums.push({x:isC?k.x:W.ex,y:(isC?k.y:W.ey)-30,txt:'-'+twN(k._dotAcc),age:0,col:'#ff8a5a'});k._dotN=0;k._dotAcc=0}
+    if(k.hp<=0){k.hp=0;if(isC){k.dead=true;k.dots=[]}else twEnd(W,'dead')}};
+  tick(W,false);if(C&&!C.dead)tick(C,true)}}
+/* Wing Gale on the companion; Shard Storm's broken DEF */
+{const base=twCompStep;twCompStep=function(W,dt){const C=W.comp;return base.call(this,W,C&&C.galeT>0?dt*.75:dt)}}
+{const base=twHurt;twHurt=function(W,a,src){if(!(W&&W.defDownT>0))return base.apply(this,arguments);const d0=W.st.def;W.st.def=d0*.7;try{return base.apply(this,arguments)}finally{W.st.def=d0}}}
+{const base=twHurtC;twHurtC=function(W,a,src){const C=W&&W.comp;if(!(C&&C.defDownT>0))return base.apply(this,arguments);const d0=C.st.def;C.st.def=d0*.7;try{return base.apply(this,arguments)}finally{C.st.def=d0}}}
+
+/* ---- he falls ---- */
+function dragonDown(W,m,q){const R=W.R;W.boss=null;R.phase='dragondown';R.bossDone.dragon=1;
+  for(let i=0;i<10;i++)twDrop(W,m,'gold',Math.round(12*25*12*q));twDrop(W,m,'gem',Math.round(80*q));
+  const L={scales:rint(...DRAGON.scales),core:1,cos:null};
+  if(!W.sim){const it=items();it.dscale=(it.dscale||0)+L.scales;it.dcore=(it.dcore||0)+L.core;
+    if(Math.random()<DRAGON.cosCh){const k=pick(['dwings','dhorns']),T=[];xcosGive(k,T);L.cos=XCOS[k].name;
+      (W.cele||(W.cele=[])).push({kind:'cos',title:'The dragon’s treasure!',x:(m.x+W.ex)/2,y:m.y+170,t:0,dur:6,icon:XCOS[k].i,name:XCOS[k].name,look:Math.floor(Math.random()*GIFT_LOOKS.length)})}
+    persist();W.banner={t:3.2,txt:'🐉 The Obsidian Dragon falls',sub:`🐉 ${L.scales} Dragon Scales · 💠 1 Obsidian Core${L.cos?' · '+L.cos:''}`};
+    W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:1.1,col:'#b48cff',r0:30,r1:300});twNote(W,`🐉 The dragon falls: ${L.scales} Scales, 1 Core${L.cos?', '+L.cos:''}`,'#c9a8ff')}
+  R.haul.dragon=L;W.stepAt=W.t+(L.cos?6.4:3.2)}
+/* lose to him, or leave: the troll's hoard is still yours */
+{const base=twEnd;twEnd=function(W,why){if(isHoard(W)&&!W.over&&W.R.phase==='dragon'){W.R.dragonLost=1;return hoardWin(W)}return base.apply(this,arguments)}}
+/* reopening a run saved mid-fight: he comes back (or, if he had fallen, the hoard opens) */
+{const base=twShow;twShow=function(R){const ph=R&&R.mode==='hoard'?R.phase:null;const r=base.apply(this,arguments);
+  if(ph==='dragon'||ph==='dragondown'){R.phase='trolldown';R.dragonNext=ph==='dragon'?1:0;if(TW)TW.stepAt=TW.t+1.5}return r}}
+
+/* ---- the hoard and the loot list show what he left ---- */
+{const base=hoardMake;hoardMake=function(R,single){const H=base.apply(this,arguments);if(R&&R.dragonMet)H.fromDragon={...(R.haul&&R.haul.dragon||{}),lost:!!R.dragonLost};return H}}
+const dragonLootTxt=D=>D.lost?'🐉 The Obsidian Dragon drove you off, but the troll’s hoard is yours.':`🐉 The Obsidian Dragon fell: 🐉 ${D.scales} Dragon Scales · 💠 ${D.core} Obsidian Core${D.cos?` · ${D.cos} (wear it from an echo’s Cosmetics)`:''}`;
+{const base=hoardScreen;hoardScreen=function(){base.apply(this,arguments);const H=CH().hoard,d=document.getElementById('hoardx');if(!H||!H.fromDragon||!d||d.hidden)return;
+  const head=d.querySelector('.hxhead');if(head&&!head.querySelector('.hxdragon'))head.insertAdjacentHTML('beforeend',`<div class="hxfrom hxdragon">${dragonLootTxt(H.fromDragon)} <span class="muted">(already yours)</span></div>`)}}
+{const base=hoardFinish;hoardFinish=function(){const H=CH().hoard,D=H&&H.fromDragon;const r=base.apply(this,arguments);
+  if(D&&typeof RUNRES!=='undefined'&&RUNRES&&RUNRES.lines){RUNRES.lines.unshift(dragonLootTxt(D));try{drawModal()}catch(e){}}return r}}
 /* ---- 99o_unique_hoard.js ---- */
 /* ============ Unique abilities in the Christmas Hoard (2026-12-05, the user: "benefits both the Christmas Hoard gameplay as
    well as the rest of the game") ============
@@ -14005,46 +14159,50 @@ document.head.insertAdjacentHTML('beforeend',`<style>
    the hero's slot, 95_tower_core.js twCompCast).
    Healing is queued (W._uqHQ) and paid out at the top level of each step, never while the companion is borrowing the slot.
    Shields (Evergreen Heart, Trap Ward) are W._ush for the hero and C._ush for the companion, soaked up in twHurt/twHurtC/twHurtPct. */
-const uqArenaOf=uid=>{const m=uid&&typeof getMon==='function'&&getMon(uid);const g=m&&uqOn(m)[0];return g?{ab:uqKey(g.uq.ab),up:g.lv>=UQ_MAX,uid}:null};
+/* an echo's abilities, one entry per Unique piece it wears (two with the dragon's Wings or Horns, 2026-12-09) */
+const uqArenaOf=uid=>{const m=uid&&typeof getMon==='function'&&getMon(uid);return m?uqOn(m).map(g=>({ab:uqKey(g.uq.ab),up:g.lv>=UQ_MAX,uid})):[]};
+const uqFind=(L,ab)=>(L||[]).find(u=>u.ab===ab)||null;
 const uqW=W=>{if(!isHoard(W))return null;const c=W._uqC||(W._uqC={}),id=W.R.uid;if(!(id in c))c[id]=uqArenaOf(id);return c[id]};
 const uqHeroId=W=>W._heroUid||W.R.uid;
 /* the run's two echoes with this ability (hero first) */
-const uqTeam=(W,ab)=>{if(!isHoard(W))return [];const c=W._uqC||(W._uqC={});return [uqHeroId(W),W.R.comp&&W.R.comp.uid].filter(Boolean).map(id=>(id in c)?c[id]:(c[id]=uqArenaOf(id))).filter(u=>u&&u.ab===ab)};
-const uqRunHas=(R,ab)=>[R.uid,R.comp&&R.comp.uid].map(uqArenaOf).find(u=>u&&u.ab===ab)||null;
+const uqTeam=(W,ab)=>{if(!isHoard(W))return [];const c=W._uqC||(W._uqC={});return [uqHeroId(W),W.R.comp&&W.R.comp.uid].filter(Boolean).flatMap(id=>(id in c)?c[id]:(c[id]=uqArenaOf(id))).filter(u=>u&&u.ab===ab)};
+const uqRunHas=(R,ab)=>[R.uid,R.comp&&R.comp.uid].flatMap(id=>id?uqArenaOf(id):[]).find(u=>u.ab===ab)||null;
 const uqBaseDmg=st=>{const sc=st.main;return (sc==='hp'?st.hp*.07:(sc==='def'||sc==='atkdef')?st.def:sc==='atkhp'?st.atk+st.hp*.5:st.atk)*(st.dmg||1)};
 const uqHeal=(W,uid,p)=>{(W._uqHQ||(W._uqHQ=[])).push([uid,p])};
 const uqArFx=(W,x,y,col,txt)=>{if(!W.sim){W.fx.push({k:'ring',x,y,age:0,dur:.5,col,r0:12,r1:60});if(txt)W.nums.push({x,y:y-40,txt,age:0,col,big:1})}};
 
 /* ---- the packet: whose it is; Star Topper ---- */
-{const base=twPacket;twPacket=function(W,i,D){const P=base.apply(this,arguments);if(!P||!isHoard(W))return P;const u=uqW(W);P.cuid=W.R.uid;if(!u)return P;P.uq=u;
-  if(u.ab==='star'){const n=Object.values(W.R.hmods||{}).reduce((a,v)=>a+(v||0),0);if(n)P.dmg*=1+n*(u.up?.2:.15)}
+{const base=twPacket;twPacket=function(W,i,D){const P=base.apply(this,arguments);if(!P||!isHoard(W))return P;const L=uqW(W);P.cuid=W.R.uid;if(!L||!L.length)return P;P.uq=L;
+  for(const u of L)if(u.ab==='star'){const n=Object.values(W.R.hmods||{}).reduce((a,v)=>a+(v||0),0);if(n)P.dmg*=1+n*(u.up?.2:.15)}
   return P}}
 
 /* ---- each hit: Giant's Bane, Krampus's Lash, Devour, Deep Freeze ---- */
-{const base=twHit;twHit=function(W,m,P,mul=1,hs){const u=P&&P.uq;if(!u||!m||!W.mobs.includes(m))return base.apply(this,arguments);
+{const base=twHit;twHit=function(W,m,P,mul=1,hs){const L=P&&P.uq;if(!L||!L.length||!m||!W.mobs.includes(m))return base.apply(this,arguments);
   const hp0=m.maxHp;base.apply(this,arguments);const live=()=>W.mobs.includes(m);
-  if(u.ab==='bane'&&m.boss&&live()&&Math.random()<(u.up?.15:.10)){const d=hp0*.02;uqArFx(W,m.x,m.y,'#ffb347','🪓 '+twN(d));twDamage(W,m,d,false,P.greed)}
+  for(const u of L){
+  if(u.ab==='bane'&&m.boss&&live()&&Math.random()<(u.up?.15:.10)){const d=hp0*.02*(m.pctK||1);uqArFx(W,m.x,m.y,'#ffb347','🪓 '+twN(d));twDamage(W,m,d,false,P.greed)}
   else if(u.ab==='devour'&&live()&&!m.boss&&m.hp<m.maxHp*(u.up?.12:.10)){uqArFx(W,m.x,m.y,'#ff7a7a','🦷');twDamage(W,m,m.hp+1,false,P.greed);uqHeal(W,P.cuid,.01)}
   else if(u.ab==='freeze'&&live()){m._ch=(m._chT>W.t?m._ch||0:0)+1;m._chT=W.t+2;m.chill=Math.max(m.chill||0,2);
-    if(m._ch>=(u.up?4:5)){m._ch=0;const d=m.maxHp*(m.boss?.02:.15);uqArFx(W,m.x,m.y,'#bfe9ff','❄️ '+twN(d));twDamage(W,m,d,false,P.greed);if(live())m.frz=Math.max(m.frz||0,1)}}
+    if(m._ch>=(u.up?4:5)){m._ch=0;const d=m.maxHp*(m.boss?.02*(m.pctK||1):.15);uqArFx(W,m.x,m.y,'#bfe9ff','❄️ '+twN(d));twDamage(W,m,d,false,P.greed);if(live())m.frz=Math.max(m.frz||0,1)}}
   if(u.ab==='chain'&&!P.uqLash){const done=new Set(hs||[]);done.add(m);
     for(let k=0;k<(u.up?2:1);k++){const n=twNearest(W,m.x,m.y,done,170);if(!n)break;done.add(n.m);
-      if(!W.sim)W.fx.push({k:'line',x:m.x,y:m.y,x2:n.m.x,y2:n.m.y,age:0,dur:.25,col:'#d8c08a'});twHit(W,n.m,{...P,aoe:0,chain:0,uqLash:1},mul*.4)}}}}
+      if(!W.sim)W.fx.push({k:'line',x:m.x,y:m.y,x2:n.m.x,y2:n.m.y,age:0,dur:.25,col:'#d8c08a'});twHit(W,n.m,{...P,aoe:0,chain:0,uqLash:1},mul*.4)}}}}}
 
 /* ---- each cast: Double Haul fires again; Troll's Slash sweeps every 3rd (2nd) ---- */
-{const base=twCast;twCast=function(W,i,D){const ok=base.apply(this,arguments);if(!ok||!isHoard(W)||W._uqCast)return ok;const u=uqW(W);if(!u)return ok;
+{const base=twCast;twCast=function(W,i,D){const ok=base.apply(this,arguments);if(!ok||!isHoard(W)||W._uqCast)return ok;const L=uqW(W);if(!L||!L.length)return ok;
+  for(const u of L){
   if(u.ab==='haul'&&Math.random()<(u.up?.4:.3)){W._uqCast=1;try{base.apply(this,arguments)}finally{W._uqCast=0}}
   if(u.ab==='slash'){const c=W._uqSN||(W._uqSN={});c[u.uid]=(c[u.uid]||0)+1;
     if(c[u.uid]>=(u.up?2:3)){c[u.uid]=0;const d=twPacket(W,i,D).dmg*.35,y=W.ey-30;
       if(!W.sim){W.fx.push({k:'line',x:W.ex-460,y,x2:W.ex+460,y2:y,age:0,dur:.35,col:'#fff1c9',w:10});W.fx.push({k:'line',x:W.ex-460,y:y+22,x2:W.ex+460,y2:y+22,age:0,dur:.35,col:'#ffd27a',w:6})}
-      W.mobs.slice().forEach(m=>{if(Math.hypot(m.x-W.ex,m.y-W.ey)<=520)twDamage(W,m,d*twRand(.9,1.1),false,false)})}}
+      W.mobs.slice().forEach(m=>{if(Math.hypot(m.x-W.ex,m.y-W.ey)<=520)twDamage(W,m,d*twRand(.9,1.1),false,false)})}}}
   return ok}}
 
 /* ---- stats: Sleigh Bells (faster skills), Evergreen Heart (regeneration) ---- */
-{const base=twStats;twStats=function(R,fm){const o=base.apply(this,arguments);if(!R||R.mode!=='hoard'||!R.uid)return o;const u=uqArenaOf(R.uid);if(!u)return o;
-  if(u.ab==='sleigh')return {...o,spd:Math.min(400,o.spd*(u.up?1.25:1.15))};
-  if(u.ab==='evergreen')return {...o,regen:o.regen+(u.up?.025:.015)};
-  return o}}
+{const base=twStats;twStats=function(R,fm){const o=base.apply(this,arguments);if(!R||R.mode!=='hoard'||!R.uid)return o;let r=o;for(const u of uqArenaOf(R.uid)){
+  if(u.ab==='sleigh')r={...r,spd:Math.min(400,r.spd*(u.up?1.25:1.15))};
+  if(u.ab==='evergreen')r={...r,regen:r.regen+(u.up?.025:.015)}}
+  return r}}
 
 /* ---- Lantern of the Deep: more elites on every level ---- */
 {const base=twSetFloor;twSetFloor=function(W){base.apply(this,arguments);if(!isHoard(W))return;const L=uqRunHas(W.R,'lantern');if(L)W.fm={...W.fm,mrar:(W.fm.mrar||1)*(L.up?2:1.5)}}}
@@ -14061,33 +14219,34 @@ const uqArFx=(W,x,y,col,txt)=>{if(!W.sim){W.fx.push({k:'ring',x,y,age:0,dur:.5,c
   if(W._uqHQ&&W._uqHQ.length){for(const [id,p] of W._uqHQ){if(id===me)W.hp=Math.min(W.st.hp,W.hp+W.st.hp*p);else if(C&&!C.dead&&R.comp&&id===R.comp.uid)C.hp=Math.min(C.st.hp,C.hp+C.st.hp*p)}W._uqHQ.length=0}
   if(R.phase==='walk')return;
   const who=[[me,null],[R.comp&&R.comp.uid,C]];
-  for(const [id,c] of who){if(!id||(c&&c.dead))continue;const cc=W._uqC||(W._uqC={}),u=(id in cc)?cc[id]:(cc[id]=uqArenaOf(id));if(!u)continue;const st=c?c.st:W.st;
+  for(const [id,c] of who){if(!id||(c&&c.dead))continue;const cc=W._uqC||(W._uqC={}),UL=(id in cc)?cc[id]:(cc[id]=uqArenaOf(id));if(!UL.length)continue;const st=c?c.st:W.st;
+    for(const u of UL){
     if(u.ab==='evergreen'){const full=c?c.hp>=st.hp-1e-6:W.hp>=st.hp-1e-6;if(full){const k=c||W;k._ush=Math.min(st.hp*.5,(k._ush||0)+st.hp*(u.up?.025:.015)*dt)}}
     if(u.ab==='quake'){const Q=W._uqQ||(W._uqQ={});if(Q[id]==null)Q[id]=W.t+(u.up?6:8);
       if(W.t>=Q[id]&&!(c?c.stunT>0:W.stunT>0)){Q[id]=W.t+(u.up?6:8);const x=c?c.x:W.ex,y=c?c.y:W.ey,d=uqBaseDmg(st);let n=0;
         W.mobs.slice().forEach(m=>{if(Math.hypot(m.x-x,m.y-y)<=200+m.r){n++;m.stun=Math.max(m.stun||0,1);twDamage(W,m,d*twRand(.9,1.1),false,false)}});
-        if(!W.sim){W.fx.push({k:'ring',x,y,age:0,dur:.6,col:'#c9b08a',r0:20,r1:200});if(n)twNote(W,'🌋 Earthquake','#e0c48a');W.quakeT=Math.max(W.quakeT||0,.25)}}}}}}
+        if(!W.sim){W.fx.push({k:'ring',x,y,age:0,dur:.6,col:'#c9b08a',r0:20,r1:200});if(n)twNote(W,'🌋 Earthquake','#e0c48a');W.quakeT=Math.max(W.quakeT||0,.25)}}}}}}}
 
 /* ---- Shields soak up hits first; Trap Ward catches a fall once per level ---- */
 const uqSoak=(k,hp0)=>{if(k.hp>hp0){k._ush=k.hp-hp0;k.hp=hp0}else k._ush=0};
-function uqCompWard(W,C){const R=W.R,u=R.comp&&uqArenaOf(R.comp.uid);if(!u||u.ab!=='ward')return;const F=R._wardF||(R._wardF={});if(F[R.comp.uid]===R.floor)return;
+function uqCompWard(W,C){const R=W.R,u=R.comp&&uqFind(uqArenaOf(R.comp.uid),'ward');if(!u)return;const F=R._wardF||(R._wardF={});if(F[R.comp.uid]===R.floor)return;
   F[R.comp.uid]=R.floor;C.dead=false;C.hp=1;C._ush=C.st.hp*(u.up?.3:.2);uqArFx(W,C.x,C.y,'#9fd8ff','🛡️ Trap Ward');if(!W.sim)twNote(W,`🛡️ Trap Ward: ${twName({fk:C.fk,el:C.el})} holds on`,'#9fd8ff')}
-{const base=twEnd;twEnd=function(W,why){if(why==='dead'&&isHoard(W)&&!W.over){const R=W.R,id=uqHeroId(W),u=uqArenaOf(id);
-    if(u&&u.ab==='ward'){const F=R._wardF||(R._wardF={});if(F[id]!==R.floor){F[id]=R.floor;W.hp=1;W._ush=W.st.hp*(u.up?.3:.2);W._wardJust=1;uqArFx(W,W.ex,W.ey,'#9fd8ff','🛡️ Trap Ward');if(!W.sim)twNote(W,`🛡️ Trap Ward: ${twName(R)} holds on`,'#9fd8ff');return}}}
+{const base=twEnd;twEnd=function(W,why){if(why==='dead'&&isHoard(W)&&!W.over){const R=W.R,id=uqHeroId(W),u=uqFind(uqArenaOf(id),'ward');
+    if(u){const F=R._wardF||(R._wardF={});if(F[id]!==R.floor){F[id]=R.floor;W.hp=1;W._ush=W.st.hp*(u.up?.3:.2);W._wardJust=1;uqArFx(W,W.ex,W.ey,'#9fd8ff','🛡️ Trap Ward');if(!W.sim)twNote(W,`🛡️ Trap Ward: ${twName(R)} holds on`,'#9fd8ff');return}}}
   return base.apply(this,arguments)}}
 {const base=twHurt;twHurt=function(W,a,src){if(!isHoard(W)||!(W._ush>0))return base.apply(this,arguments);const hp0=W.hp;W.hp+=W._ush;W._wardJust=0;base.apply(this,arguments);if(W._wardJust){W._wardJust=0;return}uqSoak(W,hp0)}}
 {const base=twHurtC;twHurtC=function(W,a,src){const C=W.comp;if(!isHoard(W)||!C||C.dead)return base.apply(this,arguments);const sh=C._ush||0,hp0=C.hp;C.hp+=sh;base.apply(this,arguments);
   if(C.dead){C._ush=0;uqCompWard(W,C)}else if(sh)uqSoak(C,hp0)}}
 {const base=twHurtPct;twHurtPct=function(W,C,p,big){if(!isHoard(W))return base.apply(this,arguments);
   /* Troll's Hide: his Devour (the "big" bite) takes less */
-  const id=C?(W.R.comp&&W.R.comp.uid):uqHeroId(W),u=id&&uqArenaOf(id);if(big&&u&&u.ab==='hide')p*=u.up?.5:.7;
+  const id=C?(W.R.comp&&W.R.comp.uid):uqHeroId(W),u=id&&uqFind(uqArenaOf(id),'hide');if(big&&u)p*=u.up?.5:.7;
   if(C){if(C.dead)return base.call(this,W,C,p,big);const sh=C._ush||0,hp0=C.hp;C.hp+=sh;base.call(this,W,C,p,big);if(C.dead){C._ush=0;uqCompWard(W,C)}else if(sh)uqSoak(C,hp0);return}
   const sh=W._ush||0,hp0=W.hp;W.hp+=sh;W._wardJust=0;base.call(this,W,C,p,big);if(W._wardJust){W._wardJust=0;return}if(sh)uqSoak(W,hp0)}}
 /* Troll's Hide: no stun from his Earthquake */
 {const base=hoardTrollMoves;hoardTrollMoves=function(W,dt){const s0=W.stunT||0,c0=W.comp?W.comp.stunT||0:0;base.apply(this,arguments);
-  const R=W.R,h=uqArenaOf(uqHeroId(W)),c=R.comp&&uqArenaOf(R.comp.uid);
-  if(h&&h.ab==='hide'&&W.stunT>s0){W.stunT=s0;if(!W.sim)W.nums.push({x:W.ex,y:W.ey-50,txt:'🗿 IMMUNE',age:0,col:'#9fd8ff',big:1})}
-  if(c&&c.ab==='hide'&&W.comp&&W.comp.stunT>c0){W.comp.stunT=c0;if(!W.sim)W.nums.push({x:W.comp.x,y:W.comp.y-50,txt:'🗿 IMMUNE',age:0,col:'#9fd8ff',big:1})}}}
+  const R=W.R,h=uqFind(uqArenaOf(uqHeroId(W)),'hide'),c=R.comp&&uqFind(uqArenaOf(R.comp.uid),'hide');
+  if(h&&W.stunT>s0){W.stunT=s0;if(!W.sim)W.nums.push({x:W.ex,y:W.ey-50,txt:'🗿 IMMUNE',age:0,col:'#9fd8ff',big:1})}
+  if(c&&W.comp&&W.comp.stunT>c0){W.comp.stunT=c0;if(!W.sim)W.nums.push({x:W.comp.x,y:W.comp.y-50,txt:'🗿 IMMUNE',age:0,col:'#9fd8ff',big:1})}}}
 
 /* ---- the run and the hoard: Trap Ward brings a ward; Gifts of the Hoard adds a 16th present, or a 3rd grab after a fall ---- */
 {const base=hoardNewRun;hoardNewRun=function(mA,mB){const R=base.apply(this,arguments);if(uqRunHas(R,'ward'))R.hmods.ward=(R.hmods.ward||0)+1;return R}}
@@ -14263,6 +14422,167 @@ function useAphro(uid){const m=getMon(uid),it=items();if(!isAlexandria(m)||!(it.
   if(typeof h!=='string'||!isAlexandria(m)||!n||ui.mtab!=='enh')return h;const done=m.grade>=6&&m.aw&&m.level>=maxLv(6);
   const row=`<div class="ecta"><span class="eci">💋</span><div class="ect"><b>Aphrodisiac</b><span class="muted small">${done?'She is already 6★, max level and awakened.':'Makes her 6★, max level and awakened at once.'} You have ${n}.</span></div><button class="btn sm gold" ${done?'disabled':''} onclick="useAphro(${uid})">Use</button></div>`;
   return h.replace('<h4 class="msh">Grow</h4>','<h4 class="msh">Grow</h4>'+row)}}
+/* ---- 99t_blacksmith.js ---- */
+/* ============ The Blacksmith: fusion (2026-12-09, the user's design) ============
+   A third Shop tab. Two forges:
+   - Dragon-forge (Unique): two Unique pieces of the same slot + 1 💠 Obsidian Core (the Obsidian Dragon's drop, 99o0). The
+     better piece (higher level, then more rolls) stays, with its level, substats and sockets, and takes a new ability only
+     fusion makes (UQ_ABIL entries with fused:1, 99u). The other piece is used up; its glyphs go back to the bag.
+   - Enhance (Legendary): two Legendary pieces of the same set, slot and main stat + 🪙1M. The better piece stays and becomes
+     Enhanced (g.enh): main stat ×1.5 (mainVal, a base edit: +15 HP% 50% → 75%), its substats ×1.5 now, and every roll it
+     gains from here ×1.5 (upOnce; Reforge, Realign and Perfect rescale what they change). The other piece is used up.
+   Pieces already forged can't be forged again. */
+const SMITH={legGold:1000000};
+const smithScore=g=>[g.lv,(g.subs||[]).reduce((a,s)=>a+(s[2]||1),0),g.grade||0];
+const smithBetter=(a,b)=>{const x=smithScore(a),y=smithScore(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]>y[i]?a:b;return a};
+/* use up a piece: off its echo, glyphs back to the bag */
+function smithConsume(g){const back=(g.gs||[]).filter(Boolean);if((S.runes||[]).length+back.length>RUNE_CAP)return false;
+  back.forEach(r=>addRune(r.type,r.tier));const w=g.eq&&getMon(g.eq);if(w){const i=w.gl.indexOf(g.id);if(i>=0)w.gl[i]=0}
+  S.glyphs.splice(S.glyphs.indexOf(g),1);return true}
+const smithUqOk=g=>g&&g.uq&&!g.uq.fused;
+const smithLegOk=g=>g&&!g.uq&&g.rar===4&&!g.enh;
+const smithLegKey=g=>g.set+'|'+g.slot+'|'+g.main;
+
+function smithPick(kind,id){const P=ui.smith||(ui.smith={uq:[],leg:[]}),L=P[kind],i=L.indexOf(id);
+  if(i>=0)L.splice(i,1);else{const g=gById(id);if(L.length){const f=gById(L[0]);if(kind==='uq'&&f&&f.slot!==g.slot)P[kind]=[];if(kind==='leg'&&f&&smithLegKey(f)!==smithLegKey(g))P[kind]=[]}
+    if(P[kind].length>=2)P[kind].shift();P[kind].push(id)}render()}
+function smithForgeUq(){const P=ui.smith||{},[a,b]=(P.uq||[]).map(gById);const it=items();
+  if(!smithUqOk(a)||!smithUqOk(b)||a.slot!==b.slot)return toast('Pick two Unique pieces of the same slot.');if(!((it.dcore||0)>=1))return toast('You need a 💠 Obsidian Core: the Obsidian Dragon drops them.');
+  const keep=smithBetter(a,b),gone=keep===a?b:a;if(!smithConsume(gone))return toast('Your glyph bag is too full to take back the glyphs.');
+  it.dcore--;const pool=Object.getOwnPropertyNames(UQ_ABIL).filter(k=>UQ_ABIL[k].fused&&UQ_ABIL[k].type===keep.uq.type);
+  keep.uq.was=keep.uq.ab;keep.uq.ab=pick(pool);keep.uq.fused=1;P.uq=[];persist();try{sound('lootLeg')}catch(e){}
+  const A=UQ_ABIL[keep.uq.ab];toast(`🔥 Dragon-forged: ${A.i} ${A.n}`);render()}
+function smithForgeLeg(){const P=ui.smith||{},[a,b]=(P.leg||[]).map(gById);
+  if(!smithLegOk(a)||!smithLegOk(b)||smithLegKey(a)!==smithLegKey(b))return toast('Pick two Legendary pieces of the same set, slot and main stat.');
+  if(S.gold<SMITH.legGold)return toast(`Enhancing costs 🪙${fmt(SMITH.legGold)}.`);
+  const keep=smithBetter(a,b),gone=keep===a?b:a;if(!smithConsume(gone))return toast('Your glyph bag is too full to take back the glyphs.');
+  S.gold-=SMITH.legGold;keep.enh=1;keep.subs.forEach(s=>{s[1]=Math.round(s[1]*1.5)});P.leg=[];persist();try{sound('lootLeg')}catch(e){}
+  toast(`⚒️ Enhanced Legendary: ${SETS[keep.set].name} ${SLOTN[keep.slot]}, ${STATN[keep.main]} ${statTxt(keep.main,mainVal(keep)).replace(/^[^+]*/,'')}`);render()}
+
+/* a piece as a pick chip */
+function smithChip(g,kind,on){const w=g.eq&&getMon(g.eq),sub=g.uq?`${UQ_ABIL[g.uq.ab].i} ${UQ_ABIL[g.uq.ab].n}`:`${STATN[g.main]} ${statTxt(g.main,mainVal(g)).replace(/^[^+]*/,'')}`;
+  return `<button class="smchip${on?' on':''}" onclick="smithPick('${kind}',${g.id})"><b>${g.uq?'✦':SETS[g.set].i} ${g.uq?'Unique':esc(SETS[g.set].name)} ${SLOTN[g.slot]} +${g.lv}</b><span class="small">${sub}</span>${w?`<span class="muted small">on ${esc(monName(w))}</span>`:''}</button>`}
+function smithView(){const it=items(),P=ui.smith||(ui.smith={uq:[],leg:[]});
+  const uqs=(S.glyphs||[]).filter(smithUqOk).sort((a,b)=>a.slot-b.slot||b.lv-a.lv);
+  const legs=(S.glyphs||[]).filter(smithLegOk);const groups={};legs.forEach(g=>{(groups[smithLegKey(g)]=groups[smithLegKey(g)]||[]).push(g)});
+  const pairs=Object.values(groups).filter(L=>L.length>=2).sort((a,b)=>b.length-a.length);
+  const ua=P.uq.map(gById).filter(Boolean),la=P.leg.map(gById).filter(Boolean);
+  const uqOk=ua.length===2&&(it.dcore||0)>=1,legOk=la.length===2&&S.gold>=SMITH.legGold;
+  const uqKeep=ua.length===2?smithBetter(ua[0],ua[1]):null,legKeep=la.length===2?smithBetter(la[0],la[1]):null;
+  return `<div class="smith"><div class="smmat"><span>💠 <b>${it.dcore||0}</b> Obsidian Core</span><span>🐉 <b>${it.dscale||0}</b> Dragon Scales</span><span>🪙 <b>${shortN(S.gold)}</b></span></div>
+   <div class="card smsec"><h3>🔥 Dragon-forge a Unique</h3><p class="muted small">Two Unique pieces of the same slot and a 💠 Obsidian Core. The better piece stays (its level, substats and sockets) and takes a new ability only fusion makes; the other is used up, its glyphs back in your bag.</p>
+    ${uqs.length<2?'<p class="muted small">You need two Unique pieces of the same slot. The Christmas Troll drops them.</p>':`<div class="smlist">${uqs.map(g=>smithChip(g,'uq',P.uq.includes(g.id))).join('')}</div>`}
+    ${uqKeep?`<p class="small">Keeps <b>${SLOTN[uqKeep.slot]} +${uqKeep.lv}</b> (${UQ_ABIL[uqKeep.uq.ab].n} becomes a random ${uqKeep.uq.type==='off'?'⚔ offense':'🛡 defense'} Dragon-forged ability).</p>`:''}
+    <button class="btn gold" ${uqOk?'':'disabled'} onclick="smithForgeUq()">🔥 Forge · 💠 1</button>
+    <details class="small" style="margin-top:8px"><summary>Dragon-forged abilities</summary>${Object.getOwnPropertyNames(UQ_ABIL).filter(k=>UQ_ABIL[k].fused).map(k=>{const A=UQ_ABIL[k];return `<p style="margin:6px 0"><b>${A.i} ${A.n}</b> <span class="muted">(${A.type==='off'?'arms':'chest'})</span><br>${A.d}</p>`}).join('')}</details></div>
+   <div class="card smsec"><h3>⚒️ Enhance a Legendary</h3><p class="muted small">Two Legendary pieces of the same set, slot and main stat, and 🪙${shortN(SMITH.legGold)}. The better piece stays and becomes Enhanced: its main stat ×1.5 (a +15 HP% piece: 50% → 75%), its substats ×1.5, and every roll it gains from now on ×1.5.</p>
+    ${pairs.length?pairs.map(L=>`<div class="smgrp"><span class="muted small">${SETS[L[0].set].i} ${esc(SETS[L[0].set].name)} ${SLOTN[L[0].slot]} · ${STATN[L[0].main]} · ${L.length} pieces</span><div class="smlist">${L.sort((a,b)=>b.lv-a.lv).map(g=>smithChip(g,'leg',P.leg.includes(g.id))).join('')}</div></div>`).join('')
+      :'<p class="muted small">No two Legendary pieces share a set, slot and main stat yet.</p>'}
+    ${legKeep?`<p class="small">Keeps <b>${esc(SETS[legKeep.set].name)} ${SLOTN[legKeep.slot]} +${legKeep.lv}</b>, Enhanced.</p>`:''}
+    <button class="btn gold" ${legOk?'':'disabled'} onclick="smithForgeLeg()">⚒️ Enhance · 🪙${shortN(SMITH.legGold)}</button></div></div>`}
+{const base=viewShop;viewShop=function(){if(ui.shopTab==='smith'){const prev=ui.shopTab;ui.shopTab='glory';let h;try{h=base.apply(this,arguments)}finally{ui.shopTab=prev}
+    const nav=h.match(/<nav class="mtabs shtabs"[\s\S]*?<\/nav>/);const tabs=nav?nav[0].replace(/ on"/g,'"').replace('</nav>',`<button class="mtab on" onclick="ui.shopTab='smith';render()">⚒️ Blacksmith</button></nav>`):'';
+    return `<div class="vh"><h2>Shop</h2></div>${tabs}${smithView()}`}
+  const h=base.apply(this,arguments);return h.replace(/(<nav class="mtabs shtabs"[\s\S]*?)<\/nav>/,`$1<button class="mtab" onclick="ui.shopTab='smith';render()">⚒️ Blacksmith</button></nav>`)}}
+
+/* ---- Enhanced pieces: ×1.5 on every roll from here; Reforge, Realign and Perfect rescale what they change ---- */
+/* the roll is read off the substats themselves (before/after), since upOnce.last doesn't survive the layers of wrappers */
+{const base=upOnce;upOnce=function(g){if(!g||!g.enh||g.uq)return base.apply(this,arguments);const before=g.subs.map(x=>[x[0],x[1]]);const r=base.apply(this,arguments);
+  if(r===true)g.subs.forEach(s=>{const o=before.find(x=>x[0]===s[0]),v=s[1]-(o?o[1]:0);if(v>0){const extra=Math.round(v*.5);s[1]+=extra;if(upOnce.last&&upOnce.last.k===s[0])upOnce.last.v=v+extra}});return r}}
+['reforgeGlyph','realignGlyph','perfectSub'].forEach(n=>{const base=window[n];window[n]=function(id){const g=gById(id);if(!g||!g.enh)return base.apply(this,arguments);
+  const before=JSON.stringify(g.subs);const r=base.apply(this,arguments);if(JSON.stringify(g.subs)!==before){const old=JSON.parse(before);
+    g.subs.forEach((s,i)=>{const o=old[i];if(!o||o[0]!==s[0]||o[1]!==s[1])s[1]=Math.round(s[1]*1.5)});persist();try{refresh()}catch(e){}}return r}});
+/* ---- how they look: "Enhanced" and "Dragon-forged" ---- */
+{const base=glyphCard;glyphCard=function(g){const h=base.apply(this,arguments);if(!g)return h;
+  if(g.enh)return h.replace(/(<button class="glyph)/,'$1 enhg').replace(/(<\/b>)/,'$1 <span class="enhb">⚒ Enhanced</span>');
+  if(g.uq&&g.uq.fused)return h.replace(/(<div class="uqab"><b>)/,'$1🔥 ');return h}}
+{const base=gearTile;gearTile=function(g){const h=base.apply(this,arguments);return g&&g.enh?h.replace(/class="gt /,'class="gt enhg ').replace(/(<\/span><\/button>)$/,'<em class="enhm">⚒</em>$1'):h}}
+{const base=gearTip;gearTip=function(g){const t=base.apply(this,arguments);return g&&g.enh?'⚒ Enhanced Legendary (main stat and rolls ×1.5)\n'+t:g&&g.uq&&g.uq.fused?'🔥 Dragon-forged\n'+t:t}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+html body nav.mtabs.shtabs.shtabs{grid-template-columns:repeat(3,1fr)}
+.smith .smmat{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 12px;font-size:14px}
+.smith .smsec{margin-bottom:14px;padding:14px}.smith .smsec h3{margin:0 0 4px}
+.smlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}
+.smchip{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff08;color:inherit;font:inherit;cursor:pointer;min-width:0}
+.smchip b{font-size:13px}.smchip.on{border-color:var(--gold,#d9a73a);background:color-mix(in srgb,var(--gold,#d9a73a) 18%,transparent)}
+.smgrp{margin-top:8px}
+.glyph.enhg,.gt.enhg{box-shadow:0 0 0 2px #ffb347,0 0 14px -2px #ff8a2a!important}
+.enhb{display:inline-block;margin-left:4px;padding:0 6px;border-radius:99px;background:#ff8a2a;color:#1b1408;font-size:11px;font-weight:800}
+.gt .enhm{position:absolute;right:3px;bottom:2px;font-style:normal;font-size:11px}
+</style>`);
+/* ---- 99u_dragon_forged.js ---- */
+/* ============ Dragon-forged abilities (2026-12-09, the user approved the draft) ============
+   Only fusing two Unique pieces at the Blacksmith (99t) makes these. They are non-enumerable entries in UQ_ABIL, so a Unique
+   dropped by the troll never rolls one. Each works in battles (hooks here, using uqHas from 99n) and in the Hoard (using the
+   per-echo ability lists from 99o and the dragon's hooks, DRAGON_MOD, from 99o0).
+   Arms: Dragonfire, Obsidian Edge, Wingbeat, Dragon's Bane. Chest: Obsidian Scales, Hoard Guardian, Ember Heart, Ancient Presence. */
+const UQ_FUSED={
+ dfire:{type:'off',n:'Dragonfire',i:'🔥',b:'Every hit sets the target Burning, and Burn on its targets ticks 50% harder',h:'hits set monsters burning, 50% hotter'},
+ oedge:{type:'off',n:'Obsidian Edge',i:'🗡️',b:'Critical hits ignore DEF and deal +50% crit damage',h:'+50% crit damage, and every shot pierces one more monster'},
+ wingbeat:{type:'off',n:'Wingbeat',i:'🪽',b:"Every 2nd attack pushes every enemy's attack bar back 20%",h:'every 2nd skill beats the air: nearby monsters are thrown back and slowed'},
+ dbane:{type:'off',n:"Dragon's Bane",i:'🐉',b:"Each hit has a 50% chance to also take 3% of a boss's max HP, whatever its DEF",h:"each hit has a 20% chance to take 2% of a boss's max HP"},
+ oscales:{type:'def',n:'Obsidian Scales',i:'🛡️',b:'Takes 30% less from attacks that hit the whole team, and reflects 20% of the damage it takes',h:"takes 25% less from the troll's and the dragon's big attacks"},
+ guardian:{type:'def',n:'Hoard Guardian',i:'🏰',b:'Once a battle, the blow that would fell an ally leaves that ally at 1 HP, and this echo gains a Shield of 20% of its max HP',h:'once per level, the other echo survives a fall at 1 HP'},
+ ember:{type:'def',n:'Ember Heart',i:'❤️‍🔥',b:'At the start of each of its turns it cleanses one harmful effect and heals 8% of its max HP',h:"immune to the dragon's Burn and Bleed, and heals 1% of max HP a second"},
+ presence:{type:'def',n:'Ancient Presence',i:'👑',b:'On its first turn the whole team turns Immune for a turn and gains +20% Resistance for the battle',h:"the troll's and the dragon's harmful effects on the team last half as long"}};
+for(const k in UQ_FUSED){const A={...UQ_FUSED[k],fused:1};A.d=`${A.b}. In the Hoard: ${A.h}.`;Object.defineProperty(UQ_ABIL,k,{value:A,enumerable:false})}
+
+/* ---------- battles ---------- */
+{const base=hit;hit=function(a,t,s,m){if(!B||!a||!t||B._dfx)return base.apply(this,arguments);const foe=a.side!==t.side;
+  if(foe&&uqHas(t,'oscales')&&s&&/^all/i.test(s.target||''))m*=.7;
+  const oe=foe&&uqHas(a,'oedge');if(oe)a.cd+=50;const c0=B._crit||0;let d;try{d=base.call(this,a,t,s,m)}finally{if(oe)a.cd-=50}
+  if(!(d>0)||!foe)return d;B._dfx=1;
+  try{if(oe&&(B._crit||0)>c0&&!t.dead)twRaw(a,t,d*1.6*eDef(t)/1000,'🗡️');
+    if(uqHas(a,'dbane')&&t.boss&&!t.dead&&R()<.5)twRaw(a,t,t.maxHp*.03,'🐉');
+    if(uqHas(a,'dfire')&&!t.dead){applyEff(a,t,{t:'burn',turns:2});const b=t.debuffs.burn;if(b)b.pot=Math.max(b.pot||1,1.5)}
+    if(uqHas(t,'oscales')&&!a.dead&&!t.dead)twRaw(t,a,d*.2,'🛡️')}
+  finally{B._dfx=0}return d}}
+{const base=doSkill;doSkill=function(u,i,target){const r=base.apply(this,arguments);const s=u&&u.skills&&u.skills[i];
+  if(B&&!B.over&&u&&!u.dead&&uqHas(u,'wingbeat')&&uqDmgSkill(s)&&!B._uqh&&!B._reshot){u._wbN=(u._wbN||0)+1;
+    if(u._wbN>=2){u._wbN=0;const fs=alive(foesOf(u));if(fs.length){floatT(u,'🪽 Wingbeat','fx');fs.forEach(f=>{f.atb=Math.max(0,(f.atb||0)-200)})}}}
+  return r}}
+{const base=kill;kill=function(u){if(B&&u&&!u.dead&&!u.titan&&!B.duel){const mates=u.side==='a'?B.allies:B.enemies;
+    const g=mates.find(x=>x!==u&&!x.dead&&uqHas(x,'guardian')&&!x._guardUsed);
+    if(g){g._guardUsed=1;u.hp=1;twShield(g,g.maxHp*.2,2);floatT(u,'🏰 Guarded','heal');floatT(g,'🏰 Hoard Guardian','heal');return}}
+  return base.apply(this,arguments)}}
+{const base=bulwarkProc;bulwarkProc=function(u){base.apply(this,arguments);if(!B||!u||u.dead)return;
+  if(uqHas(u,'ember')){const k=Object.keys(u.debuffs||{})[0];if(k){delete u.debuffs[k];floatT(u,'❤️‍🔥 Cleansed','heal')}heal(u,Math.round(u.maxHp*.08),u)}
+  if(uqHas(u,'presence')&&!u._presDone){u._presDone=1;alive(u.side==='a'?B.allies:B.enemies).forEach(x=>{x.buffs.immune={turns:1};x.res=(x.res||0)+20;statusFx(x,'immune')});floatT(u,'👑 Ancient Presence','heal')}}}
+
+/* ---------- the Hoard ---------- */
+const dfHas=(uid,k)=>!!(uid&&uqFind(uqArenaOf(uid),k));
+const dfWho=(W,c)=>c?(W.R.comp&&W.R.comp.uid):uqHeroId(W);
+/* the packet: Obsidian Edge */
+{const base=twPacket;twPacket=function(W,i,D){const P=base.apply(this,arguments);if(!P||!isHoard(W))return P;
+  if(dfHas(W.R.uid,'oedge')){P.cdm+=50;P.pierce=(P.pierce||0)+1}return P}}
+/* each hit: Dragonfire, Dragon's Bane */
+{const base=twHit;twHit=function(W,m,P,mul=1,hs){if(!isHoard(W)||!P||!m||!W.mobs.includes(m))return base.apply(this,arguments);
+  const id=P.cuid,hp0=m.maxHp;base.apply(this,arguments);if(!W.mobs.includes(m)||!id)return;
+  if(dfHas(id,'dfire')){const v=P.dmg*mul*.3;m.burn={dps:Math.max(m.burn?m.burn.dps:0,v),t:3,by:P.greed}}
+  if(dfHas(id,'dbane')&&m.boss&&Math.random()<.2){const d=hp0*.02*(m.pctK||1);if(!W.sim){W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:.5,col:'#b48cff',r0:12,r1:60});W.nums.push({x:m.x,y:m.y-m.r-28,txt:'🐉 '+twN(d),age:0,col:'#c9a8ff',big:1})}twDamage(W,m,d,false,P.greed)}}}
+/* each cast: Wingbeat every 2nd */
+{const base=twCast;twCast=function(W,i,D){const ok=base.apply(this,arguments);if(!ok||!isHoard(W)||!dfHas(W.R.uid,'wingbeat'))return ok;
+  const c=W._wbN||(W._wbN={}),id=W.R.uid;c[id]=(c[id]||0)+1;if(c[id]<2)return ok;c[id]=0;
+  W.mobs.forEach(m=>{const dx=m.x-W.ex,dy=m.y-W.ey,d=Math.hypot(dx,dy)||1;if(d<=230&&!m.boss){m.x+=dx/d*70;m.y+=dy/d*70;m.chill=Math.max(m.chill||0,2)}});
+  if(!W.sim)W.fx.push({k:'ring',x:W.ex,y:W.ey,age:0,dur:.5,col:'#b48cff',r0:20,r1:230});return ok}}
+/* Ember Heart's healing */
+{const base=twStats;twStats=function(R,fm){const o=base.apply(this,arguments);if(!R||R.mode!=='hoard'||!R.uid)return o;return dfHas(R.uid,'ember')?{...o,regen:o.regen+.01}:o}}
+/* the dragon's effects: Ember Heart blocks his Burn and Bleed, Ancient Presence halves them, Obsidian Scales softens his big attacks */
+{const d0=DRAGON_MOD.dur,n0=DRAGON_MOD.noDot;
+  DRAGON_MOD.dur=(W,c)=>d0(W,c)*((dfHas(uqHeroId(W),'presence')||dfHas(W.R.comp&&W.R.comp.uid,'presence'))?.5:1);
+  DRAGON_MOD.noDot=(W,c)=>n0(W,c)||dfHas(dfWho(W,c),'ember')}
+{const base=twHurtPct;twHurtPct=function(W,C,p,big){if(isHoard(W)&&dfHas(dfWho(W,C),'oscales'))p*=.75;return base.call(this,W,C,p,big)}}
+/* Ancient Presence: the troll's Earthquake stun lasts half as long */
+{const base=hoardTrollMoves;hoardTrollMoves=function(W,dt){const s0=W.stunT||0,c0=W.comp?W.comp.stunT||0:0;base.apply(this,arguments);
+  if(dfHas(uqHeroId(W),'presence')||dfHas(W.R.comp&&W.R.comp.uid,'presence')){if(W.stunT>s0)W.stunT=s0+(W.stunT-s0)/2;if(W.comp&&W.comp.stunT>c0)W.comp.stunT=c0+(W.comp.stunT-c0)/2}}}
+/* Hoard Guardian: once per level the other echo survives a fall */
+function dfGuard(W,who){const R=W.R,F=R._guardF||(R._guardF={});if(F[who]===R.floor)return false;F[who]=R.floor;return true}
+{const base=twEnd;twEnd=function(W,why){if(why==='dead'&&isHoard(W)&&!W.over&&W.comp&&!W.comp.dead&&dfHas(W.R.comp.uid,'guardian')&&dfGuard(W,'hero')){
+    W.hp=1;if(!W.sim){W.nums.push({x:W.ex,y:W.ey-50,txt:'🏰 Guarded',age:0,col:'#9fd8ff',big:1});twNote(W,'🏰 Hoard Guardian: held on','#9fd8ff')}return}
+  return base.apply(this,arguments)}}
+const dfCompSave=W=>{const C=W.comp;if(C&&C.dead&&isHoard(W)&&dfHas(uqHeroId(W),'guardian')&&dfGuard(W,'comp')){C.dead=false;C.hp=1;if(!W.sim)W.nums.push({x:C.x,y:C.y-50,txt:'🏰 Guarded',age:0,col:'#9fd8ff',big:1})}};
+{const base=twHurtC;twHurtC=function(W){const r=base.apply(this,arguments);dfCompSave(W);return r}}
+{const base=twHurtPct;twHurtPct=function(W,C){const r=base.apply(this,arguments);if(C)dfCompSave(W);return r}}
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -14287,7 +14607,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='5e3a841c73',OFF_N=177;
+const OFF_VER='d26247dc1b',OFF_N=179;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
