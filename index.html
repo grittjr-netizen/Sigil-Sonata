@@ -14081,7 +14081,7 @@ const isObsDragon=m=>!!(m&&m.T&&m.T.k==='dragon');
 {const base=twBossDown;twBossDown=function(W,m,q){
   if(isHoard(W)&&isObsDragon(m))return dragonDown(W,m,q);
   const troll=isHoard(W)&&W.R.phase==='troll'&&m&&m.T&&m.T.k==='troll';const r=base.apply(this,arguments);
-  if(troll)W.R.dragonNext=window.__dragonForce!=null?!!window.__dragonForce:Math.random()<DRAGON.ch;
+  if(troll)W.R.dragonNext=window.__dragonForce!=null?!!window.__dragonForce:Math.random()<(typeof runeDragonCh==='function'?runeDragonCh(W):DRAGON.ch);   /* the Rune of the Dragon's Call raises it (99v) */
   return r}}
 {const base=hoardTick;hoardTick=function(W,dt){const R=W.R;
   if(R.phase==='trolldown'&&R.dragonNext&&W.stepAt&&W.t>=W.stepAt){R.dragonNext=0;W.stepAt=0;return dragonCome(W)}
@@ -14130,11 +14130,11 @@ function dragonMoves(W,dt){const R=W.R,m=W.boss,T=W.dT2;if(!m||!W.mobs.includes(
 /* ---- he falls ---- */
 function dragonDown(W,m,q){const R=W.R;W.boss=null;R.phase='dragondown';R.bossDone.dragon=1;
   for(let i=0;i<10;i++)twDrop(W,m,'gold',Math.round(12*25*12*q));twDrop(W,m,'gem',Math.round(80*q));
-  const L={scales:rint(...DRAGON.scales),core:1,cos:null};
-  if(!W.sim){const it=items();it.dscale=(it.dscale||0)+L.scales;it.dcore=(it.dcore||0)+L.core;
+  const L={scales:rint(...DRAGON.scales),core:1,cos:null,rune:null};
+  if(!W.sim){if(typeof runeGive==='function')L.rune=runeGive();   /* a Hoard rune every time (99v) */const it=items();it.dscale=(it.dscale||0)+L.scales;it.dcore=(it.dcore||0)+L.core;
     if(Math.random()<DRAGON.cosCh){const k=pick(['dwings','dhorns']),T=[];xcosGive(k,T);L.cos=XCOS[k].name;
       (W.cele||(W.cele=[])).push({kind:'cos',title:'The dragon’s treasure!',x:(m.x+W.ex)/2,y:m.y+170,t:0,dur:6,icon:XCOS[k].i,name:XCOS[k].name,look:Math.floor(Math.random()*GIFT_LOOKS.length)})}
-    persist();W.banner={t:3.2,txt:'🐉 The Obsidian Dragon falls',sub:`🐉 ${L.scales} Dragon Scales · 💠 1 Obsidian Core${L.cos?' · '+L.cos:''}`};
+    persist();W.banner={t:3.2,txt:'🐉 The Obsidian Dragon falls',sub:`🐉 ${L.scales} Dragon Scales · 💠 1 Obsidian Core${L.rune?' · '+L.rune:''}${L.cos?' · '+L.cos:''}`};
     W.fx.push({k:'ring',x:m.x,y:m.y,age:0,dur:1.1,col:'#b48cff',r0:30,r1:300});twNote(W,`🐉 The dragon falls: ${L.scales} Scales, 1 Core${L.cos?', '+L.cos:''}`,'#c9a8ff')}
   R.haul.dragon=L;W.stepAt=W.t+(L.cos?6.4:3.2)}
 /* lose to him, or leave: the troll's hoard is still yours */
@@ -14145,7 +14145,7 @@ function dragonDown(W,m,q){const R=W.R;W.boss=null;R.phase='dragondown';R.bossDo
 
 /* ---- the hoard and the loot list show what he left ---- */
 {const base=hoardMake;hoardMake=function(R,single){const H=base.apply(this,arguments);if(R&&R.dragonMet)H.fromDragon={...(R.haul&&R.haul.dragon||{}),lost:!!R.dragonLost};return H}}
-const dragonLootTxt=D=>D.lost?'🐉 The Obsidian Dragon drove you off, but the troll’s hoard is yours.':`🐉 The Obsidian Dragon fell: 🐉 ${D.scales} Dragon Scales · 💠 ${D.core} Obsidian Core${D.cos?` · ${D.cos} (wear it from an echo’s Cosmetics)`:''}`;
+const dragonLootTxt=D=>D.lost?'🐉 The Obsidian Dragon drove you off, but the troll’s hoard is yours.':`🐉 The Obsidian Dragon fell: 🐉 ${D.scales} Dragon Scales · 💠 ${D.core} Obsidian Core${D.rune?` · ${D.rune} (equip it before a Hoard run)`:''}${D.cos?` · ${D.cos} (wear it from an echo’s Cosmetics)`:''}`;
 {const base=hoardScreen;hoardScreen=function(){base.apply(this,arguments);const H=CH().hoard,d=document.getElementById('hoardx');if(!H||!H.fromDragon||!d||d.hidden)return;
   const head=d.querySelector('.hxhead');if(head&&!head.querySelector('.hxdragon'))head.insertAdjacentHTML('beforeend',`<div class="hxfrom hxdragon">${dragonLootTxt(H.fromDragon)} <span class="muted">(already yours)</span></div>`)}}
 {const base=hoardFinish;hoardFinish=function(){const H=CH().hoard,D=H&&H.fromDragon;const r=base.apply(this,arguments);
@@ -14583,6 +14583,100 @@ function dfGuard(W,who){const R=W.R,F=R._guardF||(R._guardF={});if(F[who]===R.fl
 const dfCompSave=W=>{const C=W.comp;if(C&&C.dead&&isHoard(W)&&dfHas(uqHeroId(W),'guardian')&&dfGuard(W,'comp')){C.dead=false;C.hp=1;if(!W.sim)W.nums.push({x:C.x,y:C.y-50,txt:'🏰 Guarded',age:0,col:'#9fd8ff',big:1})}};
 {const base=twHurtC;twHurtC=function(W){const r=base.apply(this,arguments);dfCompSave(W);return r}}
 {const base=twHurtPct;twHurtPct=function(W,C){const r=base.apply(this,arguments);if(C)dfCompSave(W);return r}}
+/* ---- 99v_runes.js ---- */
+/* ============ Hoard Runes (2026-12-09, the user's design) ============
+   "The dragon [drops] items that can be equipped within the Christmas Hoard character selection. These should be called Runes.
+   They provide a benefit but also a bane. Only two can be equipped at a time."
+   - The Obsidian Dragon drops one at random every time he falls (dragonDown, 99o0). They're kept, not used up (S.hrunes:
+     rune → count; S.runes is the glyph bag, a different thing). Duplicates stack.
+   - Up to two are chosen in the Hoard's window, above Enter the forest (CH().runeSel; the same rune can't take both places).
+     A run keeps the ones it started with (R.runes).
+   The runes: see RUNES. Notes: Hoard monsters have no DEF stat, so Plunder's bane is double HP. The troll and the dragon only fall
+   to chunks of max HP, so Lockpick's double boss HP halves those chunks on them (m.pctK). */
+const RUNES={
+ plunder:{n:'Rune of Plunder',i:'💰',good:'Every 25 hits on a monster or boss raise the quality and amount of its drops (up to 3 times)',bad:'Monsters have double HP'},
+ horde:{n:'Rune of the Horde',i:'👥',good:'+50% experience',bad:'Bigger packs: up to 50% more monsters at once, arriving faster'},
+ lockpick:{n:'Rune of the Lockpick',i:'🗝️',good:'One trap fewer in the hoard',bad:'Bosses have double HP (Giant’s Bane and other chunks take half as much from the troll and the dragon)'},
+ dcall:{n:"Rune of the Dragon's Call",i:'🐉',good:'The Obsidian Dragon comes 35% of the time instead of 15%',bad:'The troll hits 50% harder'},
+ glass:{n:'Rune of Glass',i:'🔮',good:'+60% damage',bad:'−40% DEF'},
+ haste:{n:'Rune of Haste',i:'⚡',good:'Skills come round 25% faster',bad:'−25% max HP'},
+ gilded:{n:'Rune of the Gilded Path',i:'🪙',good:'Double gold and Tinsel from monsters',bad:'No healing between levels'},
+ greed:{n:'Rune of Greed',i:'💎',good:'Elites drop glyphs and hoard modifiers twice as often',bad:'Elites hit 50% harder'},
+ embers:{n:'Rune of Embers',i:'🔥',good:'Every skill sets monsters burning',bad:'You take 25% more damage from bosses'},
+ lantern:{n:'Rune of the Lantern',i:'🕯️',good:'One trapped present is shown when the hoard opens',bad:'The troll’s Devour comes twice as often'}};
+const HR=()=>S.hrunes||(S.hrunes={});
+function runeGive(k){k=k&&RUNES[k]?k:pick(Object.keys(RUNES));HR()[k]=(HR()[k]||0)+1;return `${RUNES[k].i} ${RUNES[k].n}`}
+const rOn=(W,k)=>!!(W&&W.R&&W.R.mode==='hoard'&&(W.R.runes||[]).includes(k));
+const rOnR=(R,k)=>!!(R&&(R.runes||[]).includes(k));
+const runeDragonCh=W=>rOn(W,'dcall')?.35:DRAGON.ch;
+
+/* ---- the picker, in the Hoard's window ---- */
+function runeSel(){const C=CH();return (C.runeSel||[]).filter(k=>RUNES[k]&&(HR()[k]||0)>0)}
+function runeToggle(k){const C=CH(),L=runeSel(),i=L.indexOf(k);if(i>=0)L.splice(i,1);else{if(L.length>=2)return toast('Two runes at most: take one off first.');L.push(k)}C.runeSel=L;persist();drawModal()}
+function runePicker(){const own=Object.keys(RUNES).filter(k=>(HR()[k]||0)>0),sel=runeSel();
+  if(!own.length)return `<div class="hrunes"><h4>🌑 Runes <span class="muted small">(0/2)</span></h4><p class="muted small" style="margin:0">The Obsidian Dragon drops a rune each time he falls. Each one helps and hinders; take up to two into the forest.</p></div>`;
+  return `<div class="hrunes"><h4>🌑 Runes <span class="muted small">(${sel.length}/2)</span></h4><div class="hrlist">${own.map(k=>{const R=RUNES[k],n=HR()[k];
+    return `<button class="hrune${sel.includes(k)?' on':''}" onclick="runeToggle('${k}')"><b>${R.i} ${R.n}${n>1?` <span class="muted">×${n}</span>`:''}</b><span class="small hrg">✅ ${R.good}</span><span class="small hrb">⚠️ ${R.bad}</span></button>`}).join('')}</div></div>`}
+{const base=hoardView;hoardView=function(){const h=base.apply(this,arguments),C=CH();
+  if(C.run){const L=(C.run.runes||[]).filter(k=>RUNES[k]);if(!L.length)return h;
+    return h.replace('<div class="row" style="justify-content:flex-end;gap:6px">',`<p class="small" style="text-align:center">🌑 ${L.map(k=>RUNES[k].i+' '+RUNES[k].n).join(' · ')}</p><div class="row" style="justify-content:flex-end;gap:6px">`)}
+  if(C.hoard)return h;const i=h.lastIndexOf('<div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Not now</button>');
+  return i<0?h:h.slice(0,i)+runePicker()+h.slice(i)}}
+{const base=hoardNewRun;hoardNewRun=function(mA,mB){const R=base.apply(this,arguments);try{R.runes=runeSel().slice(0,2)}catch(e){R.runes=[]}return R}}
+
+/* ---- the effects ---- */
+/* monsters: Plunder doubles their HP, Greed makes elites hit harder */
+{const base=twSpawn;twSpawn=function(W,o={}){const m=base.apply(this,arguments);if(!m||!isHoard(W)||(o&&o.boss))return m;
+  if(rOn(W,'plunder')){m.hp*=2;m.maxHp*=2}if(rOn(W,'greed')&&(m.rar||0)>=2)m.atk*=1.5;return m}}
+{const base=hoardMini;hoardMini=function(W){const r=base.apply(this,arguments);const m=W.boss;if(m){const k=(rOn(W,'plunder')?2:1)*(rOn(W,'lockpick')?2:1);if(k>1){m.maxHp*=k;m.hp*=k}}return r}}
+{const base=hoardTroll;hoardTroll=function(W){const r=base.apply(this,arguments);const m=W.boss,R=W.R;if(!m)return r;
+  if(rOn(W,'lockpick'))m.pctK=(m.pctK||1)*.5;
+  if(rOn(W,'dcall')){R.trollK=(R.trollK||1)*1.5;m.atk*=1.5;R._dcK=1}
+  if(rOn(W,'lantern')&&W.dT)W.dT=W.t+(W.dT-W.t)/2;return r}}
+{const base=dragonCome;dragonCome=function(W){const R=W.R;if(R._dcK){R.trollK/=1.5;R._dcK=0}const r=base.apply(this,arguments);if(W.boss&&rOn(W,'lockpick'))W.boss.pctK*=.5;return r}}
+{const base=hoardTrollMoves;hoardTrollMoves=function(W,dt){const d0=W.dT;const r=base.apply(this,arguments);if(rOn(W,'lantern')&&W.dT!==d0&&W.dT>W.t)W.dT=W.t+(W.dT-W.t)/2;return r}}
+/* the floor: Horde's bigger packs */
+{const base=twSetFloor;twSetFloor=function(W){base.apply(this,arguments);if(rOn(W,'horde'))W.fm={...W.fm,mcap:(W.fm.mcap||1)*1.5}}}
+{const base=twXp;twXp=function(W,x){return base.call(this,W,rOn(W,'horde')?x*1.5:x)}}
+/* the echoes: Glass and Haste */
+{const base=twStats;twStats=function(R,fm){let o=base.apply(this,arguments);if(!R||R.mode!=='hoard')return o;
+  if(rOnR(R,'glass'))o={...o,dmg:o.dmg*1.6,def:o.def*.6};if(rOnR(R,'haste'))o={...o,spd:Math.min(400,o.spd*1.25),hp:o.hp*.75};return o}}
+/* Embers: every skill burns; and the bosses' blows land harder */
+{const base=twPacket;twPacket=function(W,i,D){const P=base.apply(this,arguments);if(P&&rOn(W,'embers'))P.burn=true;return P}}
+{const base=twHurt;twHurt=function(W,a,src){return base.call(this,W,rOn(W,'embers')&&src&&src.boss?a*1.25:a,src)}}
+{const base=twHurtC;twHurtC=function(W,a,src){return base.call(this,W,rOn(W,'embers')&&src&&src.boss?a*1.25:a,src)}}
+{const base=twHurtPct;twHurtPct=function(W,C,p,big){return base.call(this,W,C,rOn(W,'embers')?p*1.25:p,big)}}
+/* Gilded Path: double gold and Tinsel from monsters; and no healing between levels */
+{const base=twDrop;twDrop=function(W,m,k,v){if(rOn(W,'gilded')&&m&&!m.boss){if(k==='gold')v=v*2;else if(k==='tinsel'){base.call(this,W,m,k,v)}}return base.call(this,W,m,k,v)}}
+{const base=hoardNext;hoardNext=function(W){if(!rOn(W,'gilded'))return base.apply(this,arguments);const h0=W.hp,C=W.comp,c0=C&&!C.dead?C.hp:null;
+  const r=base.apply(this,arguments);W.hp=Math.min(W.hp,h0);if(C&&c0!=null)C.hp=Math.min(C.hp,c0);return r}}
+/* Plunder: every 25 hits raise a monster's (or boss's) loot, up to 3 times */
+{const base=twHit;twHit=function(W,m,P,mul,hs){const live=m&&W.mobs&&W.mobs.includes(m);const r=base.apply(this,arguments);
+  if(live&&rOn(W,'plunder')){m._ph=(m._ph||0)+1;if(m._ph%25===0&&(m._plv||0)<3){m._plv=(m._plv||0)+1;if(!W.sim)W.nums.push({x:m.x,y:m.y-m.r-34,txt:'💰'.repeat(m._plv),age:0,col:'#ffd54a',big:1})}}return r}}
+{const base=twBossDown;twBossDown=function(W,m,q){return base.call(this,W,m,m&&m._plv&&rOn(W,'plunder')?q*(1+.25*m._plv):q)}}
+{const base=twKill;twKill=function(W,m,greed){const live=isHoard(W)&&m&&W.mobs.includes(m)&&!m.boss,rr=m&&(m.rar||0),plv=m&&m._plv||0;const r=base.apply(this,arguments);
+  if(!live||W.mobs.includes(m))return r;const f=W.R.floor;
+  if(plv&&rOn(W,'plunder')){twDrop(W,m,'gold',Math.round(12*f*f*1.5*plv));for(let j=0;j<plv;j++)if(Math.random()<.25)twDrop(W,m,'gift',1);
+    if(Math.random()<(rr>=2?HOARD.glyphCh[rr]:.02)*plv)hoardDrop(W,m,'glyph',twGlyphKey())}
+  if(rr>=2&&rOn(W,'greed')){if(Math.random()<HOARD.glyphCh[rr])hoardDrop(W,m,'glyph',twGlyphKey());if(Math.random()<HOARD.modCh[rr])hoardMod(W,'Rune of Greed',m)}
+  return r}}
+/* the hoard: Lockpick takes a trap away, Lantern shows one */
+{const base=hoardMake;hoardMake=function(R,single){const H=base.apply(this,arguments);if(!R||H.single)return H;
+  if(rOnR(R,'lockpick')){const i=H.p.findIndex(p=>p.t==='trap');if(i>=0){H.p.splice(i,1);H.lockpick=1}}
+  if(rOnR(R,'lantern')){const t=H.p.map((p,i)=>p.t==='trap'?i:-1).filter(i=>i>=0);if(t.length)(H.lits=H.lits||[]).push(pick(t))}
+  return H}}
+const RW_NUM=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen'];
+{const base=hoardScreen;hoardScreen=function(){base.apply(this,arguments);const H=CH().hoard,d=document.getElementById('hoardx');if(!H||!H.lockpick||!d||d.hidden)return;
+  const p=d.querySelector('.hxhead p');if(!p)return;const n=H.p.length,t=H.p.filter(x=>x.t==='trap').length;
+  p.innerHTML=p.innerHTML.replace(/\w+ stolen presents(?: \([^)]*\))?\. Three are trapped/,`${RW_NUM[n]||n} stolen presents. ${RW_NUM[t]||t} are trapped (🗝️ the Lockpick took one)`)}}
+
+document.head.insertAdjacentHTML('beforeend',`<style>
+.hrunes{margin:12px 0 6px}.hrunes h4{margin:0 0 6px}
+.hrlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.hrune{display:flex;flex-direction:column;gap:3px;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff08;color:inherit;font:inherit;cursor:pointer}
+.hrune b{font-size:13px}.hrune.on{border-color:#b48cff;background:color-mix(in srgb,#b48cff 18%,transparent);box-shadow:0 0 12px -4px #b48cff}
+.hrune .hrg{color:var(--plus,#7be07b)}.hrune .hrb{color:#ffb48a}
+</style>`);
 /*@@SONATA-END*/
 loadProfiles();ui.tab='home';
 {const last=store.get(LAST_KEY);
@@ -14607,7 +14701,7 @@ initCloud();
 /* the start screen says whether the game is saved on this phone for offline play, or a new version is waiting.
    While the service worker downloads (first install or an update), it reports its progress: a bar on the start
    screen, and a thin bar along the top of every other screen. */
-const OFF_VER='d26247dc1b',OFF_N=179;
+const OFF_VER='f6bfad796a',OFF_N=179;
 let OFFP=null;
 const offMB=b=>(b/1048576).toFixed(b<10485760?1:0);
 const offBusy=()=>OFFP&&Date.now()-OFFP.t<15000&&OFFP.done<OFFP.total;
